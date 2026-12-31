@@ -177,6 +177,31 @@ fn Kit.hb_kitchen(mut k: Kit) {
     k.dye = 0
 }
 
+fn Kit.hb_scope(mut k: Kit, p: V3, turn: f32) {
+    let look = k.look
+    let rise: f32 = 0.36
+    let d = v3(sin(turn) * cos(rise), sin(rise), cos(turn) * cos(rise))
+    let on = p.go(d, 0.25)
+    let hub = v3(on.x, on.y - 0.066, on.z)
+    k.look = WALNUT
+    k.dye = 0
+    for i in 0..3 { let a = turn + f(i) / 3.0 * TAU; k.tube([hub, v3(hub.x + 0.205 * sin(a), HB_FLOORS[2] + 0.012, hub.z + 0.205 * cos(a))], [0.017, 0.012], 8) }
+    k.look = GOLD
+    k.ball(hub, v3(0.026, 0.026, 0.026), 10)
+    k.rod(hub, on, 0.012, 8)
+    k.tube([p, p.go(d, 0.006), p.go(d, 0.030), p.go(d, 0.044)], [0.019, 0.025, 0.024, 0.016], 14)
+    for q in [(0.040f32, 0.140f32, 0.019f32, GOLD), (0.140, 0.162, 0.029, GOLD), (0.162, 0.335, 0.026, PAINTED), (0.335, 0.356, 0.034, GOLD), (0.356, 0.502, 0.031, GOLD), (0.502, 0.540, 0.040, GOLD)] {
+        k.look = q.3
+        k.dye = if q.3 == PAINTED { LAPIS } else { 0 }
+        k.tube([p.go(d, q.0), p.go(d, q.0 + 0.001), p.go(d, q.1 - 0.001), p.go(d, q.1)], [q.2 * 0.6, q.2, q.2, q.2 * 0.6], 14)
+    }
+    k.look = PAINTED
+    k.dye = SKYBLUE
+    k.tube([p.go(d, 0.534), p.go(d, 0.537)], [0.034, 0.001], 14)
+    k.look = look
+    k.dye = 0
+}
+
 fn Kit.hb_nook(mut k: Kit) {
     let y = HB_FLOORS[2]
     let r = hb_inner(y + 0.8)
@@ -209,11 +234,7 @@ fn Kit.hb_nook(mut k: Kit) {
     k.prism([v2(0.175, shelf[1] + 0.045), v2(0.135, shelf[1] + 0.110), v2(0.105, shelf[1] + 0.045)], 0.150, 0.154)
     k.at = c
     k.rag_rug(HB_CX - 0.05, y + 0.004, -0.44, 0.62, 0.30, [CORAL, WHITE, LEMON, WHITE])
-    let o = k.put(shift(HB_CX + 0.80, y, -0.34).then(turn_y(0.70)).then(scale(0.60, 0.60, 0.60)))
-    k.dye = AMBER
-    k.telescope(0.95)
-    k.dye = 0
-    k.at = o
+    k.hb_scope(v3(HB_CX + 0.572, y + 0.710, -0.381), 0.78)
     k.oil_lamp(HB_CX - 0.70, y + 1.13, -0.66, 0.60, AMBER, 1.0)
     k.dye = 0
 }
@@ -316,7 +337,7 @@ fn hb_tower_folk(mut s: Stage) needs { std.tasks.Tasks } {
     let tired = s.dress(hatted(gentleman(5, TEAL, CREAM, NAVY), .Night, LEMON, CREAM))
     s.stay(tired, v3(HB_CX - 0.34, y2, -0.48), 0.42, Doing { act: .Doze, high: 0.30, on: .Rocker }, 24, 3)
     let looks = s.dress(haired(girl(4, MUSTARD, CORAL), .Bob, RAVEN))
-    s.stay(looks, v3(HB_CX + 0.56, y2, -0.50), 0.72, Doing { act: .Spy }, 24, 3)
+    s.stay(looks, v3(HB_CX + 0.36, y2, -0.50), 0.78, Doing { act: .Peer, far: 0.74 }, 24, 3)
     let keeps = s.dress(haired(aproned(maid(8, LAPIS, WHITE, WHITE), WHITE), .Braid, BLOND))
     s.stay(keeps, v3(HB_CX - 0.56, HB_FLOORS[3], -0.30), 1.05, Doing { act: .Wipe, far: 0.62, high: 0.0, dye: CORAL }, 16, 2)
 }
