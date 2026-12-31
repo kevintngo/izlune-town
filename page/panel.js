@@ -2,13 +2,13 @@
 
 function panel({ panel: markup, styles }) {
   const root = document.documentElement, button = document.getElementById('open'), form = document.getElementById('panel'), say = document.getElementById('say')
-  const KEPT = 'izlune styles'
+  const KEPT = 'izlune styles', calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   form.innerHTML = markup
   const field = form.elements, asked = new URLSearchParams(location.search)
 
   let kept = {}
   try { kept = JSON.parse(localStorage.getItem(KEPT)) ?? {} } catch {}
-  field.moving.checked = kept.moving ?? !matchMedia('(prefers-reduced-motion: reduce)').matches
+  field.moving.checked = kept.moving ?? !calm
   for (const [name, value] of Object.entries({ ...kept, ...Object.fromEntries(asked) })) {
     const f = field[name]
     if (f?.type === 'range') { if (isFinite(value)) f.value = value }
@@ -29,12 +29,12 @@ function panel({ panel: markup, styles }) {
       f.previousElementSibling.textContent = f.min < 0 ? f.value.replace('-', '\u2212') : `${f.value}%`
       f.setAttribute('aria-valuetext', f.previousElementSibling.textContent)
     }
-    field.strength.disabled = field.marks.disabled = now.style === 'drawn'
+    field.strength.disabled = field.weather.disabled = now.style === 'drawn'
     root.style.setProperty('--paper', paper)
     root.style.setProperty('--ink', ink)
     document.querySelector('meta[name=theme-color]').content = now.style === 'drawn' ? '#efe6d3' : paper
     town.rest(!now.moving)
-    glass.lay({ style: now.style, mood: now.mood, strength: n('strength') / 100, marks: n('marks') / 100, pens: n('pens') / 100, turn: [n('warmth') / 100, n('brightness') / 180, n('contrast') / 100, n('color') / 100] })
+    glass.lay({ style: now.style, mood: now.mood, moving: now.moving && !calm, strength: n('strength') / 100, weather: n('weather') / 100, pens: n('pens') / 100, turn: [n('warmth') / 100, n('brightness') / 180, n('contrast') / 100, n('color') / 100] })
     try { localStorage.setItem(KEPT, JSON.stringify(now)) } catch {}
     clearTimeout(told)
     told = setTimeout(tell, 350)

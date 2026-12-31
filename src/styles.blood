@@ -1,28 +1,24 @@
 namespace town
 
-struct Style { name: str, label: str, glsl: str, first: str = "calm", paper: u32, ink: u32 }
+struct Style { name: str, label: str, glsl: str, charts: str = "", paper: u32, ink: u32, way: [f32; 2] = [0.0, 0.0], waves: bool = false }
 struct Mood { name: str, label: str, low: [f32; 4] = [0.0, 0.0, 0.0, 1.0], high: [f32; 4] = [1.0, 0.0, 0.0, 1.0], leaf: f32 = 0.0 }
 struct Slider { name: str, label: str, least: i64, most: i64, start: i64 }
 
 fn styles() -> Vec<Style> {
     [
-        Style { name: "drawn", label: "Ink and watercolor", glsl: plain_glsl(), first: "", paper: 0xf6efdf, ink: 0x3b2f2a }
-        Style { name: "lamplight", label: "Lamplight", glsl: lamplight_glsl(), first: "lamps", paper: 0x1c2238, ink: 0xf0dcb4 }
-        Style { name: "pencil", label: "Colored pencil", glsl: pencil_glsl(), paper: 0xfaf6ee, ink: 0x3a3036 }
-        Style { name: "woodblock", label: "Woodblock print", glsl: woodblock_glsl(), first: "flat", paper: 0xf2e8d2, ink: 0x1f3658 }
-        Style { name: "oil", label: "Oil paint", glsl: oil_glsl(), first: "lean", paper: 0xf4ebd8, ink: 0x47331f }
-        Style { name: "tile", label: "Blue tile", glsl: tile_glsl(), paper: 0xf0f2ec, ink: 0x1d4a86 }
-        Style { name: "etching", label: "Etching", glsl: etching_glsl(), paper: 0xefe7d3, ink: 0x2a211d }
-        Style { name: "riso", label: "Risograph", glsl: riso_glsl(), paper: 0xf5f0e4, ink: 0x2a4f8f }
-        Style { name: "needlepoint", label: "Needlepoint", glsl: tapestry_glsl(), paper: 0xf0e6d2, ink: 0x552c33 }
+        Style { name: "drawn", label: "Ink and watercolor", glsl: plain_glsl(), paper: 0xf6efdf, ink: 0x3b2f2a }
+        Style { name: "sunset", label: "Sunset", glsl: sunset_glsl(), charts: "'dusk', 'night'", paper: 0xf8e2cd, ink: 0x4a2230, way: [0.92, 0.40] }
+        Style { name: "lamplight", label: "Lamplight", glsl: lamplight_glsl(), charts: "'night'", paper: 0x1c2238, ink: 0xf0dcb4, way: [0.0, -1.0] }
+        Style { name: "snow", label: "Snow", glsl: snow_glsl(), charts: "'air', 'night'", paper: 0xeef1fa, ink: 0x2b3150, way: [-0.25, -0.97] }
+        Style { name: "aurora", label: "Northern lights", glsl: aurora_glsl(), charts: "'air', 'night', 'north', 'glow'", paper: 0x101c33, ink: 0xd6f0e2, way: [0.0, -1.0] }
+        Style { name: "clouds", label: "Above the clouds", glsl: clouds_glsl(), charts: "'dusk', 'night', 'heaven'", paper: 0xfdf0ee, ink: 0x3b3558, way: [0.0, 1.0] }
+        Style { name: "sea", label: "Under the sea", glsl: sea_glsl(), charts: "'air', 'night', 'reef'", paper: 0x0d2f3d, ink: 0xd9efe6, waves: true }
     ]
 }
 
 fn moods() -> Vec<Mood> {
     [
         Mood { name: "drawn", label: "As painted" }
-        Mood { name: "golden", label: "Golden hour", low: [0.03, 0.016, -0.012, 1.04], high: [0.985, 0.014, 0.052, 1.06] }
-        Mood { name: "blue", label: "Blue hour", low: [0.02, -0.006, -0.066, 1.05], high: [0.87, -0.014, -0.046, 1.02] }
         Mood { name: "rose", label: "Rose", low: [0.07, 0.030, -0.014, 0.93], high: [1.0, 0.024, 0.006, 0.98] }
         Mood { name: "autumn", label: "Autumn", low: [0.01, 0.010, 0.006, 1.03], high: [0.99, 0.006, 0.020, 1.06], leaf: 1.0 }
         Mood { name: "faded", label: "Faded", low: [0.17, 0.004, 0.014, 0.86], high: [0.955, 0.004, 0.030, 0.62] }
@@ -33,7 +29,7 @@ fn moods() -> Vec<Mood> {
 fn sliders() -> Vec<Slider> {
     [
         Slider { name: "strength", label: "Strength of the style", least: 0, most: 100, start: 100 }
-        Slider { name: "marks", label: "Size of the marks", least: 60, most: 200, start: 100 }
+        Slider { name: "weather", label: "Light and weather", least: 0, most: 200, start: 100 }
         Slider { name: "pens", label: "Ink lines", least: 0, most: 200, start: 100 }
         Slider { name: "warmth", label: "Warmth", least: -100, most: 100, start: 0 }
         Slider { name: "brightness", label: "Brightness", least: -100, most: 100, start: 0 }
@@ -89,7 +85,8 @@ fn panel() -> str {
     let all = styles()
     for i in 0..all.len() {
         let on = if i == 0 { " checked" } else { "" }
-        out.push("<label><input type=\"radio\" name=\"style\" value=\"${all[i].name}\"$on><i style=\"--x: ${i % 3}; --y: ${i / 3}\"></i><span>${all[i].label}</span></label>")
+        let part = if i == 0 { "" } else { " style=\"--x: ${(i - 1) % 3}; --y: ${(i - 1) / 3 + 1}\"" }
+        out.push("<label><input type=\"radio\" name=\"style\" value=\"${all[i].name}\"$on><i$part></i><span>${all[i].label}</span></label>")
     }
     out.push("</fieldset><fieldset class=\"moods\"><legend>Color</legend>")
     for m in moods() {
@@ -112,11 +109,12 @@ fn four(q: [f32; 4]) -> str { "[${deci(q[0])}, ${deci(q[1])}, ${deci(q[2])}, ${d
 
 pub fn styles_js() -> str {
     let out = "glass.styles({\n"
-    for q in [("whole", whole_glsl()), ("part", part_glsl()), ("tooth", tooth_glsl()), ("fair", fair_glsl()), ("calm", calm_glsl()), ("flat", flat_glsl()), ("lean", lean_glsl()), ("hang", hang_glsl())] {
+    for q in [("whole", whole_glsl()), ("part", part_glsl()), ("tooth", tooth_glsl()), ("fair", fair_glsl()), ("calm", calm_glsl()), ("hang", hang_glsl())] {
         out.push("  ${q.0}: ${std.json.encode(q.1)},\n")
     }
+    out.push("  ridge: '${std.enc.base64_str(ridge_heights(), .Standard)}',\n")
     out.push("  styles: {\n")
-    for s in styles() { out.push("    ${s.name}: { label: '${s.label}', first: '${s.first}', paper: '${six(s.paper)}', ink: '${six(s.ink)}', glsl: ${std.json.encode(style_glsl(s.glsl))} },\n") }
+    for s in styles() { out.push("    ${s.name}: { label: '${s.label}', charts: [${s.charts}], paper: '${six(s.paper)}', ink: '${six(s.ink)}', glsl: ${std.json.encode(style_glsl(s.glsl, s.way, s.waves))} },\n") }
     out.push("  },\n  moods: {\n")
     for m in moods() { out.push("    ${m.name}: { low: ${four(m.low)}, high: ${four(m.high)}, leaf: ${deci(m.leaf)} },\n") }
     out.push("  },\n  panel: ${std.json.encode(panel())}\n})\n")

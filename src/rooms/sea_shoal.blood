@@ -1,0 +1,44 @@
+namespace town
+
+const DV_PLACES: [(f32, f32, f32); 9] = [
+    (0.86, 0.05, 0.10), (0.52, 0.27, -0.24), (0.44, -0.20, 0.22), (0.12, 0.06, -0.05), (0.02, 0.38, 0.26),
+    (-0.24, -0.30, -0.20), (-0.40, 0.19, 0.12), (-0.66, -0.06, -0.26), (-0.92, 0.24, 0.06)
+]
+
+fn Kit.dv_smelt(mut k: Kit, l: DvLooks, m: Xf, long: f32, t: f32, curl: f32) {
+    let back = k.put(m)
+    let b = dv_body(long, 1.0,
+        [v2(0.0, 0.010), v2(0.10, 0.034), v2(0.30, 0.050), v2(0.60, 0.044), v2(0.86, 0.018), v2(1.0, 0.007)],
+        [v2(0.0, 0.010), v2(0.10, 0.046), v2(0.30, 0.080), v2(0.55, 0.076), v2(0.84, 0.036), v2(1.0, 0.028)],
+        [v2(0.0, 0.014), v2(0.10, 0.052), v2(0.30, 0.084), v2(0.55, 0.076), v2(0.84, 0.034), v2(1.0, 0.026)],
+        { s => v2(dv_wave(s, t, 0.9, 0.52, 0.15) + curl * dv_follow(s), 0.0) })
+    k.dv_trunk(b, 14, 30, { _, h => (l.pearl, if h > 0.62 { NAVY } else if h > 0.36 { DUSK } else { WHITE }) })
+    k.look = l.fin
+    k.dye = SILVER
+    k.sheet(8, 3, { u, v => let a = u * 2.0 - 1.0; let c = abs(a); b.spot(1.0 + v * (0.075 + 0.165 * c), 0.0, a * (0.022 + 0.125 * v)) })
+    k.sheet(3, 2, { u, v => b.spot(0.44 + 0.13 * u + 0.09 * v, 0.0, 0.066 + 0.090 * v * (1.0 - 0.75 * u)) })
+    k.sheet(3, 2, { u, v => b.spot(0.68 + 0.12 * u + 0.07 * v, 0.0, -0.048 - 0.062 * v * (1.0 - 0.7 * u)) })
+    for q in [1.0f32, -1.0] {
+        k.sheet(2, 2, { u, v => b.spot(0.26 + 0.13 * v + 0.02 * u, q * (0.044 + 0.055 * v), -0.040 - 0.035 * v + 0.030 * u * (1.0 - v)) })
+        let e = b.skin(0.085, 0.18, q, 0.0005)
+        k.dv_dot(e, long * 0.030, 25, 1.0)
+        k.dv_dot(e.go(k.dv_own(v3(-0.4, 0.6, 0.6)), long * 0.013), max(long * 0.011, 0.0028), 1, 1.0)
+    }
+    k.at = back
+}
+
+fn Kit.dv_smelts(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.12))
+    let curl = p.curl()
+    for i in 0..9 {
+        let q = DV_PLACES[i]
+        let c = hash(i.to_u32() * 7 + p.extra * 31 + 3)
+        let a = curl * 0.55 * q.0
+        let way = v3(sin(a * 0.5) * q.0 + q.2 * cos(a), q.1 * if p.extra & 1 == 1 { -1.0 } else { 1.0 }, cos(a * 0.5) * q.0 - q.2 * sin(a))
+        let sway_ = v3(0.030 * sin((t + unit(c)) * TAU), 0.026 * sin((t + unit(hash(c))) * TAU), 0.045 * cos((t + unit(hash(c + 1))) * TAU))
+        let m = shift(way.x + sway_.x, way.y + sway_.y, way.z + sway_.z).then(turn_y(a + 0.10 * sway(hash(c + 2)))).then(turn_x(0.10 * sway(hash(c + 3))))
+        k.dv_smelt(l, m, 0.34 + 0.05 * unit(hash(c + 4)), t + unit(hash(c + 5)), curl * 0.25)
+    }
+    k.at = back
+}

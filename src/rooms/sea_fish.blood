@@ -1,0 +1,323 @@
+namespace town
+
+pub const DV_WRASSE: u32 = 1
+pub const DV_SMELT: u32 = 2
+pub const DV_SEAL: u32 = 3
+pub const DV_SUNFISH: u32 = 4
+pub const DV_TURTLE: u32 = 5
+pub const DV_CUTTLE: u32 = 6
+pub const DV_OARFISH: u32 = 7
+pub const DV_STRING: u32 = 8
+pub const DV_PUFF: u32 = 9
+pub const DV_STURGEON: u32 = 10
+pub const DV_GARFISH: u32 = 11
+pub const DV_BREAM: u32 = 12
+pub const DV_DORY: u32 = 13
+pub const DV_GURNARD: u32 = 14
+pub const DV_ANGEL: u32 = 15
+pub const DV_FLOUNDER: u32 = 16
+pub const DV_SNAKE: u32 = 17
+pub const DV_DRAGON: u32 = 18
+pub const DV_LOBSTER: u32 = 19
+pub const DV_DANCER: u32 = 20
+pub const DV_FEATHER: u32 = 21
+pub const DV_LUMP: u32 = 22
+pub const DV_GANNET: u32 = 23
+pub const DV_PLUME: u32 = 24
+pub const DV_BOAT: u32 = 25
+pub const DV_ANGLE: u32 = 26
+
+fn Kit.dv_tail(mut k: Kit, b: DvBody, foot: f32, high: f32, long: f32, fork: f32, rays: u64, ink: u32) {
+    k.dv_fin(26, 5, rays, ink, 1.3, 0.55, { u, v =>
+        let a = u * 2.0 - 1.0
+        let reach = long * (1.0 - fork * (1.0 - power(abs(a), 1.4)))
+        let worn = 1.0 - 0.10 * power(abs(a), 8.0) * v
+        b.spot(0.985 + reach * v, 0.0, a * worn * mix(foot, high, power(v, 0.85)))
+    })
+}
+
+fn Kit.dv_ridge(mut k: Kit, b: DvBody, side: f32, from: f32, to: f32, lean: f32, rays: u64, ink: u32, t: f32, ease: f32, high: f32 -> f32) {
+    k.dv_fin(rays * 2 + 2, 4, rays, ink, 1.2, 0.55, { u, v =>
+        let s = mix(from, to, u)
+        let r = b.round(s)
+        let foot = if side > 0.0 { r.y } else { r.z }
+        b.spot(s + lean * v, ease * v * sin((t - s * 1.3) * TAU), side * (foot * 0.96 + high(u) * v))
+    })
+}
+
+fn Kit.dv_fans(mut k: Kit, b: DvBody, s: f32, h: f32, long: f32, wide: f32, out_: f32, low: f32, rays: u64, ink: u32) {
+    for m in [1.0f32, -1.0] {
+        let q = b.rim(s, h, m)
+        k.dv_fin(rays + 3, 5, rays, ink, 1.2, 0.55, { u, v =>
+            let a = u * 2.0 - 1.0
+            let far = long * v * (1.0 - 0.30 * a * a)
+            let up = a * 0.5 * wide * mix(0.30, 1.0, v)
+            b.spot(s + far * cos(out_) * cos(low) - up * sin(low) * 0.8, q.x * 0.97 + m * far * sin(out_), q.y - far * sin(low) + up * cos(low * 0.8))
+        })
+    }
+}
+
+fn Kit.dv_wrasse(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.10))
+    let b = DvBody { nose: 0.045, ..dv_body(0.95, 0.90,
+        [v2(0.0, 0.020), v2(0.05, 0.040), v2(0.13, 0.062), v2(0.24, 0.078), v2(0.38, 0.082), v2(0.56, 0.068), v2(0.80, 0.036), v2(1.0, 0.014)],
+        [v2(0.0, 0.030), v2(0.05, 0.056), v2(0.12, 0.090), v2(0.22, 0.128), v2(0.36, 0.146), v2(0.56, 0.132), v2(0.76, 0.092), v2(0.90, 0.064), v2(1.0, 0.060)],
+        [v2(0.0, 0.034), v2(0.05, 0.050), v2(0.12, 0.076), v2(0.24, 0.112), v2(0.42, 0.134), v2(0.60, 0.120), v2(0.76, 0.080), v2(0.90, 0.058), v2(1.0, 0.055)],
+        { s => v2(dv_wave(s, t * 0.5 + 0.1, 0.7, 0.10, 0.35) + p.curl() * dv_follow(s), 0.0) }) }
+    k.look = l.fin
+    k.dye = TEAL
+    k.dv_tail(b, 0.052, 0.150, 0.205, -0.10, 11, 9)
+    k.dye = ORANGE
+    k.dv_ridge(b, 1.0, 0.205, 0.915, 0.045, 22, 7, t, 0.010, { u => 0.030 + 0.022 * abs(sin(PI * 11.0 * u)) * step(0.62, 0.50, u) + 0.062 * step(0.56, 0.80, u) * step(1.02, 0.86, u) })
+    k.dv_ridge(b, -1.0, 0.590, 0.905, 0.045, 11, 7, t, 0.010, { u => 0.020 + 0.066 * step(0.0, 0.45, u) * step(1.04, 0.80, u) })
+    k.dv_trunk(b, 70, 150, { s, h =>
+        let w = sin(h * 11.0 + 1.5 * sin(s * 12.0 + 0.6) + 1.0 * noise2(s * 9.0, h * 2.0, 5))
+        let far = step(0.50, 0.20, s)
+        let band = w > mix(1.4, 0.30, far) || s > 0.40 && noise2(s * 26.0, h * 6.0, 6) > 0.50 && h > -0.2
+        (l.scaly, if s < 0.022 { APRICOT } else if band { LAPIS } else if h > 0.70 && s > 0.14 { RUST } else if h < -0.62 { APRICOT } else if s > 0.90 { TEAL } else { ORANGE })
+    })
+    k.dv_scales(b, 0.29, 0.97, 0.033, 10, 1.5, 7, 0.70, 3)
+    k.dv_line(b, 2.2, 0, 3, 0.95, [v2(0.225, 0.62), v2(0.258, 0.30), v2(0.266, -0.10), v2(0.238, -0.50), v2(0.175, -0.80)])
+    k.dv_line(b, 1.5, 0, 3, 0.7, [v2(0.150, 0.10), v2(0.172, -0.16), v2(0.158, -0.46), v2(0.120, -0.62)])
+    k.dv_line(b, 2.4, 0, 0, 0.95, [v2(0.0020, -0.05), v2(0.020, -0.14), v2(0.046, -0.32), v2(0.056, -0.46)])
+    k.dv_line(b, 1.5, 0, 3, 0.8, [v2(0.018, 0.52), v2(0.034, 0.20), v2(0.050, -0.06), v2(0.062, -0.24)])
+    k.dv_eyes(b, 0.118, 0.40, 0.20, 0.025, AMBER, l.pearl)
+    k.look = l.fin
+    k.dye = AMBER
+    let row = sin(t * TAU)
+    k.dv_fans(b, 0.285, -0.20, 0.165, 0.150, 0.72 + 0.62 * row, 0.12 - 0.20 * cos(t * TAU), 10, 7)
+    k.dye = TEAL
+    k.dv_fans(b, 0.330, -0.86, 0.125, 0.060, 0.18, 0.34, 6, 9)
+    k.at = back
+}
+
+fn Kit.dv_sturgeon(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.12))
+    let b = DvBody { nose: 0.012, ..dv_body(2.75, 1.12,
+        [v2(0.0, 0.005), v2(0.05, 0.019), v2(0.11, 0.036), v2(0.17, 0.046), v2(0.32, 0.056), v2(0.50, 0.048), v2(0.72, 0.028), v2(0.90, 0.012), v2(1.0, 0.009)],
+        [v2(0.0, 0.005), v2(0.05, 0.014), v2(0.11, 0.032), v2(0.17, 0.048), v2(0.30, 0.062), v2(0.50, 0.054), v2(0.72, 0.032), v2(0.90, 0.015), v2(1.0, 0.012)],
+        [v2(0.0, 0.006), v2(0.05, 0.012), v2(0.11, 0.026), v2(0.17, 0.038), v2(0.32, 0.050), v2(0.50, 0.044), v2(0.72, 0.026), v2(0.90, 0.014), v2(1.0, 0.011)],
+        { s => v2(dv_wave(s, t, 0.85, 0.46, 0.16) + p.curl() * dv_follow(s), -0.10 * step(0.10, 0.0, s) + 0.24 * step(0.93, 1.12, s)) }) }
+    k.look = l.hide
+    k.dye = GRAPHITE
+    k.dv_fin(18, 5, 9, 0, 1.6, 0.5, { u, v =>
+        let up = mix(1.225, 0.985, power(u, 0.72))
+        let foot = b.spot(mix(1.225, 0.955, u), 0.0, -0.008 * u)
+        let rim = b.spot(up + 0.055 * sin(PI * u) * (1.0 - 0.75 * sin(PI * u)) + 0.050 * u, 0.0, 0.004 - 0.086 * power(u, 1.25))
+        foot.lerp(rim, v)
+    })
+    k.tube([b.spot(0.98 + 0.25 * f(i) / 8.0, 0.0, 0.0) for i in 0..9], [2.75 * mix(0.0125, 0.0016, f(i) / 8.0) for i in 0..9], 10)
+    k.dv_ridge(b, 1.0, 0.770, 0.885, 0.050, 9, 0, t, 0.006, { u => 0.052 * step(-0.05, 0.25, u) * (1.0 - 0.62 * u) })
+    k.dv_ridge(b, -1.0, 0.815, 0.890, 0.045, 7, 0, t, 0.006, { u => 0.044 * step(-0.05, 0.25, u) * (1.0 - 0.62 * u) })
+    k.dv_fans(b, 0.205, -0.62, 0.115, 0.062, 0.86, 0.24, 9, 0)
+    k.dv_fans(b, 0.690, -0.70, 0.060, 0.036, 0.50, 0.30, 6, 0)
+    k.dv_trunk(b, 60, 220, { s, h =>
+        let q = noise2(s * 26.0, h * 3.0, 31) + 0.4 * noise2(s * 80.0, h * 9.0, 32)
+        (l.hide, if h < -0.55 + 0.12 * q { IVORY } else if h < -0.12 + 0.10 * q { SILVER } else if q > 0.62 { SILVER } else if h > 0.45 { GRAPHITE } else { DUSK })
+    })
+    k.look = l.shell
+    k.dye = BUTTER
+    for i in 0..13 {
+        let s = 0.195 + 0.047 * f(i)
+        let big = 0.021 * (1.0 - 0.45 * f(i) / 12.0)
+        let top = through(b.up, s)
+        k.sheet(2, 4, { u, v =>
+            let a = u * 2.0 - 1.0
+            b.spot(s - big + 2.1 * big * v, a * big * 0.62 * sin(PI * min(v * 0.9 + 0.08, 1.0)), top * 0.95 + (1.0 - abs(a)) * big * 1.30 * (v * v * 1.2) * step(1.02, 0.86, v))
+        })
+    }
+    for i in 0..27 {
+        let s = 0.195 + 0.0285 * f(i)
+        let big = 0.0125 * (1.0 - 0.45 * f(i) / 26.0)
+        for m in [1.0f32, -1.0] {
+            for _ in 0..1 { k.touch([b.skin(s, 0.16 - 0.40, m, 0.003), b.skin(s, 0.16, m, 0.003), b.skin(s, 0.16 + 0.40, m, 0.003)], big * 2.75 * 240.0 * 0.62, 1, 1, 0.75) }
+            k.touch([b.skin(s - big, 0.16, m, 0.004), b.skin(s, 0.16 + 0.42, m, 0.004), b.skin(s + big, 0.16, m, 0.004), b.skin(s, 0.16 - 0.42, m, 0.004), b.skin(s - big, 0.16, m, 0.004)], 1.5, 0, 2, 0.85)
+            if i % 2 == 0 && i < 20 { k.touch([b.skin(s - big, -0.66, m, 0.004), b.skin(s, -0.50, m, 0.004), b.skin(s + big, -0.66, m, 0.004), b.skin(s, -0.80, m, 0.004), b.skin(s - big, -0.66, m, 0.004)], 1.4, 0, 2, 0.7) }
+        }
+    }
+    k.dv_line(b, 2.2, 0, 3, 0.9, [v2(0.148, 0.55), v2(0.166, 0.20), v2(0.168, -0.30), v2(0.150, -0.70)])
+    k.look = l.pearl
+    k.dye = BLUSH
+    k.ball(b.spot(0.093, 0.0, -0.022), v3(0.040, 0.030, 0.050), 12)
+    for i in 0..4 {
+        let x = (f(i) - 1.5) * 0.0062
+        let sway_ = 0.004 * sin((t + 0.13 * f(i)) * TAU)
+        k.tube(curve([b.spot(0.055, x, -0.010), b.spot(0.058, x * 1.15, -0.024), b.spot(0.068 + sway_, x * 1.3, -0.040)], 4), [0.0065, 0.0060, 0.0055, 0.0048, 0.0042, 0.0036, 0.0030, 0.0024, 0.0020], 6)
+    }
+    k.dv_eyes(b, 0.090, 0.20, 0.25, 0.030, AMBER, l.pearl)
+    k.dv_line(b, 2.2, 25, 1, 0.9, [v2(0.066, 0.18), v2(0.070, 0.24), v2(0.074, 0.18)])
+    k.at = back
+}
+
+fn Kit.dv_gar(mut k: Kit, l: DvLooks, m: Xf, t: f32, curl: f32) {
+    let back = k.put(m)
+    let b = DvBody { nose: 0.01, ..dv_body(0.80, 1.0,
+        [v2(0.0, 0.0024), v2(0.15, 0.0070), v2(0.20, 0.0150), v2(0.30, 0.0190), v2(0.60, 0.0200), v2(0.85, 0.0120), v2(1.0, 0.0050)],
+        [v2(0.0, 0.0022), v2(0.15, 0.0060), v2(0.20, 0.0180), v2(0.30, 0.0250), v2(0.60, 0.0270), v2(0.85, 0.0190), v2(1.0, 0.0120)],
+        [v2(0.0, 0.0026), v2(0.15, 0.0070), v2(0.20, 0.0190), v2(0.30, 0.0270), v2(0.60, 0.0290), v2(0.85, 0.0190), v2(1.0, 0.0120)],
+        { s => v2(dv_wave(s, t, 1.15, 0.56, 0.14) + curl * dv_follow(s), 0.0) }) }
+    k.look = l.fin
+    k.dye = SILVER
+    k.dv_tail(b, 0.012, 0.062, 0.095, 0.55, 5, 9)
+    k.dv_ridge(b, 1.0, 0.755, 0.925, 0.020, 6, 9, t, 0.0, { u => 0.040 * power(1.0 - u, 1.6) + 0.007 })
+    k.dv_ridge(b, -1.0, 0.735, 0.925, 0.020, 6, 9, t, 0.0, { u => 0.042 * power(1.0 - u, 1.6) + 0.007 })
+    k.dv_fans(b, 0.300, -0.10, 0.052, 0.020, 0.45, 0.20, 4, 9)
+    k.dv_trunk(b, 18, 70, { _, h => (l.pearl, if h > 0.42 { NAVY } else if h > 0.12 { LAPIS } else { WHITE }) })
+    k.dv_line(b, 1.3, 0, 2, 0.8, [v2(0.006, -0.05), v2(0.080, -0.08), v2(0.150, -0.12), v2(0.185, -0.30)])
+    k.dv_line(b, 1.3, 0, 3, 0.8, [v2(0.265, 0.60), v2(0.276, 0.0), v2(0.262, -0.65)])
+    k.dv_eyes(b, 0.212, 0.22, 0.10, 0.0125, SILVER, l.pearl)
+    k.at = back
+}
+
+fn Kit.dv_garfish(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.12))
+    for q in [(0.42f32, 0.10f32, -0.16f32, 0.0f32), (0.05, -0.16, 0.14, 0.37), (-0.52, 0.20, 0.05, 0.71)] {
+        let m = shift(q.2 + 0.03 * sin((t + q.3) * TAU), q.1 + 0.02 * cos((t + q.3) * TAU), q.0).then(turn_x(0.05 * sin(q.3 * 9.0)))
+        k.dv_gar(l, m, t + q.3, p.curl() * 0.6)
+    }
+    k.at = back
+}
+
+fn Kit.dv_bream(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.08))
+    let b = DvBody { nose: 0.030, ..dv_body(0.46, 0.95,
+        [v2(0.0, 0.014), v2(0.08, 0.046), v2(0.22, 0.074), v2(0.38, 0.080), v2(0.60, 0.060), v2(0.84, 0.024), v2(1.0, 0.012)],
+        [v2(0.0, 0.020), v2(0.05, 0.062), v2(0.13, 0.126), v2(0.26, 0.186), v2(0.40, 0.196), v2(0.60, 0.156), v2(0.80, 0.076), v2(0.92, 0.046), v2(1.0, 0.048)],
+        [v2(0.0, 0.022), v2(0.05, 0.050), v2(0.14, 0.096), v2(0.28, 0.146), v2(0.44, 0.160), v2(0.62, 0.130), v2(0.80, 0.066), v2(0.92, 0.042), v2(1.0, 0.044)],
+        { s => v2(dv_wave(s, t, 0.7, 0.22, 0.25) + p.curl() * dv_follow(s), 0.0) }) }
+    k.look = l.fin
+    k.dye = DUSK
+    k.dv_tail(b, 0.042, 0.190, 0.250, 0.52, 9, 8)
+    k.dv_ridge(b, 1.0, 0.250, 0.840, 0.060, 16, 8, t, 0.010, { u => 0.075 * step(-0.02, 0.10, u) * (1.0 - 0.62 * u) + 0.014 * abs(sin(PI * 9.0 * u)) * step(0.55, 0.45, u) })
+    k.dv_ridge(b, -1.0, 0.600, 0.840, 0.050, 8, 8, t, 0.010, { u => 0.060 * step(-0.02, 0.12, u) * (1.0 - 0.60 * u) })
+    k.dv_trunk(b, 50, 100, { s, h =>
+        let bar = sin((s - 0.28) * 34.0) > 0.45 && s > 0.26 && s < 0.90 && h > -0.25
+        (l.scaly, if h < -0.42 { WHITE } else if s > 0.24 && s < 0.285 && h > 0.05 && h < 0.80 { GRAPHITE } else if bar { DUSK } else if h > 0.80 { DUSK } else { SILVER })
+    })
+    k.dv_scales(b, 0.30, 0.94, 0.048, 9, 1.3, 8, 0.55, 8)
+    k.dv_line(b, 2.0, 0, 3, 0.95, [v2(0.225, 0.66), v2(0.262, 0.28), v2(0.268, -0.10), v2(0.236, -0.52), v2(0.180, -0.78)])
+    if p.extra == 1 {
+        k.dv_line(b, 4.2, 25, 3, 1.0, [v2(0.003, 0.16), v2(0.012, 0.0), v2(0.032, -0.22)])
+    } else {
+        k.dv_line(b, 2.0, 0, 0, 0.95, [v2(0.002, -0.02), v2(0.026, -0.18), v2(0.056, -0.36)])
+    }
+    k.dv_eyes(b, 0.118, 0.34, 0.18, 0.0205, SILVER, l.pearl)
+    k.look = l.fin
+    k.dye = SILVER
+    k.dv_fans(b, 0.290, -0.24, 0.230, 0.085, 0.42 + 0.30 * sin(t * TAU), 0.30, 7, 8)
+    k.dv_fans(b, 0.340, -0.88, 0.140, 0.070, 0.16, 0.42, 5, 8)
+    k.at = back
+}
+
+fn Kit.dv_dory(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.05))
+    let b = DvBody { nose: 0.030, ..dv_body(0.62, 0.92,
+        [v2(0.0, 0.018), v2(0.08, 0.040), v2(0.20, 0.058), v2(0.42, 0.062), v2(0.70, 0.040), v2(0.90, 0.016), v2(1.0, 0.011)],
+        [v2(0.0, 0.028), v2(0.06, 0.066), v2(0.16, 0.140), v2(0.28, 0.212), v2(0.44, 0.240), v2(0.62, 0.206), v2(0.80, 0.112), v2(0.91, 0.044), v2(1.0, 0.036)],
+        [v2(0.0, 0.050), v2(0.06, 0.110), v2(0.16, 0.176), v2(0.30, 0.224), v2(0.46, 0.236), v2(0.64, 0.196), v2(0.80, 0.106), v2(0.91, 0.042), v2(1.0, 0.034)],
+        { s => v2(dv_wave(s, t * 0.0 + 0.2, 0.7, 0.10, 0.40) + p.curl() * dv_follow(s), 0.0) }) }
+    k.look = l.fin
+    k.dye = OCHRE
+    k.dv_tail(b, 0.032, 0.086, 0.210, -0.14, 9, 7)
+    k.dv_ridge(b, 1.0, 0.300, 0.610, 0.105, 10, 7, t, 0.012, { u => 0.150 * step(-0.06, 0.16, u) * (1.0 - 0.52 * u) + 0.020 * abs(sin(PI * 10.0 * u)) })
+    for i in 0..8 {
+        let u = 0.04 + 0.128 * f(i)
+        let s = mix(0.300, 0.610, u) + 0.100
+        let top = b.round(mix(0.300, 0.610, u)).y * 0.96 + 0.142 * step(-0.06, 0.16, u) * (1.0 - 0.52 * u)
+        let far = 0.62 - 0.052 * f(i)
+        let w = sin((t - 0.10) * TAU + f(i) * 0.5)
+        let w2 = sin((t - 0.30) * TAU + f(i) * 0.5)
+        let w3 = sin((t - 0.48) * TAU + f(i) * 0.5)
+        k.touch(curve([b.spot(s, 0.0, top), b.spot(s + far * 0.30, 0.014 * w, top + 0.062 - 0.006 * f(i) + 0.008 * w), b.spot(s + far * 0.66, 0.030 * w2, top + 0.060 - 0.024 * f(i) + 0.022 * w2), b.spot(s + far, 0.040 * w3, top - 0.012 - 0.034 * f(i) + 0.036 * w3)], 6), 1.9, 7, 0, 0.9)
+    }
+    for q in [1.0f32, -1.0] {
+        k.dv_fin(26, 4, 13, 7, 1.2, 0.55, { u, v =>
+            let s = mix(0.625, 0.885, u)
+            let r = b.round(s)
+            b.spot(s + 0.045 * v, 0.034 * v * sin((2.0 * t - 1.35 * u) * TAU), q * ((if q > 0.0 { r.y } else { r.z }) * 0.95 + 0.078 * v * step(-0.05, 0.16, u) * step(1.05, 0.80, u)))
+        })
+    }
+    k.dv_ridge(b, -1.0, 0.500, 0.625, 0.055, 5, 7, t, 0.0, { u => 0.050 * (1.0 - 0.5 * u) })
+    k.dv_trunk(b, 90, 110, { s, h =>
+        let q = noise2(s * 7.0 + h * 1.5, h * 5.5, 41) + 0.5 * noise2(s * 17.0, h * 11.0, 42)
+        let c = v2((s - 0.455) / 0.094, (h - 0.06) / 0.33)
+        let far = c.len() + 0.06 * noise2(s * 40.0, h * 14.0, 43)
+        (l.scaly, if far < 0.72 { EBONY } else if far < 1.05 { BUTTER } else if q > 0.34 { UMBER } else if h < -0.70 { SILVER } else if q > -0.15 { OCHRE } else { SAND })
+    })
+    for _ in 0..2 { k.dv_line(b, 15.0, 25, 1, 0.62, [v2(0.452 + 0.008 * f(i), 0.06 - 0.16 + 0.08 * f(i)) for i in 0..5]) }
+    k.dv_line(b, 1.7, 0, 2, 0.75, [v2(0.285, 0.62), v2(0.36, 0.72), v2(0.50, 0.60), v2(0.64, 0.30), v2(0.78, 0.06), v2(0.94, 0.0)])
+    k.dv_line(b, 2.2, 0, 3, 0.95, [v2(0.262, 0.54), v2(0.290, 0.24), v2(0.288, -0.12), v2(0.250, -0.48), v2(0.200, -0.70)])
+    k.dv_line(b, 1.5, 0, 3, 0.75, [v2(0.180, 0.12), v2(0.202, -0.12), v2(0.190, -0.42), v2(0.150, -0.66)])
+    k.dv_line(b, 2.4, 0, 0, 1.0, [v2(0.002, 0.10), v2(0.030, -0.22), v2(0.078, -0.52), v2(0.104, -0.70)])
+    k.dv_line(b, 1.5, 0, 3, 0.75, [v2(0.024, 0.34), v2(0.060, 0.02), v2(0.098, -0.30), v2(0.116, -0.56)])
+    k.dv_eyes(b, 0.150, 0.52, 0.12, 0.027, AMBER, l.pearl)
+    k.look = l.fin
+    k.dye = SAND
+    k.dv_fans(b, 0.300, -0.16, 0.085, 0.080, 0.66 + 0.40 * sin((2.0 * t + 0.2) * TAU), 0.05, 7, 7)
+    k.dye = UMBER
+    k.dv_fans(b, 0.300, -0.92, 0.260, 0.060, 0.10, 0.40 + 0.06 * sin(t * TAU), 5, 7)
+    k.at = back
+}
+
+fn Kit.dv_gurnard(mut k: Kit, p: DvPose, t: f32) {
+    let l = k.dv_dress()
+    let back = k.put(p.frame(0.55))
+    let b = DvBody { nose: 0.040, ..dv_body(0.58, 0.95,
+        [v2(0.0, 0.040), v2(0.07, 0.066), v2(0.17, 0.092), v2(0.28, 0.096), v2(0.45, 0.074), v2(0.70, 0.040), v2(0.90, 0.018), v2(1.0, 0.012)],
+        [v2(0.0, 0.030), v2(0.07, 0.066), v2(0.16, 0.100), v2(0.28, 0.108), v2(0.45, 0.086), v2(0.70, 0.050), v2(0.90, 0.028), v2(1.0, 0.030)],
+        [v2(0.0, 0.026), v2(0.10, 0.050), v2(0.28, 0.074), v2(0.45, 0.066), v2(0.70, 0.042), v2(0.90, 0.026), v2(1.0, 0.028)],
+        { s => v2(dv_wave(s, t, 0.8, 0.30, 0.28) + p.curl() * dv_follow(s), 0.0) }) }
+    k.look = l.fin
+    k.dye = CORAL
+    k.dv_tail(b, 0.028, 0.105, 0.185, 0.22, 8, 10)
+    k.dv_ridge(b, 1.0, 0.270, 0.430, 0.055, 7, 10, t, 0.008, { u => 0.105 * step(-0.05, 0.14, u) * (1.0 - 0.80 * u) + 0.010 })
+    k.dv_ridge(b, 1.0, 0.460, 0.860, 0.035, 13, 10, t, 0.012, { u => 0.050 * step(-0.05, 0.10, u) * (1.0 - 0.45 * u) })
+    k.dv_ridge(b, -1.0, 0.480, 0.860, 0.035, 12, 10, t, 0.012, { u => 0.042 * step(-0.05, 0.10, u) * (1.0 - 0.45 * u) })
+    let shut: f32 = if p.extra == 1 { 1.0 } else { 0.0 }
+    let give = 0.10 * sin((t - 0.15) * TAU)
+    for m in [1.0f32, -1.0] {
+        k.look = l.fin
+        k.dye = LAPIS
+        let edge: Vec<DvLine> = []
+        for i in 0..12 { let u = (f(i) + 0.5) / 12.0; edge.push(DvLine { p: [v2(u, 0.06 + 0.86 * f(j) / 6.0) for j in 0..7], wide: 1.5, ink: 8, press: 0, strong: 0.7 }) }
+        if shut < 0.5 {
+            for i in 0..24u64 {
+                let c = hash(i.to_u32() + 71)
+                let u = 0.06 + 0.88 * unit(c)
+                let v = 0.42 + 0.40 * unit(hash(c))
+                edge.push(DvLine { p: [v2(u, v - 0.016), v2(u + 0.003, v), v2(u, v + 0.016)], wide: 2.0 + 2.2 * unit(hash(c + 1)), ink: 1, press: 1, strong: 0.7 })
+            }
+            edge.push(DvLine { p: [v2(0.03 + 0.94 * f(j) / 24.0, 0.965) for j in 0..25], wide: 4.0, ink: 17, press: 2, strong: 0.85 })
+        }
+        k.dv_web(26, 9, edge, { u, v =>
+            let a = mix(mix(-0.32, 1.12, shut), mix(1.36, 1.36, shut), u)
+            let long = 0.385 * (0.80 + 0.20 * sin(PI * power(u, 0.8))) * (1.0 - 0.10 * abs(sin(PI * 6.0 * u)) * v)
+            let far = long * v
+            let q = b.rim(0.255 + 0.050 * u, -0.10, m)
+            b.spot(0.255 + 0.050 * u + far * sin(a), q.x * 0.95 + m * far * cos(a), q.y + far * mix(0.10, -0.10, shut) - 0.10 * far * v * (1.0 + 4.0 * give) - 0.02 * sin(PI * 3.0 * u) * v)
+        })
+    }
+    k.dv_trunk(b, 60, 110, { s, h =>
+        let q = noise2(s * 14.0, h * 5.0, 81)
+        (l.scaly, if h < -0.36 { WHITE } else if h < -0.05 { BLUSH } else if q > 0.44 { TERRACOTTA } else if s < 0.24 && q < -0.40 { TERRACOTTA } else { CORAL })
+    })
+    k.dv_line(b, 1.8, 0, 3, 0.9, [v2(0.235, 0.92), v2(0.262, 0.50), v2(0.250, 0.05), v2(0.205, -0.40)])
+    k.dv_line(b, 1.5, 0, 3, 0.75, [v2(0.085, 0.10), v2(0.140, 0.02), v2(0.190, 0.10)])
+    k.dv_line(b, 1.5, 0, 3, 0.70, [v2(0.080, 0.85), v2(0.140, 0.70), v2(0.205, 0.78)])
+    k.dv_line(b, 1.9, 0, 0, 0.95, [v2(0.002, -0.28), v2(0.040, -0.40), v2(0.084, -0.52)])
+    k.dv_line(b, 1.2, 0, 2, 0.6, [v2(0.28 + 0.066 * f(i), 0.34 - 0.03 * f(i)) for i in 0..11])
+    k.look = l.fin
+    k.dye = CORAL
+    for m in [1.0f32, -1.0] { for i in 0..3 {
+        let a = 0.5 + 0.32 * f(i)
+        let step_ = 0.018 * sin((t + 0.33 * f(i)) * TAU)
+        k.tube(curve([b.spot(0.215 + 0.012 * f(i), m * 0.070, -0.050), b.spot(0.215 + 0.030 * f(i) + step_, m * (0.105 + 0.02 * a), -0.105), b.spot(0.245 + 0.045 * f(i) + step_ * 2.0, m * (0.125 + 0.03 * a), -0.165)], 4), [0.0052, 0.0048, 0.0042, 0.0038, 0.0034, 0.0030, 0.0026, 0.0022, 0.0018], 6)
+    } }
+    k.dv_eyes(b, 0.115, 0.68, 0.20, 0.0215, AMBER, l.pearl)
+    k.at = back
+}

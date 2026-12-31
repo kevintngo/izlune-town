@@ -1,0 +1,278 @@
+namespace town
+
+pub struct DvTrip { pub at: Vec<V3>, pub go: Vec<V3> }
+fn dv_round(a: f32, b: f32, d: f32, e: f32, t: f32) -> f32 { 0.5 * (2.0 * b + (d - a) * t + (2.0 * a - 5.0 * b + 4.0 * d - e) * t * t + (3.0 * b - 3.0 * d + e - a) * t * t * t) }
+
+pub fn dv_trip(way: [(f32, f32, f32, f32)], beats: u64) -> DvTrip {
+    let n = way.len()
+    let fine: u64 = 60
+    let p: Vec<V3> = []
+    let clock: Vec<f32> = [0.0]
+    for i in 0..n * fine + 1 {
+        let g = f(i % (n * fine)) / f(fine)
+        let c = g.to_u64()
+        let t = g - f(c)
+        let (a, b, d, e) = (way[(c + n - 1) % n], way[c], way[(c + 1) % n], way[(c + 2) % n])
+        p.push(v3(dv_round(a.0, b.0, d.0, e.0, t), dv_round(a.1, b.1, d.1, e.1, t), dv_round(a.2, b.2, d.2, e.2, t)))
+        if i > 0 {
+            let g2 = (f(i) - 0.5) / f(fine)
+            let c2 = g2.to_u64()
+            let v = mix(way[c2 % n].3, way[(c2 + 1) % n].3, step(0.0, 1.0, g2 - f(c2)))
+            clock.push(clock[i - 1] + p[i].sub(p[i - 1]).len() / max(v, 0.02))
+        }
+    }
+    let all = clock[n * fine]
+    let count = if beats == 0 { (all + 0.5).to_u64() * 12 } else { beats }
+    let at: Vec<V3> = []
+    let i: u64 = 0
+    for q in 0..count {
+        let t = all * f(q) / f(count)
+        while clock[i + 1] < t { i += 1 }
+        at.push(p[i].lerp(p[i + 1], (t - clock[i]) / max(clock[i + 1] - clock[i], 0.00001)))
+    }
+    dv_timed(at)
+}
+
+pub fn dv_timed(move at: Vec<V3>) -> DvTrip {
+    let n = at.len()
+    let go = [at[(q + 2) % n].sub(at[(q + n - 2) % n]).mul(3.0) for q in 0..n]
+    DvTrip { at, go }
+}
+
+pub fn dv_after(a: DvTrip, late: f32, smooth: u64) -> DvTrip {
+    let n = a.at.len()
+    dv_timed([{
+        let sum = V3 {}
+        let all: f32 = 0.0
+        for i in 0..smooth * 2 + 1 {
+            let w = 1.0 - abs(f(i) - f(smooth)) / f(smooth + 1)
+            let g = f(q + n * 2 + i - smooth) - late
+            let c = g.to_u64()
+            sum = sum.add(a.at[c % n].lerp(a.at[(c + 1) % n], g - f(c)).mul(w))
+            all += w
+        }
+        sum.mul(1.0 / all)
+    } for q in 0..n])
+}
+
+pub fn dv_beside(a: DvTrip, by: (u64, f32) -> V3) -> DvTrip {
+    let n = a.at.len()
+    dv_timed([{
+        let v = a.go[q].norm()
+        let e = by(q, f(q) / f(n))
+        let up = v3(-v.y, v.x, 0.0)
+        let l = sqrt(up.len() * up.len() + 0.04)
+        a.at[q].go(up, e.y / l).add(v3(e.x, 0.0, e.z))
+    } for q in 0..n])
+}
+
+pub fn dv_shy(a: DvTrip, from: [DvTrip], reach: f32, push: f32) -> DvTrip {
+    let n = a.at.len()
+    let off = [{
+        let sum = V3 {}
+        for o in from {
+            let c = (q + 4) % o.at.len()
+            let d = a.at[q].sub(o.at[c])
+            let v = v3(o.go[c].x, o.go[c].y, 0.0).norm()
+            let far = v3(d.x, d.y, 0.0)
+            let along = far.dot(v)
+            let side = far.go(v, -along)
+            let l = sqrt(side.len() * side.len() + along * along * 0.55)
+            if l < reach { let w = 1.0 - l / reach; sum = sum.go(side, push * w * w * (3.0 - 2.0 * w) / (side.len() + 0.35)) }
+        }
+        sum
+    } for q in 0..n]
+    dv_timed([{
+        let sum = V3 {}
+        let all: f32 = 0.0
+        for i in 0..31 {
+            let w = if i < 9 { f(i + 1) / 10.0 } else { 1.0 - f(i - 9) / 22.0 }
+            sum = sum.add(off[(q + n + 9 - i) % n].mul(w * w * (3.0 - 2.0 * w)))
+            all += w * w * (3.0 - 2.0 * w)
+        }
+        a.at[q].add(sum.mul(1.5 / all))
+    } for q in 0..n])
+}
+
+fn dv_place(p: V3) -> V3 {
+    let d = p.z - 2.1
+    let z = 2.1 + 0.9 * d / (1.0 + abs(d) * 0.55) * 0.62
+    v3(p.x, p.y - 0.25 * (p.z - z) - DV_LIFT, z)
+}
+
+fn dv_pick(mut shots: Vec<Shot>, p: DvPose, t: f32, slack: f32, last: u32) -> u32 {
+    let best = slack + 0.0001
+    let which: u32 = 0xffffffff
+    for i in 0..shots.len() {
+        let o = dv_pose(shots[i].who)
+        if o.kind != p.kind || o.yaw != p.yaw || o.extra != p.extra { continue }
+        let d = abs(shots[i].t - t)
+        let off: f32 = 7.0 * min(d, 1.0 - d) + 0.85 * abs(o.pitch.to_f32() - p.pitch.to_f32()) + 0.55 * abs(o.bend.to_f32() - p.bend.to_f32()) + 0.45 * abs(o.roll.to_f32() - p.roll.to_f32())
+        if i.to_u32() == last && d > 0.001 && d < 0.999 { off += 0.7 }
+        if off < best { best = off; which = i.to_u32() }
+    }
+    if which < 0xffffffff { return which }
+    shots.push(Shot { who: p.code(), part: 1, t })
+    shots.len().to_u32() - 1
+}
+
+@derive(Copy)
+pub struct DvGait {
+    pub kind: u32
+    pub tilt: f32 = 0.0
+    pub cels: u64 = 8
+    pub hold: u64 = 2
+    pub calm: f32 = 0.2
+    pub busy: f32 = 0.5
+    pub glide: f32 = 0.5
+    pub rest: f32 = 0.0
+    pub surge: f32 = 0.0
+    pub nose: f32 = 1.0
+    pub tip: u32 = 1
+    pub long: f32 = 0.0
+    pub flex: f32 = 1.0
+    pub bank: f32 = 0.0
+    pub extra: u32 = 0
+    pub ppm: f32 = 200.0
+    pub slack: f32 = 0.0
+    pub most: u32 = 0
+}
+fn dv_turned(a: f32) -> f32 { a - TAU * std.f32.floor(a / TAU + 0.5) }
+fn dv_near(a: f32, was: f32) -> f32 { if abs(a - was) < 0.62 { was } else { std.f32.floor(a + 0.5) } }
+
+pub fn Stage.dv_ride(mut s: Stage, g: DvGait, trip: DvTrip, pool: [Shot]) {
+    let n = trip.at.len()
+    let hold = g.hold
+    let pace: Vec<f32> = []
+    let sum: f32 = 0.0
+    for q in 0..n {
+        let v = trip.go[q].len()
+        let later = trip.go[(q + 3) % n].len()
+        let slows = (later - trip.go[(q + n - 3) % n].len()) * 2.0 / (v + 0.15)
+        let r = (g.calm + g.busy * v) * mix(1.0, step(-0.55, -0.02, slows), g.glide) / 12.0
+        pace.push(r)
+        sum += r
+    }
+    let whole = max(std.f32.floor(sum + 0.5), 1.0)
+    let phase: Vec<f32> = [0.0]
+    for q in 0..n { phase.push(phase[q] + pace[q] * whole / sum) }
+    let shots: Vec<Shot> = [q for q in pool]
+    let track: Vec<Beat> = []
+    let steps = n / hold
+    let yaws: Vec<f32> = []
+    let tips: Vec<f32> = []
+    let last: f32 = 0.0
+    for i in 0..steps {
+        let v = trip.go[(i * hold + hold / 2) % n]
+        let l = v3(v.x, v.y * cos(g.tilt) + v.z * sin(g.tilt), v.z * cos(g.tilt) - v.y * sin(g.tilt))
+        let a = std.f32.atan2(l.x, l.z)
+        if i > 0 { a = last + dv_turned(a - last) }
+        last = a
+        yaws.push(a / TAU * 16.0)
+        tips.push(std.f32.asin(min(max(l.y / max(v.len(), 0.05), -1.0), 1.0)) * g.nose / TAU * 32.0 / g.tip.to_f32())
+    }
+    let turns = std.f32.floor((last + dv_turned(yaws[0] / 16.0 * TAU - last)) / TAU * 16.0 - yaws[0] + 0.5)
+    let yaw = std.f32.floor(yaws[0] + 0.5)
+    let tip = std.f32.floor(tips[0] + 0.5)
+    let bend: f32 = 0.0
+    let lean: f32 = 0.0
+    let which: u32 = 0xffffffff
+    for i in 0..steps * 2 {
+        let c = i % steps
+        let (yaw_was, tip_was) = (yaw, tip)
+        yaw = dv_near(yaws[c] + if i >= steps { turns } else { 0.0 }, yaw)
+        tip = dv_near(tips[c], tip)
+        if g.most > 0 {
+            let most = g.most.to_f32()
+            yaw = min(max(yaw, yaw_was - most), yaw_was + most)
+            tip = min(max(tip, tip_was - most), tip_was + most)
+        }
+        let ahead = yaws[(c + 2) % steps] + if c + 2 >= steps { turns } else { 0.0 }
+        let behind = yaws[(c + steps - 2) % steps] - if c < 2 { turns } else { 0.0 }
+        let rate = (ahead - behind) / 16.0 * TAU / (4.0 * f(hold) / 12.0)
+        let v = trip.go[(c * hold) % n].len()
+        bend = dv_near(min(max(rate / max(v, 0.12) * g.long * 0.75 / 0.30, -3.0), 3.0) / g.flex, bend)
+        lean = dv_near(min(max(rate * g.bank / TAU * 32.0, -7.0), 7.0), lean)
+        if i < steps { continue }
+        let b = phase[c * hold]
+        let part_ = b - std.f32.floor(b)
+        let drawn = if g.rest > 0.0 { dv_stroke(part_, g.rest) } else { part_ }
+        let cel = (drawn * f(g.cels) + 0.5).to_u64() % g.cels
+        let pose = DvPose { kind: g.kind, yaw: (yaw + 1600.0).to_u32() & 15, pitch: (16.0 + tip * g.tip.to_f32()).to_u32() & 31, roll: (16.0 - lean).to_u32() & 31, bend: (4.0 + min(max(bend * g.flex, -3.0), 3.0)).to_u32(), extra: g.extra }
+        which = dv_pick(mut shots, pose, f(cel) / f(g.cels), g.slack, which)
+        for h in 0..hold {
+            track.push(Beat { cel: which, at: dv_place(trip.at[c * hold + h]) })
+        }
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: g.ppm, airy: true })
+}
+
+pub fn Stage.dv_trail(mut s: Stage, trip: DvTrip, many: u64, least: f32, ppm: f32) {
+    let n = trip.at.len()
+    let life: u64 = 16
+    for i in 0..many {
+        let shots = [Shot { who: DvPose { kind: DV_PUFF, extra: (i % 2).to_u32() }.code(), part: 1, t: f(q) / 8.0 } for q in 0..8]
+        shots.push(Shot { who: DvPose { kind: DV_PUFF, extra: 255 }.code(), part: 1, t: 0.0 })
+        let track: Vec<Beat> = []
+        let late = i * life / many
+        for q in 0..n {
+            let g = (q + n - late) % n
+            let born = (g / life * life + late) % n
+            let old = g % life
+            let there = trip.go[born].len() > least && g / life * life + life <= n
+            let v = trip.go[born].norm()
+            track.push(Beat { cel: if there { (old / 2).to_u32() } else { 8 }, at: dv_place(trip.at[born].go(v, -0.35 + 0.30 * f(old) / f(life))).add(v3(0.0, 0.0, -0.02)) })
+        }
+        s.actors.push(Actor { shots, track, fixed: false, ppm, airy: true })
+    }
+}
+
+pub fn Stage.dv_float(mut s: Stage, pose: DvPose, trip: DvTrip, cels: u64, hold: u64, strokes: u64, ppm: f32, late: u64) {
+    let n = trip.at.len()
+    let shots = [Shot { who: pose.code(), part: 1, t: f(i) / f(cels) } for i in 0..cels]
+    let track: Vec<Beat> = []
+    for q in 0..n {
+        let c = q / hold * hold
+        track.push(Beat { cel: ((c * strokes * cels + n / 2) / n % cels).to_u32(), at: dv_place(trip.at[(q + late) % n]) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm, airy: true })
+}
+pub fn dv_shift(a: DvTrip, late: u64) -> DvTrip { let n = a.at.len(); DvTrip { at: [a.at[(q + late) % n] for q in 0..n], go: [a.go[(q + late) % n] for q in 0..n] } }
+
+pub fn Stage.dv_dive(mut s: Stage, keys: [(u64, f32, f32, f32, u32, u32, u32)], round: u64, deep: f32) {
+    let none_ = DvPose { kind: DV_PUFF, extra: 255 }
+    let shots: Vec<Shot> = [Shot { who: none_.code(), part: 1, t: 0.0 }]
+    let track: Vec<Beat> = []
+    let n = keys.len()
+    for q in 0..round {
+        if q < keys[0].0 || q >= keys[n - 1].0 { track.push(Beat { cel: 0, at: dv_place(v3(keys[0].1, keys[0].2, keys[0].3)) }); continue }
+        let i: u64 = 0
+        while keys[i + 1].0 <= q { i += 1 }
+        let (a, b, d, e) = (keys[i - umin(i, 1)], keys[i], keys[i + 1], keys[umin(i + 2, n - 1)])
+        let t = f(q - b.0) / f(d.0 - b.0)
+        let at = v3(dv_round(a.1, b.1, d.1, e.1, t), dv_round(a.2, b.2, d.2, e.2, t), dv_round(a.3, b.3, d.3, e.3, t))
+        let near_ = if f(q / 2 * 2 - umin(b.0, q / 2 * 2)) / f(d.0 - b.0) < 0.5 { b } else { d }
+        let pose = DvPose { kind: DV_GANNET, yaw: near_.4, pitch: near_.5, extra: near_.6 }
+        let beat = if near_.6 & 3 == 2 { f(q % 12 / 2) / 6.0 } else { 0.0 }
+        track.push(Beat { cel: plan(mut shots, Shot { who: pose.code(), part: 1, t: beat }), at: dv_place(at) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 140.0, airy: true })
+    let foam: Vec<Shot> = [Shot { who: none_.code(), part: 1, t: 0.0 }]
+    let run: Vec<Beat> = []
+    let from = keys[0].0
+    for q in 0..round {
+        let at = dv_place(v3(keys[0].1 + 0.2, keys[0].2, keys[0].3 - 0.3))
+        if q < from || q >= from + 180 { run.push(Beat { cel: 0, at }); continue }
+        let g = q - from
+        let c = if g < 24 { g / 3 * 3 + 2 } else { (g - 24) / 12 * 12 + 30 }
+        run.push(Beat { cel: plan(mut foam, Shot { who: DvPose { kind: DV_PLUME, extra: (deep * 4.0 + 0.5).to_u32() }.code(), part: 1, t: f(c) / 192.0 }), at: at.add(v3(0.0, if g < 24 { 0.0 } else { f((g - 24) % 12) / 12.0 * 0.14 - 0.07 }, 0.0)) })
+    }
+    s.actors.push(Actor { shots: foam, track: run, fixed: false, ppm: 84.0, airy: true })
+}
+
+pub fn Stage.dv_stay(mut s: Stage, pose: DvPose, at: V3, cels: u64, hold: u64, drift: V3, ppm: f32, late: u64) {
+    let shots = [Shot { who: pose.code(), part: 1, t: f(i) / f(cels) } for i in 0..cels]
+    let track: Vec<Beat> = []
+    for i in 0..cels { for h in 0..hold { track.push(Beat { cel: ((i + late) % cels).to_u32(), at: at.go(drift, f(h) / f(hold)).sub(v3(0.0, DV_LIFT, 0.0)) }) } }
+    s.actors.push(Actor { shots, track, fixed: false, ppm, airy: true })
+}

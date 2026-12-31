@@ -1,0 +1,1772 @@
+namespace town
+
+struct Reef { s: Scenery, cover: Vec<u8>, fresh: Vec<u32>, thin: Vec<u32>, far: f32 }
+const RF_FINE: f32 = 40.0
+const RF_LOW: f32 = -3.0
+const RF_COLS: u64 = 13280
+const RF_ROWS: u64 = 1240
+
+fn Reef.new() -> Reef {
+    let s = Scenery.new()
+    s.whole = true
+    Reef { s, cover: Vec.filled<u8>(RF_COLS * RF_ROWS, 0), fresh: [], thin: [], far: 0.0 }
+}
+
+fn Reef.done(mut q: Reef) {
+    for i in q.fresh { q.cover[i.to_u64()] = 2 }
+    for i in q.thin { if q.cover[i.to_u64()] == 0 { q.cover[i.to_u64()] = 3 } }
+    q.fresh.clear()
+    q.thin.clear()
+}
+
+fn Reef.hid(q: Reef, x: f32, y: f32) -> bool {
+    let i = (x - WILD_LEFT) * RF_FINE
+    let j = (y - RF_LOW) * RF_FINE
+    if i < 0.0 || j < 0.0 || i >= f(RF_COLS) || j >= f(RF_ROWS) { return true }
+    q.cover[j.to_u64() * RF_COLS + i.to_u64()] > 0 || q.s.behind > 0 && y < q.s.edge_at(q.s.behind, x)
+}
+
+fn rf_in(line: [V2], x: f32, y: f32) -> bool {
+    let inn = false
+    let q = line[line.len() - 1]
+    for p in line {
+        if (p.y > y) != (q.y > y) && x < q.x + (y - q.y) / (p.y - q.y) * (p.x - q.x) { inn = !inn }
+        q = p
+    }
+    inn
+}
+
+fn rf_spans(line: [V2], y: f32) -> Vec<V2> {
+    let at: Vec<f32> = []
+    let q = line[line.len() - 1]
+    for p in line { if (p.y > y) != (q.y > y) { at.push(q.x + (y - q.y) / (p.y - q.y) * (p.x - q.x)) }; q = p }
+    for i in 1..at.len() { let k = i; while k > 0 && at[k - 1] > at[k] { let h = at[k]; at[k] = at[k - 1]; at[k - 1] = h; k -= 1 } }
+    [v2(at[i * 2], at[i * 2 + 1]) for i in 0..at.len() / 2]
+}
+
+fn rf_reach(line: [V2]) -> (u64, u64, u64, u64) {
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    for p in line { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    (max((x0 - WILD_LEFT) * RF_FINE, 0.0).to_u64(), umin(max((x1 - WILD_LEFT) * RF_FINE + 1.0, 0.0).to_u64(), RF_COLS), max((y0 - RF_LOW) * RF_FINE, 0.0).to_u64(), umin(max((y1 - RF_LOW) * RF_FINE + 1.0, 0.0).to_u64(), RF_ROWS))
+}
+
+fn Reef.mark(mut q: Reef, line: [V2]) {
+    let (i0, i1, j0, j1) = rf_reach(line)
+    for j in j0..j1 { for s in rf_spans(line, RF_LOW + (f(j) + 0.5) / RF_FINE) {
+        for i in umax(max((s.x - WILD_LEFT) * RF_FINE + 0.5, 0.0).to_u64(), i0)..umin(max((s.y - WILD_LEFT) * RF_FINE + 0.5, 0.0).to_u64(), i1) { let k = j * RF_COLS + i; if q.cover[k] == 0 { q.cover[k] = 1; q.fresh.push(k.to_u32()) } }
+    } }
+}
+
+fn Reef.mark_rods(mut q: Reef, rods: [Rod]) {
+    for r in rods {
+        let d = r.b.sub(r.a)
+        let n = if d.len() > 0.001 { d.norm() } else { v2(1.0, 0.0) }
+        let u = v2(-n.y * r.r, n.x * r.r)
+        let e = n.mul(r.r * 0.7)
+        q.mark([r.a.add(u), r.a.sub(e), r.a.sub(u), r.b.sub(u), r.b.add(e), r.b.add(u)])
+    }
+}
+struct RfCut { whole: bool, holed: bool, parts: Vec<Vec<V2>> }
+
+fn Reef.cut(q: Reef, line: [V2]) -> RfCut {
+    let (i0, i1, j0, j1) = rf_reach(line)
+    if i1 <= i0 || j1 <= j0 { return RfCut { whole: true, holed: false, parts: [] } }
+    let w = i1 - i0 + 2
+    let h = j1 - j0 + 2
+    let inn = Vec.filled<bool>(w * h, false)
+    let any = false
+    for j in j0..j1 { for s in rf_spans(line, RF_LOW + (f(j) + 0.5) / RF_FINE) {
+        for i in umax(max((s.x - WILD_LEFT) * RF_FINE + 0.5, 0.0).to_u64(), i0)..umin(max((s.y - WILD_LEFT) * RF_FINE + 0.5, 0.0).to_u64(), i1) { if q.cover[j * RF_COLS + i] == 2 { any = true } else { inn[(j - j0 + 1) * w + i - i0 + 1] = true } }
+    } }
+    if !any { return RfCut { whole: true, holed: false, parts: [] } }
+    let been = Vec.filled<bool>((w + 1) * (h + 1) * 4, false)
+    let out = RfCut { whole: false, holed: false, parts: [] }
+    for j in 1..h { for i in 1..w {
+        if !inn[j * w + i] || inn[(j - 1) * w + i] || been[(j * (w + 1) + i) * 4] { continue }
+        let x = i
+        let y = j
+        let d: u64 = 0
+        let round: Vec<V2> = []
+        let area: f32 = 0.0
+        while !been[(y * (w + 1) + x) * 4 + d] {
+            been[(y * (w + 1) + x) * 4 + d] = true
+            let ax = x
+            let ay = y
+            if d == 0 { x += 1 } else if d == 1 { y += 1 } else if d == 2 { x -= 1 } else { y -= 1 }
+            area += (f(ax) * f(y) - f(x) * f(ay)) * 0.5
+            round.push(v2(WILD_LEFT + (f(i0) + (f(ax) + f(x)) * 0.5 - 1.0) / RF_FINE, RF_LOW + (f(j0) + (f(ay) + f(y)) * 0.5 - 1.0) / RF_FINE))
+            for t in [1u64, 0, 3] {
+                let g = (d + t) % 4
+                let a = if g == 0 { inn[y * w + x] && !inn[(y - 1) * w + x] } else if g == 1 { inn[y * w + x - 1] && !inn[y * w + x] } else if g == 2 { inn[(y - 1) * w + x - 1] && !inn[y * w + x - 1] } else { inn[(y - 1) * w + x] && !inn[(y - 1) * w + x - 1] }
+                if a { d = g; break }
+            }
+        }
+        area = area / (RF_FINE * RF_FINE)
+        if area < -0.004 { out.holed = true }
+        if area < 0.006 { continue }
+        let n = round.len()
+        let part: Vec<V2> = []
+        let k: u64 = 0
+        while k < n {
+            let m = v2(0.0, 0.0)
+            for g in 0..5 { m = m.add(round[(k + n + g - 2) % n].mul(0.2)) }
+            part.push(rf_onto(line, m, 2.0 / RF_FINE))
+            k += 2
+        }
+        if part.len() > 3 { out.parts.push(part) }
+    } }
+    out
+}
+
+fn rf_onto(line: [V2], p: V2, near: f32) -> V2 {
+    let best = near
+    let at = p
+    let q = line[line.len() - 1]
+    for g in line {
+        let d = g.sub(q)
+        let l = d.x * d.x + d.y * d.y
+        let t = if l > 0.0 { sat(((p.x - q.x) * d.x + (p.y - q.y) * d.y) / l) } else { 0.0 }
+        let e = v2(q.x + d.x * t, q.y + d.y * t)
+        let m = p.sub(e).len()
+        if m < best { best = m; at = e }
+        q = g
+    }
+    at
+}
+fn rf_mix(a: V3, b: V3, strong: f32, seed: u32) -> Mix { Mix { a: soak(a), b: soak(b), strong, rim: 0.70, wet: 0.07, run: 0.045, loose: 0.10, grain: 0.24, streak: 0.12, heeds: false, seed } }
+fn rf_haze(c: V3, far: f32) -> V3 { c.lerp(v3(0.27, 0.47, 0.51), far) }
+
+fn Reef.air(q: Reef, m: Mix) -> Mix {
+    if q.far <= 0.0 { return m }
+    let a = rf_haze(v3(std.f32.exp(-m.a.x), std.f32.exp(-m.a.y), std.f32.exp(-m.a.z)), q.far)
+    let b = rf_haze(v3(std.f32.exp(-m.b.x), std.f32.exp(-m.b.y), std.f32.exp(-m.b.z)), q.far)
+    Mix { a: soak(a), b: soak(b), rim: m.rim * (1.0 - 0.4 * q.far), ..m }
+}
+
+fn Reef.body(mut q: Reef, line: [V2], mix_: Mix) {
+    let m = q.air(mix_)
+    let c = q.cut(line)
+    if c.whole { q.s.leave_patch(line, m.loose, m.seed); q.s.patch(line, Mix { heeds: false, ..m }); return }
+    if c.holed { q.s.patch(line, Mix { heeds: true, ..m }); return }
+    for p in c.parts { q.s.leave_patch(p, m.loose, m.seed); q.s.patch(p, Mix { heeds: false, ..m }) }
+}
+
+fn Reef.patch(mut q: Reef, line: [V2], mix_: Mix) {
+    let m = q.air(mix_)
+    let c = q.cut(line)
+    if c.whole { q.s.patch(line, m); return }
+    for p in c.parts { q.s.patch(p, m) }
+}
+
+fn Reef.met(q: Reef, rods: [Rod]) -> bool {
+    for r in rods { for t in [0.0f32, 0.5, 1.0] { let p = r.a.lerp(r.b, t); let i = (p.x - WILD_LEFT) * RF_FINE; let j = (p.y - RF_LOW) * RF_FINE; if i >= 0.0 && j >= 0.0 && i < f(RF_COLS) && j < f(RF_ROWS) && q.cover[j.to_u64() * RF_COLS + i.to_u64()] == 2 { return true } } }
+    false
+}
+fn Reef.wash(mut q: Reef, rods: [Rod], mix_: Mix) { let m = q.air(mix_); let back = q.met(rods); q.s.wash(rods, Mix { heeds: m.heeds || back, ..m }) }
+
+fn Reef.body_of(mut q: Reef, rods: [Rod], mix_: Mix) {
+    let m = q.air(mix_)
+    if q.met(rods) { q.s.wash(rods, Mix { heeds: true, ..m }); return }
+    q.s.leave(rods, m.loose, m.leafy, m.seed)
+    q.s.wash(rods, Mix { heeds: false, ..m })
+}
+
+fn Reef.trail(mut q: Reef, a: V2, b: V2, w: f32) {
+    let n = (b.sub(a).len() * RF_FINE).to_u64() + 1
+    let g = (w * 0.5 * RF_FINE).to_u64()
+    for k in 0..n {
+        let p = a.lerp(b, f(k) / f(n))
+        let i = (p.x - WILD_LEFT) * RF_FINE
+        let j = (p.y - RF_LOW) * RF_FINE
+        if i < f(g + 1) || j < f(g + 1) || i >= f(RF_COLS - g - 1) || j >= f(RF_ROWS - g - 1) { continue }
+        for v in j.to_u64() - g..j.to_u64() + g + 1 { for u in i.to_u64() - g..i.to_u64() + g + 1 { q.thin.push((v * RF_COLS + u).to_u32()) } }
+    }
+}
+
+fn Reef.dabbed(mut q: Reef, line: [V2], wide: [f32], ink: u32, full: f32) {
+    let strong = full * (1.0 - 0.75 * q.far)
+    let dabs: Vec<Dab> = []
+    for i in 0..line.len() {
+        let p = line[i]
+        if q.hid(p.x, p.y) { q.s.lines.stroke(dabs, ink, strong, 0.6); dabs.clear(); continue }
+        dabs.push(Dab { x: p.x, y: p.y, w: wide[i] * 180.0 })
+        if i > 0 && strong > 0.55 { q.trail(line[i - 1], p, wide[i]) }
+    }
+    q.s.lines.stroke(dabs, ink, strong, 0.6)
+}
+fn Reef.stroke(mut q: Reef, line: [V2], w0: f32, w1: f32, ink: u32, strong: f32) { q.dabbed(line, [mix(w0, w1, f(i) / f(line.len() - 1)) for i in 0..line.len()], ink, strong) }
+fn Reef.lens(mut q: Reef, line: [V2], wide: f32, ink: u32, strong: f32) { q.dabbed(line, [wide * (0.12 + 0.88 * sin(PI * f(i) / f(line.len() - 1))) for i in 0..line.len()], ink, strong) }
+fn Reef.dot(mut q: Reef, p: V2, wide: f32, ink: u32, strong: f32) { q.dabbed([p, v2(p.x + 0.004, p.y + 0.002)], [wide, wide], ink, strong) }
+
+fn Reef.pencil(mut q: Reef, mut r: Dice, line: [V2], ink: u32, wide: f32, strong: f32) {
+    if line.len() < 2 { return }
+    let seed = r.seed() % 100000
+    let dabs: Vec<Dab> = []
+    let far: f32 = 0.0
+    let long: f32 = 0.0
+    for i in 0..line.len() - 1 { long += line[i + 1].sub(line[i]).len() }
+    let lift = r.span(1.4, 4.0)
+    let since: f32 = 0.0
+    let k = min(strong * (1.0 - 0.55 * q.far) * r.span(0.85, 1.25), 0.92)
+    for i in 0..line.len() - 1 {
+        let p0 = line[if i > 0 { i - 1 } else { 0 }]
+        let p1 = line[i]
+        let p2 = line[i + 1]
+        let p3 = line[umin(i + 2, line.len() - 1)]
+        let hops = umax((p2.sub(p1).len() / 0.055).to_u64(), 1)
+        for h in 0..hops + (if i + 2 == line.len() { 1u64 } else { 0u64 }) {
+            let t = f(h) / f(hops)
+            let t2 = t * t
+            let t3 = t2 * t
+            let p = p0.mul(-0.5 * t3 + t2 - 0.5 * t).add(p1.mul(1.5 * t3 - 2.5 * t2 + 1.0)).add(p2.mul(-1.5 * t3 + 2.0 * t2 + 0.5 * t)).add(p3.mul(0.5 * t3 - 0.5 * t2))
+            let x = p.x + noise2(far * 0.8, 1.0, seed) * 0.018 + noise2(far * 4.5, 2.0, seed) * 0.005
+            let y = p.y + noise2(far * 0.8, 3.0, seed) * 0.018 + noise2(far * 4.5, 4.0, seed) * 0.005
+            let ends = min(min(0.40 + far * 7.0, 0.30 + (long - far) * 6.0), 1.0)
+            if q.hid(p.x, p.y) || since > lift {
+                q.s.lines.stroke(dabs, ink, k, 0.6)
+                dabs.clear()
+                if since > lift { since = 0.0; lift = r.span(1.4, 4.0) }
+            } else { dabs.push(Dab { x, y, w: 1.28 * wide * max((0.72 + 0.42 * noise2(far * 1.4, 5.0, seed)) * ends, 0.18) }) }
+            far += 0.055
+            since += 0.055
+        }
+    }
+    q.s.lines.stroke(dabs, ink, k, 0.6)
+}
+fn rf_arc(c: V2, rx: f32, ry: f32, a0: f32, a1: f32, n: u64) -> Vec<V2> { [v2(c.x + cos(mix(a0, a1, f(i) / f(n - 1))) * rx, c.y + sin(mix(a0, a1, f(i) / f(n - 1))) * ry) for i in 0..n] }
+
+fn rf_smooth(p: [V2], each: u64) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..p.len() - 1 {
+        let a = p[if i > 0 { i - 1 } else { 0 }]
+        let b = p[i]
+        let c = p[i + 1]
+        let d = p[umin(i + 2, p.len() - 1)]
+        for k in 0..each {
+            let t = f(k) / f(each)
+            let t2 = t * t
+            let t3 = t2 * t
+            out.push(a.mul(-0.5 * t3 + t2 - 0.5 * t).add(b.mul(1.5 * t3 - 2.5 * t2 + 1.0)).add(c.mul(-1.5 * t3 + 2.0 * t2 + 0.5 * t)).add(d.mul(0.5 * t3 - 0.5 * t2)))
+        }
+    }
+    out.push(p[p.len() - 1])
+    out
+}
+
+fn rf_fine(line: [V2], each: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..line.len() { let a = line[i]; let b = line[(i + 1) % line.len()]; let n = (b.sub(a).len() / each).to_u64() + 1; for k in 0..n { out.push(a.lerp(b, f(k) / f(n))) } }
+    out.push(line[0])
+    out
+}
+fn rf_shift(line: [V2], d: V2) -> Vec<V2> { [p.add(d) for p in line] }
+fn rf_flow(x: f32, y: f32) -> f32 { mix(0.30, 0.02, step(13.0, 23.0, y)) + 0.80 * noise2(x * 0.11, y * 0.15, 1701) + 0.20 * noise2(x * 0.40, y * 0.40, 1702) }
+
+@derive(Copy)
+struct RfLeaf { at: V2, way: f32, long: f32, wide: f32, wave: f32, ribbon: bool, seed: u32 }
+
+fn RfLeaf.spine(l: RfLeaf, n: u64) -> Vec<V3> {
+    let out: Vec<V3> = []
+    let p = l.at
+    let own = unit(hash(l.seed + 5)) * 6.0
+    let give = 0.62 + 0.38 * unit(hash(l.seed + 6))
+    let veer = 0.30 * sway(hash(l.seed + 7))
+    for i in 0..n + 1 {
+        let u = f(i) / f(n)
+        let to = rf_flow(p.x, p.y) + veer
+        let a = mix(l.way, to, step(0.0, 0.70, u) * give) + (if l.ribbon { 0.42 * sin(own + u * l.long * 1.15) * step(0.0, 0.4, u) } else { 0.24 * l.wave * sin(own + u * 5.0) * u })
+        out.push(v3(p.x, p.y, a))
+        p = v2(p.x + cos(a) * l.long / f(n), p.y + sin(a) * l.long / f(n))
+    }
+    out
+}
+fn RfLeaf.broad(l: RfLeaf, u: f32) -> f32 { if l.ribbon { std.f32.pow(sat(u * 6.0), 0.8) * std.f32.pow(max(1.0 - u, 0.0), 0.42) } else { std.f32.pow(max(sin(PI * std.f32.pow(u, 0.74)), 0.0), 0.72) } }
+
+fn RfLeaf.edge(l: RfLeaf, c: [V3], up: bool, turn: f32) -> Vec<V2> {
+    let n = c.len()
+    let own = unit(hash(l.seed + 9)) * 6.0
+    let out: Vec<V2> = []
+    for i in 0..n {
+        let u = f(i) / f(n - 1)
+        let q = c[i]
+        let thin = if turn > 0.0 { max(sat(abs(u - turn) * 7.0), 0.10) } else { 1.0 }
+        let side: f32 = (if cos(q.z) < 0.0 { -1.0f32 } else { 1.0 }) * (if up { 1.0f32 } else { -1.0 })
+        let w = (l.wide * 0.5 * l.broad(u) * (1.0 + 0.17 * l.wave * sin(own + (if up { 0.0f32 } else { 2.0 }) + u * l.long * (if up { 7.3f32 } else { 8.6 }))) * thin + 0.005) * side
+        out.push(v2(q.x - sin(q.z) * w, q.y + cos(q.z) * w))
+    }
+    out
+}
+fn rf_ring(a: [V2], b: [V2]) -> Vec<V2> { let out: Vec<V2> = []; for p in a { out.push(p) }; for i in 0..b.len() { out.push(b[b.len() - 1 - i]) }; out }
+
+fn rf_kelp_color(k: f32) -> V3 {
+    let t = sat(k) * 4.0
+    let c = [v3(0.22, 0.23, 0.15), v3(0.38, 0.35, 0.16), v3(0.63, 0.51, 0.15), v3(0.88, 0.69, 0.18), v3(1.0, 0.85, 0.30)]
+    let i = umin(t.to_u64(), 3)
+    c[i].lerp(c[i + 1], t - f(i))
+}
+
+fn Reef.leaf(mut q: Reef, mut r: Dice, l: RfLeaf, shine: f32) {
+    let n: u64 = if l.ribbon { umax((l.long * 7.0).to_u64(), 16) } else { 18 }
+    let c = l.spine(n)
+    let turn = if l.ribbon && l.long > 3.0 && r.roll() < 0.75 { r.span(0.25, 0.80) } else { 0.0 }
+    let up = l.edge(c, true, turn)
+    let low = l.edge(c, false, turn)
+    let mid: Vec<V2> = [v2(p.x, p.y) for p in c]
+    let tone = rf_kelp_color(shine)
+    let m = Mix { a: soak(tone), b: soak(tone.lerp(rf_kelp_color(shine - 0.22), 0.8)), strong: r.span(0.80, 0.98), rim: 1.5, wet: 0.02, run: 0.03, loose: 0.08, grain: 0.22, streak: 0.10, heeds: false, seed: l.seed }
+    let whole = rf_ring(up, low)
+    if turn > 0.0 {
+        let k = umin(umax((turn * f(n)).to_u64(), 2), n - 2)
+        q.body(rf_ring(up[0..k + 1], low[0..k + 1]), m)
+        let back = rf_kelp_color(if shine > 0.5 { shine - 0.26 } else { shine + 0.24 })
+        q.body(rf_ring(up[k..n + 1], low[k..n + 1]), Mix { a: soak(back), b: soak(back.lerp(tone, 0.5)), ..m })
+    } else { q.body(whole, m) }
+    q.patch(rf_ring(mid, low), Mix { a: soak(v3(0.64, 0.58, 0.38)), b: soak(v3(0.52, 0.56, 0.42)), strong: r.span(0.60, 1.0), rim: 0.2, wet: 0.30, run: 0.03, seed: l.seed + 3, ..m })
+    let some = (f(n) * 0.7).to_u64()
+    if shine > 0.35 { q.lens([up[umin(1 + i, n)].lerp(mid[umin(1 + i, n)], 0.22) for i in 0..some], 0.030, 26, 0.30 + 0.30 * sat(shine)) }
+    q.pencil(mut r, low, 27, 2.6, 0.52)
+    q.pencil(mut r, mid, 30, 2.4, 0.46)
+    for k in 1..n - 1 {
+        if !l.ribbon && k % 2 == 1 || l.ribbon && k % 3 == 0 { let e = if (k / 2) % 2 == 0 { up[umin(k + 1, n)] } else { low[umin(k + 1, n)] }; q.pencil(mut r, [mid[k], mid[k].lerp(e, 0.80)], 29, 1.9, 0.34) }
+    }
+    q.mark(whole)
+}
+
+fn rf_stem(mut r: Dice, foot: V2, top: f32, lean: f32, run: f32) -> Vec<V3> {
+    let out: Vec<V3> = []
+    let seed = r.seed() % 100000
+    let p = foot
+    let far: f32 = 0.0
+    let level: f32 = 0.0
+    let flat = if run > 0.0 { 1.0f32 } else { 0.30 }
+    while level <= run && out.len() < 420 && p.y < top + 1.5 {
+        let t = sat((p.y - foot.y) / max(top - foot.y, 0.1))
+        let a = lean * (0.10 + 1.10 * t) + 0.52 * noise2(far * 0.11, 1.0, seed) + 0.10 * noise2(far * 0.40, 2.0, seed)
+        let over = step(0.72, 1.0, t) * flat
+        let way = mix(PI * 0.5 - a, 0.10 - 0.40 * sat(level / max(run, 0.1)) + 0.36 * noise2(far * 0.30, 3.0, seed), over)
+        out.push(v3(p.x, p.y, way))
+        p = v2(p.x + cos(way) * 0.16, p.y + sin(way) * 0.16)
+        far += 0.16
+        if over > 0.5 * flat { level += 0.16 }
+        if run <= 0.0 && t >= 1.0 { break }
+    }
+    out
+}
+
+fn Reef.mane(mut q: Reef, mut r: Dice, foot: V2, top: f32, lean: f32, ribbons: u64, long: f32, warm: f32) {
+    q.done()
+    let line = rf_stem(mut r, foot, top, lean, 0.0)
+    let e = line[line.len() - 1]
+    let tip = v2(e.x, e.y)
+    let c = v2(tip.x + cos(e.z) * 0.20, tip.y + sin(e.z) * 0.20)
+    let many = ribbons + ribbons / 2
+    for i in 0..many {
+        let t = f(i) / f(umax(many - 1, 1))
+        let k = if i % 2 == 0 { t } else { 1.0 - t }
+        let way = mix(-1.05, 1.15, k) + 0.4 * (e.z - 0.9) + r.sway(0.18)
+        let size = long * r.span(0.55, 1.12)
+        let wide = r.span(0.15, 0.33)
+        let lit = sat(warm + r.sway(0.34) + 0.14 * (k - 0.5) + 0.12 * sat((top - 8.0) / 12.0))
+        let l = RfLeaf { at: v2(c.x + cos(way) * 0.13, c.y + sin(way) * 0.13), way, long: size, wide, wave: r.span(0.6, 1.2), ribbon: true, seed: r.seed() % 9000 }
+        q.leaf(mut r, l, lit)
+    }
+    let seed = r.seed() % 9000
+    let bulb = [Rod { a: v2(tip.x - cos(e.z) * 0.25, tip.y - sin(e.z) * 0.25), b: tip, r: 0.055 }, Rod { a: tip, b: c, r: 0.15 }]
+    q.body_of(bulb, Mix { a: soak(v3(0.90, 0.70, 0.32)), b: soak(v3(0.70, 0.52, 0.26)), strong: 1.0, rim: 1.2, wet: 0.03, run: 0.03, loose: 0.05, seed })
+    q.wash([Rod { a: v2(tip.x + 0.05, tip.y - 0.05), b: v2(c.x + 0.06, c.y - 0.05), r: 0.09 }], Mix { a: soak(v3(0.62, 0.52, 0.40)), b: soak(v3(0.52, 0.50, 0.42)), strong: 0.8, rim: 0.2, wet: 0.4, run: 0.04, loose: 0.04, heeds: false, seed: seed + 1 })
+    q.dot(v2(c.x - 0.06, c.y + 0.06), 0.045, 26, 0.75)
+    q.pencil(mut r, rf_arc(c.lerp(tip, 0.4), 0.17, 0.19, -PI, PI, 12), 27, 2.4, 0.5)
+    let stalk: Vec<V2> = [v2(p.x, p.y) for p in line]
+    q.stroke(stalk, 0.090, 0.050, 16, 0.92)
+    q.stroke(rf_shift(stalk, v2(0.018, 0.0)), 0.036, 0.020, 7, 0.55)
+    q.stroke(rf_shift(stalk, v2(-0.022, 0.004)), 0.016, 0.010, 19, 0.75)
+    q.mark(bulb_line(c))
+}
+fn bulb_line(c: V2) -> Vec<V2> { rf_arc(c, 0.17, 0.17, 0.0, TAU * 0.95, 11) }
+
+fn Reef.kelp(mut q: Reef, mut r: Dice, foot: V2, top: f32, lean: f32, run: f32, stems: u64, leaf: f32, depth: u32, warm: f32) {
+    q.done()
+    let first = rf_stem(mut r, foot, top, lean, run)
+    let all: Vec<RfLeaf> = []
+    let shine: Vec<f32> = []
+    let stalks: Vec<Vec<V2>> = []
+    let floats: Vec<Rod> = []
+    let each = leaf * (if depth == 0 { 0.52 } else { 0.42 })
+    for k in 0..stems {
+        let seed = r.seed() % 10000
+        let part = if k == 0 { 1.0 } else { r.span(0.42, 0.96) }
+        let n = umax((f(first.len()) * part).to_u64(), 8)
+        let off = r.sway(0.36)
+        let line: Vec<V3> = []
+        for i in 0..n {
+            let e = f(i) * 0.16
+            let d = (off + 0.95 * noise2(e * 0.15, 1.0, seed)) * step(0.0, 4.0, e) * (if k == 0 { 0.3 } else { 1.0 })
+            line.push(v3(first[i].x - sin(first[i].z) * d, first[i].y + cos(first[i].z) * d, first[i].z + 0.2 * noise2(e * 0.4, 2.0, seed)))
+        }
+        stalks.push([v2(p.x, p.y) for p in line])
+        let next: f32 = 0.6 + r.span(0.0, 0.8)
+        let side: f32 = if r.roll() < 0.5 { 1.0 } else { -1.0 }
+        for i in 0..n {
+            let t = f(i) / f(n - 1)
+            if f(i) * 0.16 < next { continue }
+            let thick = noise2(f(i) * 0.16 * 0.34, 7.0, seed)
+            next += each * r.span(0.55, 1.35) * (if thick > 0.1 { 0.62 } else { 1.5 })
+            side = -side
+            let p = line[i]
+            let flat = step(0.75, 0.25, p.z)
+            let long = leaf * (0.60 + 0.40 * step(0.0, 0.20, t)) * (1.0 - 0.50 * step(0.80, 1.0, t)) * r.span(0.66, 1.30)
+            let way = if side > 0.0 { p.z - r.span(0.30, mix(1.45, 1.6, flat)) } else { p.z + r.span(0.10, 1.10) }
+            let a = v2(p.x, p.y)
+            let b = v2(a.x + cos(way) * 0.12, a.y + sin(way) * 0.12)
+            if depth == 0 { floats.push(Rod { a: a.lerp(b, 0.45), b, r: 0.028 + 0.012 * leaf }) }
+            all.push(RfLeaf { at: v2(a.x + cos(way) * 0.14, a.y + sin(way) * 0.14), way, long, wide: long * r.span(0.12, 0.18), wave: r.span(0.6, 1.3), ribbon: false, seed: r.seed() % 9000 })
+            shine.push(warm + 0.24 * sat(p.y / 22.0) - 0.10 + 0.42 * noise2(p.x * 0.5, p.y * 0.55, seed + 4) + r.sway(0.12))
+        }
+        let e = line[n - 1]
+        all.push(RfLeaf { at: v2(e.x, e.y), way: e.z - 0.1, long: leaf * r.span(0.8, 1.2), wide: leaf * 0.16, wave: 0.8, ribbon: false, seed: r.seed() % 9000 })
+        shine.push(warm + 0.3)
+    }
+    let seed = r.seed() % 9000
+    if depth == 2 {
+        let rods: Vec<Rod> = []
+        for k in 0..stalks.len() { for i in 0..stalks[k].len() / 5 { rods.push(Rod { a: stalks[k][i * 5], b: stalks[k][umin(i * 5 + 5, stalks[k].len() - 1)], r: 0.012 }) } }
+        for l in all { let c = l.spine(5); for k in 0..5 { rods.push(Rod { a: v2(c[k].x, c[k].y), b: v2(c[k + 1].x, c[k + 1].y), r: l.wide * 0.5 * (if k == 0 { 0.70 } else if k == 1 { 1.0 } else if k == 2 { 0.95 } else if k == 3 { 0.70 } else { 0.34 }) }) } }
+        q.s.wash(rods, Mix { a: soak(v3(0.74, 0.87, 0.87)), b: soak(v3(0.80, 0.90, 0.93)), strong: mix(1.1, 0.7, warm), rim: 0.20, wet: 0.30, run: 0.10, loose: 0.15, grain: 0.2, streak: 0.1, seed })
+        return
+    }
+    if depth == 0 { q.body_of(floats, Mix { a: soak(v3(0.94, 0.76, 0.34)), b: soak(v3(0.80, 0.60, 0.26)), strong: 0.95, rim: 0.9, wet: 0.05, run: 0.03, loose: 0.05, seed: seed + 1 }) }
+    for k in 0..stalks.len() {
+        let line = stalks[k].clone()
+        if depth == 0 { q.stroke(line, 0.070, 0.026, 16, 0.92); q.stroke(rf_shift(line, v2(0.014, 0.0)), 0.026, 0.010, 7, 0.50) } else { q.stroke(line, 0.045, 0.020, 9, 0.50) }
+    }
+    for i in 0..all.len() {
+        if depth == 0 { q.leaf(mut r, all[i], shine[i]); continue }
+        let c = all[i].spine(8)
+        let lit = shine[i] > warm + 0.16
+        let a = if lit { v3(0.72, 0.70, 0.34) } else { rf_kelp_color(shine[i] * 0.55).lerp(v3(0.22, 0.42, 0.40), 0.50) }
+        q.s.patch(rf_ring(all[i].edge(c, true, 0.0), all[i].edge(c, false, 0.0)), Mix { a: soak(a), b: soak(a.lerp(v3(0.26, 0.48, 0.46), 0.45)), strong: r.span(0.80, 1.0), rim: 0.45, wet: 0.14, run: 0.05, loose: 0.12, grain: 0.2, streak: 0.1, seed: all[i].seed })
+    }
+}
+
+fn rf_pull(line: [V2], p: V2, to: V2) -> V2 {
+    let k: f32 = 1.0
+    while k > 0.05 { let e = to.lerp(p, k); if rf_in(line, e.x, e.y) { return to.lerp(p, k * 0.97) }; k -= 0.12 }
+    to
+}
+
+fn rf_stone(kind: u32) -> (V3, V3, V3) {
+    match kind {
+        0 => (v3(0.76, 0.64, 0.68), v3(0.60, 0.51, 0.68), v3(0.50, 0.40, 0.60))
+        1 => (v3(0.92, 0.73, 0.55), v3(0.80, 0.56, 0.52), v3(0.58, 0.38, 0.48))
+        2 => (v3(0.80, 0.76, 0.50), v3(0.64, 0.62, 0.48), v3(0.48, 0.46, 0.44))
+        _ => (v3(0.52, 0.45, 0.50), v3(0.41, 0.37, 0.49), v3(0.34, 0.29, 0.44))
+    }
+}
+struct RfRock { line: Vec<V2>, kind: u32, bed: f32, seed: u32, x0: f32, y0: f32, x1: f32, y1: f32, lips: Vec<Vec<V3>> }
+
+fn rf_rock(mut r: Dice, line: [V2], kind: u32, lean: f32, bed: f32) -> RfRock {
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    for p in line { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let seed = r.seed() % 9000
+    let lips: Vec<Vec<V3>> = []
+    let mid = (x0 + x1) * 0.5
+    let y = y0 + bed * 0.6
+    let j: u64 = 0
+    while y < y1 + abs(lean) * (x1 - x0) * 0.5 {
+        let run: Vec<V3> = []
+        let n = ((x1 - x0) / 0.15).to_u64() + 2
+        let own = r.span(-0.25, 0.25)
+        for i in 0..n {
+            let x = x0 + f(i) * 0.15
+            let ly = y + (x - mid) * lean + bed * (0.42 * noise2(x * 0.42 / bed, f(j) * 7.1, seed) + 0.10 * noise2(x * 1.9 / bed, f(j) * 3.7, seed + 1))
+            let deep = bed * (0.20 + 0.95 * noise2(x * 0.50 / bed, f(j) * 5.3, seed + 2) + own)
+            if deep > 0.04 && rf_in(line, x, ly - 0.05) && rf_in(line, x, ly - min(deep, 0.3)) { run.push(v3(x, ly, deep)) } else { if run.len() > 4 { lips.push(run.clone()) }; run.clear() }
+        }
+        if run.len() > 4 { lips.push(run.clone()) }
+        y += bed * r.span(0.45, 1.90)
+        j += 1
+    }
+    RfRock { line: [p for p in line], kind, bed, seed, x0, y0, x1, y1, lips }
+}
+
+fn RfRock.perch(k: RfRock, mut r: Dice) -> V2 {
+    if k.lips.len() == 0 { return v2((k.x0 + k.x1) * 0.5, k.y1) }
+    let l = r.seed().to_u64() % k.lips.len()
+    let i = 1 + r.seed().to_u64() % (k.lips[l].len() - 2)
+    v2(k.lips[l][i].x, k.lips[l][i].y + r.span(0.02, 0.22) * k.bed)
+}
+
+fn RfRock.seat(k: RfRock, x: f32, y: f32) -> V2 {
+    let best = v2(x, k.crown(x) - 0.04)
+    let far = abs(best.y - y)
+    for l in k.lips { for p in l { let d = v2((p.x - x) * 1.6, p.y - y).len(); if d < far { far = d; best = v2(p.x, p.y + 0.05) } } }
+    best
+}
+
+fn RfRock.crown(k: RfRock, x: f32) -> f32 {
+    let y = k.y1
+    while y > k.y0 && !rf_in(k.line, x, y - 0.02) { y -= 0.06 }
+    y
+}
+
+fn Reef.rock(mut q: Reef, mut r: Dice, k: RfRock, whole: bool) {
+    q.done()
+    let (light, other, shade) = rf_stone(k.kind)
+    let far = q.far
+    let m = Mix { a: soak(light), b: soak(other), strong: 1.0, rim: 0.9, wet: 0.06, run: 0.10, loose: 0.30, grain: 0.30, streak: 0.20, tilt: 0.1, heeds: !whole, seed: k.seed }
+    if whole { q.body(k.line, m) } else { let a = q.air(m); q.s.patch(k.line, a) }
+    let deep = shade.lerp(v3(0.40, 0.44, 0.60), 0.35)
+    let dim = Mix { a: soak(shade), b: soak(deep), strong: 0.55, rim: 0.25, wet: 0.45, run: 0.16, loose: 0.30, grain: 0.30, streak: 0.20, heeds: !whole, seed: k.seed + 1 }
+    let left: Vec<Vec<V2>> = []
+    let right: Vec<Vec<V2>> = []
+    let row: Vec<u64> = []
+    let y = k.y0 + 0.05
+    let j: u64 = 0
+    while y < k.y1 {
+        for s in rf_spans(k.line, y) {
+            let cut = mix(s.x, s.y, 0.62 + 0.26 * noise2(y * 0.55, s.y * 0.05, k.seed + 5) + 0.10 * noise2(y * 1.9, 3.0, k.seed + 6))
+            let found = left.len()
+            for i in 0..left.len() { if row[i] + 1 == j && left[i][left[i].len() - 1].x < s.y && right[i][right[i].len() - 1].x > s.x { found = i } }
+            if found == left.len() { left.push([]); right.push([]); row.push(j) }
+            left[found].push(v2(cut, y))
+            right[found].push(v2(s.y, y))
+            row[found] = j
+        }
+        y += 0.24
+        j += 1
+    }
+    for i in 0..left.len() { if left[i].len() > 3 { q.under(rf_ring(left[i], right[i]), dim, whole) } }
+    for i in 0..umax(((k.x1 - k.x0) / 2.4).to_u64(), 1) {
+        let x = mix(k.x0, k.x1, r.span(0.12, 0.88))
+        let y = k.crown(x) - r.span(0.0, 1.0) * k.bed
+        let h = (k.y1 - k.y0) * r.span(0.25, 0.60)
+        let l: Vec<V2> = []
+        let e: Vec<V2> = []
+        for g in 0..9 { let u = f(g) / 8.0; let c = v2(x + 0.35 * noise2(u * 2.0, f(i), k.seed + 11) + 0.12 * h * u * r.sway(0.2), y - h * u); let w = (0.05 + 0.34 * sin(PI * std.f32.pow(u, 0.8))) * k.bed; l.push(rf_pull(k.line, v2(c.x - w * 0.25, c.y), v2(x, y - 0.2))); e.push(rf_pull(k.line, v2(c.x + w * (0.8 + 0.4 * noise2(u * 5.0, 3.0, k.seed + 12)), c.y), v2(x, y - 0.2))) }
+        q.under(rf_ring(l, e), Mix { strong: 0.8, wet: 0.35, seed: r.seed() % 9000, ..dim }, whole)
+        q.pencil(mut r, l, 27, 3.0, 0.42)
+    }
+    let ink: u32 = if k.kind == 1 { 31 } else { 28 }
+    let press = 0.60 - 0.34 * far
+    for l in k.lips {
+        let n = l.len()
+        let top: Vec<V2> = [v2(p.x, p.y) for p in l]
+        let low: Vec<V2> = []
+        let lip: Vec<V2> = []
+        for i in 0..n {
+            let w = std.f32.pow(max(sin(PI * (f(i) + 0.3) / f(n)), 0.0), 0.5)
+            low.push(rf_pull(k.line, v2(l[i].x + 0.10 * l[i].z, l[i].y - l[i].z * w * 1.15), top[i]))
+            lip.push(rf_pull(k.line, v2(l[i].x, l[i].y - l[i].z * w * (0.42 + 0.20 * noise2(l[i].x * 2.3, l[i].y, k.seed + 8))), top[i]))
+        }
+        q.under(rf_ring(top, low), Mix { strong: 0.72, rim: 0.2, wet: 0.40, run: 0.10, loose: 0.12, seed: r.seed() % 9000, ..dim }, whole)
+        q.under(rf_ring(top, lip), Mix { a: soak(shade.lerp(v3(0.22, 0.20, 0.36), 0.45)), b: soak(deep.lerp(v3(0.20, 0.26, 0.38), 0.45)), strong: 0.85, rim: 0.3, wet: 0.15, run: 0.05, loose: 0.10, seed: r.seed() % 9000, ..dim }, whole)
+        q.pencil(mut r, top, ink, 3.2, press)
+        let from = (f(n) * r.span(0.0, 0.25)).to_u64()
+        let to = umax((f(n) * r.span(0.45, 0.95)).to_u64(), from + 3)
+        if far < 0.55 { q.lens([v2(l[umin(i, n - 1)].x, l[umin(i, n - 1)].y + 0.035) for i in from..to], 0.065, 26, 0.55 - 0.45 * far) }
+        if far < 0.3 {
+            let i: u64 = 2
+            while i + 2 < n {
+                let p = l[i]
+                let z = v2(p.x - 0.10 - 0.10 * p.z, p.y - p.z * r.span(0.5, 1.0))
+                if rf_in(k.line, z.x, z.y) { q.pencil(mut r, [top[i], z], ink, 2.2, press * 0.66) }
+                i += 1 + (r.roll() * 2.0).to_u64()
+            }
+            if r.roll() < 0.7 { let c = l[1 + r.seed().to_u64() % (n - 2)]; let e = r.sway(0.3); let g = [v2(c.x, c.y), v2(c.x + e * 0.4, c.y - 0.35 * k.bed), v2(c.x + e * 0.3, c.y - 0.7 * k.bed), v2(c.x + e, c.y - 1.1 * k.bed)]; if rf_in(k.line, g[3].x, g[3].y) { q.lens(rf_smooth(g, 3), 0.040, 12, 0.55) } }
+        }
+    }
+    let i: u64 = 0
+    while i < k.line.len() {
+        let n = 4 + (r.roll() * 9.0).to_u64()
+        let part = [k.line[(i + g) % k.line.len()] for g in 0..n]
+        q.pencil(mut r, part, 27, 4.0 - 1.4 * far, press)
+        i += n - (if r.roll() < 0.7 { 1 } else { 0 })
+    }
+}
+fn Reef.under(mut q: Reef, line: [V2], m: Mix, whole: bool) { if whole { q.patch(line, m) } else { let a = q.air(m); q.s.patch(line, a) } }
+fn Reef.beyond(mut q: Reef, line: [V2]) { q.s.raise_line(line); q.s.further() }
+
+fn Reef.turf(mut q: Reef, mut r: Dice, k: RfRock, inks: [u32], many: f32) {
+    for l in k.lips {
+        if r.roll() > many { continue }
+        let ink = inks[r.seed().to_u64() % inks.len()]
+        let from = r.seed().to_u64() % (l.len() - 2)
+        let to = umin(from + 3 + r.seed().to_u64() % 12, l.len() - 1)
+        for i in from..to { for g in 0..3 {
+            let p = v2(l[i].x + r.span(0.0, 0.15), l[i].y + r.span(-0.02, 0.05))
+            let h = r.span(0.08, 0.24)
+            q.stroke([p, v2(p.x + 0.25 * h, p.y + 0.6 * h), v2(p.x + 0.75 * h, p.y + h)], 0.030, 0.010, ink, 0.78)
+        } }
+    }
+}
+
+fn Reef.crust(mut q: Reef, mut r: Dice, line: [V2], many: u64, size: f32, c: [V3], strong: f32) {
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    for p in line { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    for i in 0..many {
+        let p = v2(r.span(x0, x1), r.span(y0, y1))
+        if !rf_in(line, p.x, p.y) { continue }
+        let rods: Vec<Rod> = []
+        for k in 0..5 { let a = v2(p.x + r.sway(size), p.y + r.sway(size * 0.45)); let b = v2(a.x + r.sway(size * 0.6), a.y + r.sway(size * 0.2)); if rf_in(line, a.x, a.y) && rf_in(line, b.x, b.y) { rods.push(Rod { a, b, r: size * r.span(0.14, 0.34) }) } }
+        if rods.len() == 0 { continue }
+        let a = c[i % c.len()]
+        q.s.wash(rods, Mix { a: soak(a), b: soak(a.lerp(v3(0.80, 0.70, 0.62), 0.3)), strong, rim: 0.8, wet: 0.10, run: 0.06, loose: 0.12, leafy: 0.9, grain: 0.3, streak: 0.05, seed: r.seed() % 9000 })
+        for k in 0..6 { let d = v2(p.x + r.sway(size), p.y + r.sway(size * 0.5)); if rf_in(line, d.x, d.y) { q.dot(d, r.span(0.020, 0.036), 26, 0.55) } }
+    }
+}
+
+fn Reef.boulder(mut q: Reef, mut r: Dice, at: V2, w: f32, h: f32, kind: u32) {
+    let seed = r.seed() % 9000
+    let n: u64 = 19
+    let line = [v2(at.x + cos(TAU * f(i) / f(n)) * w * 0.5 * (1.0 + 0.22 * noise2(cos(TAU * f(i) / f(n)) * 1.2 + 7.0, sin(TAU * f(i) / f(n)) * 1.2, seed)), at.y + h * 0.5 + max(sin(TAU * f(i) / f(n)), -0.80) * h * 0.5 * (1.0 + 0.26 * noise2(cos(TAU * f(i) / f(n)) * 1.4 + 3.0, sin(TAU * f(i) / f(n)) * 1.4, seed + 1))) for i in 0..n]
+    let lean = r.sway(0.2)
+    let k = rf_rock(mut r, line, kind, lean, h * 0.52)
+    q.rock(mut r, k, false)
+    q.beyond([line[i] for i in 0..n / 2 + 1])
+}
+
+fn rf_rough(p: [V2], rough: f32, seed: u32) -> Vec<V2> {
+    let n = p.len()
+    let out: Vec<V2> = []
+    for i in 0..n {
+        let a = p[(i + n - 1) % n]
+        let b = p[i]
+        let c = p[(i + 1) % n]
+        let d = p[(i + 2) % n]
+        let m = umax((c.sub(b).len() / 0.20).to_u64(), 1)
+        for k in 0..m {
+            let t = f(k) / f(m)
+            let t2 = t * t
+            let t3 = t2 * t
+            let g = a.mul(-0.5 * t3 + t2 - 0.5 * t).add(b.mul(1.5 * t3 - 2.5 * t2 + 1.0)).add(c.mul(-1.5 * t3 + 2.0 * t2 + 0.5 * t)).add(d.mul(0.5 * t3 - 0.5 * t2)).lerp(b.lerp(c, t), 0.45)
+            let e = noise2(g.x * 0.14, g.y * 0.42, seed + 4) * 0.85 + noise2(g.x * 0.35, g.y * 1.25, seed) * 0.42 + noise2(g.x * 1.1, g.y * 2.9, seed + 1) * 0.20
+            let h = noise2(g.x * 0.55, g.y * 0.3, seed + 2) * 0.34 + noise2(g.x * 1.9, g.y * 1.1, seed + 3) * 0.14
+            out.push(v2(g.x + rough * e, g.y + rough * h))
+        }
+    }
+    out
+}
+
+fn Reef.fan(mut q: Reef, mut r: Dice, at: V2, high: f32, lean: f32, ink: u32, a: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let line: Vec<V2> = [at]
+    for i in 0..37 { let t = f(i) / 36.0; let g = PI * 0.5 - lean + mix(1.20, -1.20, t); let k = high * (0.62 + 0.38 * sin(PI * t)) * (1.0 + 0.24 * noise2(t * 5.0, 1.0, seed) + 0.10 * noise2(t * 17.0, 2.0, seed)); line.push(v2(at.x + cos(g) * k, at.y + sin(g) * k)) }
+    q.body(line, Mix { rim: 1.1, wet: 0.05, run: 0.05, loose: 0.10, ..rf_mix(a, a.lerp(v3(0.46, 0.26, 0.46), 0.45), 0.95, seed) })
+    let todo: Vec<(V2, f32, f32, u32)> = []
+    let main: u64 = 5
+    for i in 0..main { let way = PI * 0.5 - lean + mix(0.85, -0.85, f(i) / f(main - 1)) + r.sway(0.08); todo.push((at, way, high * r.span(0.22, 0.30), 0)) }
+    let deep: u32 = if high > 2.0 { 6 } else if high > 1.2 { 5 } else { 4 }
+    let i: u64 = 0
+    while i < todo.len() {
+        let (p, way, long, k) = todo[i]
+        i += 1
+        let bend_ = r.sway(0.18)
+        let mid = v2(p.x + cos(way) * long * 0.5, p.y + sin(way) * long * 0.5)
+        let e = v2(mid.x + cos(way + bend_) * long * 0.5, mid.y + sin(way + bend_) * long * 0.5)
+        if k > 0 && !rf_in(line, e.x, e.y) { continue }
+        let w = 0.030 * (0.6 + 0.4 * high) * std.f32.pow(0.72, k.to_f32()) + 0.010
+        q.stroke([p, mid, e], w, w * 0.78, ink, 0.86)
+        if k >= deep { continue }
+        for g in 0..2 { let turn = (if g == 0 { 1.0f32 } else { -1.0 }) * r.span(0.14, 0.44); todo.push((e, way + bend_ + turn, long * r.span(0.68, 0.90), k + 1)) }
+    }
+    q.mark(line)
+}
+
+fn Reef.brain(mut q: Reef, mut r: Dice, at: V2, w: f32, h: f32, a: V3, b: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let line: Vec<V2> = []
+    for i in 0..25 { let g = PI * (1.08 - 1.16 * f(i) / 24.0); let k = 1.0 + 0.10 * noise2(f(i) * 0.35, 1.0, seed); line.push(v2(at.x + cos(g) * w * 0.5 * k, at.y + h * 0.10 + sin(g) * h * 0.90 * k)) }
+    q.body(line, Mix { loose: 0.08, rim: 1.2, ..rf_mix(a, a.lerp(b, 0.5), 0.95, seed) })
+    let dark: Vec<V2> = [line[i] for i in 9..25]
+    for i in 0..11 { let g = PI * (-0.04 + 0.70 * f(i) / 10.0); dark.push(v2(at.x - w * 0.12 + cos(g) * w * 0.42, at.y + h * 0.04 + sin(g) * h * 0.64)) }
+    q.patch(dark, Mix { rim: 0.2, wet: 0.5, run: 0.14, loose: 0.12, ..rf_mix(b, b.lerp(v3(0.44, 0.34, 0.56), 0.5), 0.9, seed + 1) })
+    let rows = umax((h / 0.13).to_u64(), 3)
+    for j in 0..rows {
+        let k = (f(j) + 0.6) / f(rows)
+        let own = r.span(0.0, 6.0)
+        let n = 8 + (w * k * 16.0).to_u64()
+        let fine = 7.0 + w * 7.0 * k
+        let furrow: Vec<V2> = []
+        let ridge: Vec<V2> = []
+        for i in 0..n { let u = f(i) / f(n - 1); let c = k + 0.36 / f(rows) * sin(own + u * fine + 0.8 * sin(u * 5.0 + own)); let g = PI * (0.98 - 0.96 * u); furrow.push(v2(at.x + cos(g) * w * 0.48 * c, at.y + h * 0.08 + sin(g) * h * 0.86 * c)); let e = c + 0.34 / f(rows); if u < 0.62 { ridge.push(v2(at.x + cos(g) * w * 0.48 * e, at.y + h * 0.08 + sin(g) * h * 0.86 * e)) } }
+        q.lens(furrow, 0.040, 12, 0.42)
+        if k < 0.92 { q.lens(ridge, 0.032, 26, 0.55) }
+    }
+    q.pencil(mut r, line, 27, 3.4, 0.55)
+    q.mark(line)
+}
+
+@derive(Copy)
+struct RfPlate { at: V2, wide: f32, high: f32, tilt: f32, seed: u32 }
+fn RfPlate.up(p: RfPlate, t: f32) -> V2 { v2(p.at.x + (t - 0.5) * p.wide, p.at.y + p.high + p.tilt * (t - 0.5) * p.wide + 0.05 * p.wide * sin(PI * t) + 0.05 * noise2(t * p.wide * 1.4, 1.0, p.seed)) }
+
+fn Reef.table(mut q: Reef, mut r: Dice, at: V2, wide: f32, high: f32, a: V3, b: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let tilt = r.sway(0.06)
+    let p_ = RfPlate { at, wide, high, tilt, seed }
+    let thick = 0.05 * wide + 0.05
+    let n: u64 = 19
+    let edge: Vec<V2> = [p_.up(f(i) / f(n - 1)) for i in 0..n]
+    let under: Vec<V2> = []
+    for i in 0..n { let t = f(i) / f(n - 1); let g = std.f32.pow(max(sin(PI * t), 0.0), 1.3); under.push(v2(edge[i].x, edge[i].y - thick * (0.40 + 0.9 * g) - (high - thick) * 0.55 * std.f32.pow(g, 7.0))) }
+    let rods: Vec<Rod> = []
+    let many = (wide / 0.070).to_u64()
+    for i in 0..many { let t = (f(i) + r.span(0.1, 0.9)) / f(many); let p = p_.up(t); let h = r.span(0.05, 0.15) * (0.7 + 0.3 * wide); let l = (t - 0.5) * 0.12 + r.sway(0.03); rods.push(Rod { a: v2(p.x, p.y - 0.05), b: v2(p.x + l, p.y + h), r: r.span(0.018, 0.030) }) }
+    let plate = rf_ring(edge, under)
+    let stalk = [v2(at.x - 0.05 * wide - 0.06, at.y - 0.12), v2(at.x - 0.045 * wide - 0.02, at.y + 0.5 * high), v2(at.x - 0.05 * wide - 0.02, at.y + high * 0.60), v2(at.x + 0.05 * wide + 0.02, at.y + high * 0.60), v2(at.x + 0.045 * wide + 0.02, at.y + 0.5 * high), v2(at.x + 0.05 * wide + 0.08, at.y - 0.12)]
+    q.body(plate, Mix { rim: 1.0, loose: 0.06, ..rf_mix(a, a.lerp(b, 0.5), 0.95, seed) })
+    q.body(stalk, Mix { loose: 0.06, ..rf_mix(b.lerp(v3(0.40, 0.30, 0.48), 0.45), v3(0.42, 0.34, 0.52), 1.0, seed + 1) })
+    q.body_of(rods, Mix { rim: 1.0, loose: 0.05, ..rf_mix(a.lerp(v3(1.0, 0.92, 0.72), 0.25), a, 0.9, seed + 3) })
+    let shade: Vec<V2> = [v2(edge[i].x, edge[i].y - thick * (0.18 + 0.34 * sin(PI * f(i) / f(n - 1)))) for i in 0..n]
+    q.patch(rf_ring(shade, under), Mix { rim: 0.3, wet: 0.2, run: 0.05, loose: 0.06, ..rf_mix(b.lerp(v3(0.44, 0.32, 0.52), 0.55), v3(0.40, 0.34, 0.54), 1.1, seed + 2) })
+    for g in rods { if r.roll() < 0.7 { q.dot(g.b, 0.034, 26, 0.80) } }
+    for i in 1..n - 1 { let p = under[i]; if r.roll() < 0.7 { q.pencil(mut r, [v2(p.x, p.y + 0.02), v2(mix(p.x, edge[i].x, 0.3) + (p.x - at.x) * 0.10, edge[i].y - thick * 0.45)], 31, 2.2, 0.45) } }
+    q.lens(rf_shift(edge[0..n * 2 / 3], v2(0.0, -0.03)), 0.045, 26, 0.50)
+    q.pencil(mut r, under, 27, 3.0, 0.60)
+    q.pencil(mut r, stalk[0..3], 27, 2.6, 0.5)
+    q.pencil(mut r, stalk[3..6], 27, 3.0, 0.55)
+    q.mark(plate)
+    q.mark(stalk)
+    q.mark_rods(rods)
+}
+
+fn Reef.tubes(mut q: Reef, mut r: Dice, at: V2, many: u64, high: f32, a: V3, b: V3) {
+    for i in 0..many {
+        q.done()
+        let seed = r.seed() % 9000
+        let t = f(i) / f(umax(many - 1, 1))
+        let h = high * mix(0.40, 1.0, t) * r.span(0.85, 1.12)
+        let x = at.x + (if i % 2 == 0 { 1.0f32 } else { -1.0 }) * (1.0 - 0.72 * t) * high * 0.34 + r.sway(0.06)
+        let w = high * r.span(0.070, 0.105) + 0.05
+        let lean = (x - at.x) * 0.35 + 0.10 * h + r.sway(0.08)
+        let bow = r.sway(0.06) * h
+        let left: Vec<V2> = []
+        let right: Vec<V2> = []
+        let core: Vec<V2> = []
+        for k in 0..9 { let u = f(k) / 8.0; let c = x + lean * u * u + bow * sin(PI * u); left.push(v2(c - w * (0.66 + 0.34 * u + 0.09 * noise2(u * 4.0, 1.0, seed)), at.y - 0.08 + h * u)); right.push(v2(c + w * (0.66 + 0.34 * u + 0.09 * noise2(u * 4.0, 3.0, seed)), at.y - 0.08 + h * u)); core.push(v2(c + w * 0.10, at.y - 0.08 + h * u)) }
+        let line = rf_ring(left, right)
+        let c = v2(x + lean, at.y - 0.08 + h)
+        q.body(line, Mix { loose: 0.05, rim: 1.0, ..rf_mix(a, a.lerp(b, 0.6), 0.98, seed) })
+        q.patch(rf_ring(core, right), Mix { rim: 0.2, wet: 0.45, run: 0.06, loose: 0.05, ..rf_mix(b, b.lerp(v3(0.40, 0.30, 0.56), 0.45), 0.95, seed + 1) })
+        q.body(rf_arc(c, w * 1.06, w * 0.42, 0.0, TAU * 0.96, 15), Mix { loose: 0.03, ..rf_mix(a.lerp(v3(1.0, 0.93, 0.70), 0.45), a, 0.8, seed + 2) })
+        q.patch(rf_arc(v2(c.x + 0.01, c.y - 0.012), w * 0.68, w * 0.25, 0.0, TAU * 0.96, 13), Mix { loose: 0.03, ..rf_mix(v3(0.30, 0.16, 0.30), v3(0.22, 0.18, 0.34), 1.0, seed + 3) })
+        q.lens([v2(p.x + w * 0.30, p.y) for p in left[1..8]], 0.045, 26, 0.45)
+        q.pencil(mut r, left, 27, 2.6, 0.52)
+        q.pencil(mut r, right, 27, 3.2, 0.58)
+        q.mark(line)
+        q.mark(rf_arc(c, w * 1.06, w * 0.42, 0.0, TAU * 0.96, 15))
+    }
+}
+
+fn Reef.barrel(mut q: Reef, mut r: Dice, at: V2, w: f32, h: f32, a: V3, b: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let left: Vec<V2> = []
+    let right: Vec<V2> = []
+    let core: Vec<V2> = []
+    for k in 0..11 { let u = f(k) / 10.0; let g = w * 0.5 * (0.70 + 0.34 * sin(PI * min(u * 1.1, 1.0)) + 0.08 * u); left.push(v2(at.x - g * (1.0 + 0.05 * noise2(u * 5.0, 1.0, seed)), at.y - 0.05 + h * u)); right.push(v2(at.x + 0.10 * h * u * u + g * (1.0 + 0.05 * noise2(u * 5.0, 2.0, seed)), at.y - 0.05 + h * u)); core.push(v2(at.x + 0.12 * w, at.y - 0.05 + h * u)) }
+    let line = rf_ring(left, right)
+    let c = v2((left[10].x + right[10].x) * 0.5, at.y - 0.05 + h)
+    let g = (right[10].x - left[10].x) * 0.5
+    q.body(line, Mix { loose: 0.06, rim: 1.0, ..rf_mix(a, a.lerp(b, 0.5), 1.0, seed) })
+    q.patch(rf_ring(core, right), Mix { rim: 0.2, wet: 0.5, run: 0.12, loose: 0.08, ..rf_mix(b, b.lerp(v3(0.36, 0.28, 0.50), 0.5), 1.0, seed + 1) })
+    q.body(rf_arc(c, g * 1.05, g * 0.30, 0.0, TAU * 0.97, 19), Mix { loose: 0.04, ..rf_mix(a.lerp(v3(1.0, 0.92, 0.70), 0.4), a, 0.8, seed + 2) })
+    q.patch(rf_arc(v2(c.x + 0.02, c.y - 0.02), g * 0.80, g * 0.20, 0.0, TAU * 0.97, 17), Mix { loose: 0.04, ..rf_mix(v3(0.28, 0.16, 0.28), v3(0.20, 0.18, 0.34), 1.0, seed + 3) })
+    let ribs = 6 + (w * 5.0).to_u64()
+    for i in 0..ribs {
+        let t = (f(i) + 0.5) / f(ribs)
+        let s = sin((t - 0.5) * PI)
+        let rib: Vec<V2> = [v2(mix(left[k].x, right[k].x, 0.5 + 0.5 * s) + 0.02 * noise2(f(k), f(i), seed), left[k].y) for k in 0..11]
+        q.pencil(mut r, rib, 31, 2.8, 0.50)
+        if t < 0.60 { q.lens(rf_shift(rib, v2(0.045, 0.0)), 0.040, 26, 0.42) }
+    }
+    q.pencil(mut r, left, 27, 3.0, 0.55)
+    q.pencil(mut r, right, 27, 3.4, 0.60)
+    q.mark(line)
+    q.mark(rf_arc(c, g * 1.05, g * 0.30, 0.0, TAU * 0.97, 19))
+}
+
+fn Reef.star(mut q: Reef, mut r: Dice, at: V2, size: f32, ink: u32, tip: u32) {
+    q.done()
+    let n: u64 = 13
+    for i in 0..n {
+        let way = PI * (0.5 + mix(0.62, -0.62, (f(i) + r.span(0.2, 0.8)) / f(n)))
+        let curl = (if cos(way) > 0.0 { -1.0f32 } else { 1.0 }) * r.span(1.6, 3.4)
+        let long = size * r.span(0.80, 1.15)
+        let line: Vec<V3> = []
+        let p = at
+        for k in 0..15 { let u = f(k) / 14.0; let a = way + curl * u * u * u + 0.25 * sin(u * 4.0 + f(i)); line.push(v3(p.x, p.y, a)); p = v2(p.x + cos(a) * long / 14.0, p.y + sin(a) * long / 14.0) }
+        for k in 1..15 {
+            let g = line[k]
+            let w = size * 0.115 * (1.0 - 0.55 * f(k) / 14.0)
+            for s in 0..2 { let d = if s == 0 { 1.0f32 } else { -1.0 }; for h in 0..2 { let c = v2(g.x + cos(g.z) * long / 28.0 * f(h), g.y + sin(g.z) * long / 28.0 * f(h)); q.stroke([c, v2(c.x + cos(g.z + d * 0.95) * w, c.y + sin(g.z + d * 0.95) * w)], 0.018, 0.008, if k > 9 { tip } else { ink }, 0.78) } }
+        }
+        q.stroke([v2(g.x, g.y) for g in line], 0.028, 0.014, ink, 0.92)
+    }
+    q.dot(at, size * 0.14, ink, 0.95)
+}
+
+fn Reef.anemone(mut q: Reef, mut r: Dice, at: V2, size: f32, a: V3, ink: u32, tip: u32) {
+    q.done()
+    let seed = r.seed() % 9000
+    let foot = [v2(at.x - size * 0.24, at.y - 0.05), v2(at.x - size * 0.20, at.y + size * 0.22), v2(at.x - size * 0.42, at.y + size * 0.46), v2(at.x - size * 0.20, at.y + size * 0.58), v2(at.x + size * 0.24, at.y + size * 0.58), v2(at.x + size * 0.46, at.y + size * 0.46), v2(at.x + size * 0.22, at.y + size * 0.22), v2(at.x + size * 0.28, at.y - 0.05)]
+    q.body(foot, rf_mix(a, a.lerp(v3(0.44, 0.26, 0.46), 0.5), 1.0, seed))
+    let n = 34 + (size * 26.0).to_u64()
+    for i in 0..n {
+        let t = (f(i) + r.span(0.0, 1.0)) / f(n)
+        let way = PI * mix(1.10, -0.16, t) + r.sway(0.14)
+        let long = size * r.span(0.45, 0.90) * (0.72 + 0.32 * sin(PI * t))
+        let b = v2(at.x + mix(-0.36, 0.38, t) * size, at.y + size * (0.42 + 0.12 * sin(PI * t)))
+        let line: Vec<V2> = []
+        let p = b
+        for k in 0..7 { let u = f(k) / 6.0; let g = mix(way, rf_flow(at.x, at.y) + 0.35, 0.50 * u * u) + 0.35 * sin(u * 4.4 + f(i) * 1.7) * u; line.push(p); p = v2(p.x + cos(g) * long / 6.0, p.y + sin(g) * long / 6.0) }
+        q.stroke(line, 0.060 * (0.5 + 0.5 * size), 0.026, if i % 4 == 0 { 26 } else { ink }, 0.84)
+        q.dot(line[6], 0.042, tip, 0.88)
+    }
+    q.pencil(mut r, foot[0..3], 27, 2.6, 0.5)
+    q.pencil(mut r, foot[5..8], 27, 3.0, 0.55)
+    q.mark(foot)
+}
+
+@derive(Copy)
+struct RfShell { at: V2, wide: f32 }
+fn RfShell.edge(s: RfShell, t: f32, k: f32) -> V2 { v2(s.at.x + (t - 0.5) * s.wide * (1.0 + 0.10 * k), s.at.y + s.wide * (0.30 + 0.13 * k + 0.075 * cos(t * 4.5 * TAU) * (0.5 + 0.5 * sin(PI * t)) + 0.10 * sin(PI * t))) }
+
+fn Reef.clam(mut q: Reef, mut r: Dice, at: V2, wide: f32, lip: V3, dots: u32) {
+    q.done()
+    let seed = r.seed() % 9000
+    let s_ = RfShell { at, wide }
+    let front: Vec<V2> = [s_.edge(f(i) / 26.0, 0.0) for i in 0..27]
+    let mid: Vec<V2> = [s_.edge(f(i) / 26.0, 1.0) for i in 0..27]
+    let back: Vec<V2> = [s_.edge(f(i) / 26.0, 2.1) for i in 0..27]
+    let belly: Vec<V2> = [v2(at.x - cos(PI * f(i) / 10.0) * wide * (0.50 - 0.05 * sin(PI * f(i) / 10.0)), at.y + 0.26 * wide - sin(PI * f(i) / 10.0) * wide * 0.34) for i in 0..11]
+    q.body(rf_ring(front, belly), Mix { loose: 0.05, rim: 1.0, ..rf_mix(v3(0.96, 0.84, 0.66), v3(0.84, 0.70, 0.68), 1.0, seed) })
+    q.body(rf_ring(mid, front), Mix { loose: 0.05, rim: 1.2, ..rf_mix(lip, lip.lerp(v3(0.32, 0.18, 0.46), 0.45), 1.1, seed + 1) })
+    q.body(rf_ring(back, mid), Mix { loose: 0.05, rim: 1.0, ..rf_mix(v3(0.88, 0.72, 0.64), v3(0.66, 0.54, 0.68), 1.0, seed + 2) })
+    q.patch([belly[4], belly[7], belly[10], front[26], front[20], front[15]], Mix { loose: 0.06, wet: 0.5, run: 0.10, rim: 0.2, ..rf_mix(v3(0.66, 0.52, 0.62), v3(0.56, 0.48, 0.64), 0.8, seed + 3) })
+    for i in 0..5 {
+        let t = (f(i) + 0.5) / 4.5
+        if t > 1.0 { continue }
+        let a = s_.edge(min(t, 0.99), 0.0)
+        let b = v2(at.x + (t - 0.5) * wide * 0.45, at.y - wide * 0.05)
+        q.pencil(mut r, [a, v2(mix(a.x, b.x, 0.45) + (t - 0.5) * 0.10 * wide, mix(a.y, b.y, 0.5)), b], 31, 3.0, 0.55)
+        if i > 0 { let c = s_.edge(min(t - 0.11, 0.99), 0.0); q.lens([c, v2(mix(c.x, b.x, 0.5) + (t - 0.6) * 0.10 * wide, mix(c.y, b.y, 0.5)), v2(b.x - 0.05 * wide, b.y + 0.06)], 0.05, 26, 0.5) }
+    }
+    for i in 0..(wide * 30.0).to_u64() { let t = r.span(0.04, 0.96); let k = r.span(0.2, 0.8); q.dot(s_.edge(t, k), r.span(0.024, 0.042), dots, 0.85) }
+    q.lens(front, 0.05, 26, 0.75)
+    q.pencil(mut r, rf_shift(front, v2(0.0, -0.03)), 27, 3.0, 0.60)
+    q.pencil(mut r, belly, 27, 3.4, 0.60)
+    q.pencil(mut r, back, 27, 3.2, 0.60)
+    q.mark(rf_ring(back, belly))
+}
+
+fn Reef.stag(mut q: Reef, mut r: Dice, at: V2, wide: f32, high: f32, a: V3, b: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let rods: Vec<Rod> = []
+    let tips: Vec<V3> = []
+    let n = 3 + (wide * 1.7).to_u64()
+    for i in 0..n {
+        let t = (f(i) + 0.5) / f(n)
+        let way = PI * 0.5 + mix(1.05, -1.05, t) + r.sway(0.12)
+        let p = v2(at.x + (t - 0.5) * wide * 0.50, at.y - 0.05)
+        let long = high * r.span(0.80, 1.10) * (1.0 - 0.30 * abs(t - 0.5))
+        let w = 0.040 + 0.014 * high
+        for k in 0..4 {
+            let g = way + r.sway(0.16) + (PI * 0.5 - way) * 0.16 * f(k)
+            let e = v2(p.x + cos(g) * long * 0.25, p.y + sin(g) * long * 0.25)
+            rods.push(Rod { a: p, b: e, r: w * (1.0 - 0.15 * f(k)) })
+            if k > 0 { let s = if (k + i) % 2 == 0 { 1.0f32 } else { -1.0 }; let h = g + s * r.span(0.60, 1.0); let m = long * r.span(0.16, 0.28); let z = v2(e.x + cos(h) * m * 0.6, e.y + sin(h) * m * 0.6); let y = v2(z.x + cos(h * 0.7 + PI * 0.15) * m * 0.6, z.y + sin(h * 0.7 + PI * 0.15) * m * 0.6); rods.push(Rod { a: e, b: z, r: w * 0.68 }); rods.push(Rod { a: z, b: y, r: w * 0.50 }); tips.push(v3(y.x, y.y, h * 0.7 + PI * 0.15)) }
+            p = e
+            way = g
+        }
+        tips.push(v3(p.x, p.y, way))
+    }
+    q.body_of(rods, Mix { loose: 0.05, rim: 1.1, ..rf_mix(a, a.lerp(b, 0.6), 1.0, seed) })
+    q.wash([Rod { a: v2(g.a.x + 0.02, g.a.y - 0.015), b: v2(g.b.x + 0.02, g.b.y - 0.015), r: g.r * 0.45 } for g in rods], Mix { loose: 0.03, rim: 0.2, wet: 0.4, run: 0.03, ..rf_mix(b, b.lerp(v3(0.40, 0.30, 0.54), 0.5), 0.9, seed + 1) })
+    for p in tips { q.stroke([v2(p.x - cos(p.z) * 0.12, p.y - sin(p.z) * 0.12), v2(p.x + cos(p.z) * 0.03, p.y + sin(p.z) * 0.03)], 0.062, 0.034, 26, 0.88) }
+    for g in rods { if r.roll() < 0.7 { q.pencil(mut r, [v2(g.a.x + g.r, g.a.y), v2(g.b.x + g.r * 0.9, g.b.y)], 27, 2.2, 0.45) } }
+    q.mark_rods(rods)
+}
+
+fn Reef.lettuce(mut q: Reef, mut r: Dice, at: V2, wide: f32, high: f32, a: V3, b: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let line: Vec<V2> = []
+    for i in 0..31 { let g = PI * (1.06 - 1.12 * f(i) / 30.0); let k = 1.0 + 0.10 * sin(f(i) * 1.55 + unit(seed) * 6.0) + 0.12 * noise2(f(i) * 0.5, 1.0, seed); line.push(v2(at.x + cos(g) * wide * 0.5 * k, at.y + 0.05 * high + sin(g) * high * k)) }
+    q.body(line, Mix { loose: 0.06, rim: 1.2, ..rf_mix(a, a.lerp(b, 0.7), 1.0, seed) })
+    let rows = umax((high / 0.20).to_u64(), 2) + 1
+    for j in 0..rows {
+        let v = f(j) / f(rows)
+        for s in 0..umax((wide * (1.0 - v * 0.6) / 0.55).to_u64(), 1) + 1 {
+            let c = v2(at.x + (r.span(-0.42, 0.42)) * wide * (1.0 - 0.6 * v), at.y + high * (v * 0.86 + r.span(0.02, 0.14)))
+            let w = r.span(0.34, 0.60) * (0.6 + 0.3 * wide)
+            let own = r.span(0.0, 6.0)
+            let edge = [v2(c.x + (f(i) / 12.0 - 0.5) * w, c.y + 0.16 * w * sin(PI * f(i) / 12.0) + 0.050 * w * sin(own + f(i) * 0.95)) for i in 0..13]
+            let inside_ = [rf_pull(line, p, v2(at.x, at.y + 0.2 * high)) for p in edge]
+            q.patch(rf_ring(inside_, [v2(p.x * 0.8 + c.x * 0.2 + 0.02, p.y - r.span(0.12, 0.20) * (0.6 + 0.3 * wide)) for p in inside_]), Mix { loose: 0.04, wet: 0.5, run: 0.08, rim: 0.2, ..rf_mix(b, b.lerp(v3(0.40, 0.28, 0.50), 0.5), 0.8, r.seed() % 9000) })
+            q.lens(inside_, 0.060, 26, 0.72)
+            q.pencil(mut r, rf_shift(inside_, v2(0.0, -0.045)), 31, 2.6, 0.55)
+        }
+    }
+    q.pencil(mut r, line, 27, 3.2, 0.5)
+    q.mark(line)
+}
+
+fn Reef.bush(mut q: Reef, mut r: Dice, at: V2, high: f32, a: V3, ink: u32, tip: u32) {
+    q.done()
+    let seed = r.seed() % 9000
+    let trunk: Vec<Rod> = []
+    let heads: Vec<V3> = []
+    let p = at
+    let way = PI * 0.5 - 0.12
+    let n = 3 + (high * 1.6).to_u64()
+    for k in 0..n {
+        let g = way + r.sway(0.22)
+        let e = v2(p.x + cos(g) * high * 0.80 / f(n), p.y + sin(g) * high * 0.80 / f(n))
+        let w = 0.075 * high * (1.0 - 0.62 * f(k) / f(n)) + 0.02
+        trunk.push(Rod { a: p, b: e, r: w })
+        if k > 0 || n < 4 { for s in 0..2 { let h = g + (if s == 0 { 1.0f32 } else { -1.0 }) * r.span(0.55, 1.15); let m = high * r.span(0.20, 0.34) * (1.1 - 0.5 * f(k) / f(n)); let z = v2(e.x + cos(h) * m, e.y + sin(h) * m); trunk.push(Rod { a: e, b: z, r: w * 0.45 }); heads.push(v3(z.x, z.y, high * r.span(0.10, 0.155))) } }
+        p = e
+    }
+    heads.push(v3(p.x, p.y, high * 0.16))
+    q.body_of(trunk, Mix { loose: 0.05, rim: 0.9, ..rf_mix(v3(1.0, 0.88, 0.68), a.lerp(v3(1.0, 0.86, 0.72), 0.5), 0.9, seed) })
+    let puffs = [Rod { a: v2(h.x - h.z * 0.4, h.y), b: v2(h.x + h.z * 0.4, h.y + 0.02), r: h.z * 0.95 } for h in heads]
+    q.body_of(puffs, Mix { loose: 0.10, leafy: 0.8, rim: 0.8, ..rf_mix(a, a.lerp(v3(0.46, 0.22, 0.42), 0.45), 1.0, seed + 1) })
+    for h in heads { for i in 0..8 + (h.z * 90.0).to_u64() { let g = r.span(0.0, TAU); let m = std.f32.sqrt(r.roll()) * h.z * 1.25; let lit = sin(g) * m > h.z * 0.1; q.dot(v2(h.x + cos(g) * m * 1.25, h.y + sin(g) * m), r.span(0.040, 0.070), if lit && r.roll() < 0.6 { tip } else { ink }, 0.85) } }
+    q.mark_rods(puffs)
+    q.mark_rods(trunk)
+}
+
+fn Reef.whips(mut q: Reef, mut r: Dice, at: V2, many: u64, high: f32, ink: u32, tip: u32) {
+    q.done()
+    for i in 0..many {
+        let h = high * r.span(0.55, 1.05)
+        let x = at.x + r.sway(0.22 * f(many)) * 0.5
+        let bow = r.span(0.10, 0.42) * h
+        let own = r.span(0.0, 6.0)
+        let n = umax((h * 5.0).to_u64(), 6)
+        let line = [v2(x + bow * f(k) * f(k) / f(n * n) + 0.05 * h * sin(own + f(k) * 3.4 / f(n)), at.y - 0.05 + h * f(k) / f(n)) for k in 0..n + 1]
+        for k in 1..n + 1 { for g in 0..3 { let a = line[k - 1].lerp(line[k], f(g) / 3.0); let s = if g % 2 == 0 { 1.0f32 } else { -1.0 }; q.dot(v2(a.x + s * 0.045, a.y + 0.02), 0.030, tip, 0.62) } }
+        q.stroke(line, 0.060, 0.034, ink, 0.90)
+        q.stroke(rf_shift(line, v2(-0.012, 0.0)), 0.016, 0.010, 26, 0.45)
+    }
+}
+
+fn Reef.pen(mut q: Reef, mut r: Dice, at: V2, high: f32, ink: u32) {
+    q.done()
+    let lean = r.span(0.10, 0.35)
+    let n: u64 = 12
+    let line = [v2(at.x + lean * high * f(k) * f(k) / 144.0, at.y + high * f(k) / 12.0) for k in 0..n + 1]
+    for k in 3..n + 1 { let u = f(k) / 12.0; let w = high * 0.24 * std.f32.pow(max(sin(PI * (u - 0.18) / 0.86), 0.05), 0.7); for s in 0..2 { let d = if s == 0 { 1.0f32 } else { -1.0 }; let p = line[k]; q.stroke(rf_smooth([p, v2(p.x + d * w * 0.6, p.y + w * 0.22), v2(p.x + d * w, p.y + w * 0.62)], 3), 0.060 * high, 0.028 * high, if s == 0 { ink } else { 26 }, if s == 0 { 0.85 } else { 0.70 }) } }
+    q.stroke(line, 0.055 * high + 0.01, 0.024, 26, 0.92)
+}
+
+fn Reef.cups(mut q: Reef, mut r: Dice, at: V2, many: u64, size: f32, ink: u32) {
+    q.done()
+    for i in 0..many {
+        let c = v2(at.x + r.sway(0.5) * size * std.f32.sqrt(f(many)), at.y + r.sway(0.28) * size * std.f32.sqrt(f(many)))
+        let w = size * r.span(0.35, 0.55)
+        q.dot(v2(c.x, c.y - w * 0.4), w * 0.9, 24, 0.75)
+        for k in 0..9 { let g = TAU * f(k) / 9.0 + r.sway(0.15); q.stroke([v2(c.x + cos(g) * w * 0.35, c.y + sin(g) * w * 0.28), v2(c.x + cos(g) * w * 0.95, c.y + sin(g) * w * 0.75)], w * 0.22, w * 0.10, ink, 0.88) }
+        q.dot(c, w * 0.75, ink, 0.92)
+        q.dot(c, w * 0.30, 24, 0.80)
+    }
+}
+
+fn Reef.mussels(mut q: Reef, mut r: Dice, at: V2, wide: f32, high: f32, many: u64) {
+    q.done()
+    for i in 0..many {
+        let c = v2(at.x + r.sway(wide * 0.5), at.y + r.sway(high * 0.5))
+        let g = PI * 0.5 + r.sway(0.9)
+        let h = r.span(0.07, 0.12)
+        let a = v2(c.x - cos(g) * h, c.y - sin(g) * h)
+        let b = v2(c.x + cos(g) * h, c.y + sin(g) * h)
+        let m = v2(c.x + sin(g) * 0.012, c.y)
+        q.stroke([a, m, b], 0.030, 0.105, 8, 0.95)
+        q.dot(v2(b.x, b.y), 0.095, 8, 0.95)
+        q.stroke([v2(a.x - 0.012, a.y), v2(m.x - 0.026, m.y), v2(b.x - 0.034, b.y)], 0.010, 0.022, 21, 0.75)
+    }
+}
+
+fn Reef.grapes(mut q: Reef, mut r: Dice, at: V2, wide: f32, high: f32) {
+    q.done()
+    let n = umax((wide / 0.16).to_u64(), 3)
+    for i in 0..n {
+        let x = at.x + (f(i) / f(n - 1) - 0.5) * wide + r.sway(0.05)
+        let h = high * r.span(0.55, 1.10)
+        let lean = r.span(-0.05, 0.40)
+        let k = umax((h / 0.055).to_u64(), 4)
+        for j in 0..k { let u = f(j) / f(k); let c = v2(x + lean * h * u * u, at.y + h * u); let w = 0.080 * (1.0 - 0.35 * u); for s in 0..2 { let d = if s == 0 { 1.0f32 } else { -1.0 }; let p = v2(c.x + d * w * 0.55, c.y + 0.015 * d); q.dot(p, w, if s == 0 { 6 } else { 18 }, 0.92); q.dot(v2(p.x - w * 0.18, p.y + w * 0.20), w * 0.36, 26, 0.70) } }
+    }
+    q.stroke([v2(at.x - wide * 0.55, at.y + 0.01), v2(at.x, at.y - 0.03), v2(at.x + wide * 0.55, at.y + 0.02)], 0.04, 0.03, 18, 0.85)
+}
+
+fn Reef.plume(mut q: Reef, mut r: Dice, at: V2, high: f32, ink: u32, a: V3) {
+    q.done()
+    let seed = r.seed() % 9000
+    let main: Vec<V3> = []
+    let p = at
+    let n = 6 + (high * 5.0).to_u64()
+    for k in 0..n + 1 { let u = f(k) / f(n); let g = PI * 0.5 - 0.15 - 0.95 * u * u + 0.35 * noise2(u * 2.2, 1.0, seed); main.push(v3(p.x, p.y, g)); p = v2(p.x + cos(g) * high / f(n), p.y + sin(g) * high / f(n)) }
+    let haze: Vec<Rod> = []
+    for k in 1..n + 1 {
+        let u = f(k) / f(n)
+        let g = main[k]
+        let side = if k % 2 == 0 { 1.0f32 } else { -1.0 }
+        let long = high * r.span(0.26, 0.40) * std.f32.pow(max(1.0 - u * 0.86, 0.05), 0.7)
+        let line: Vec<V2> = []
+        let b = v2(g.x, g.y)
+        for h in 0..7 { let v = f(h) / 6.0; let w = g.z + side * mix(0.95, 0.30, v) - 0.25 * v; line.push(b); if h > 0 { for s in 0..2 { let d = if s == 0 { 1.0f32 } else { -1.0 }; let m = long * 0.24 * (1.0 - 0.6 * v); q.stroke([b, v2(b.x + cos(w + d * 0.7) * m, b.y + sin(w + d * 0.7) * m)], 0.020, 0.010, ink, 0.72) } }; b = v2(b.x + cos(w) * long / 6.0, b.y + sin(w) * long / 6.0) }
+        q.stroke(line, 0.030, 0.014, ink, 0.86)
+        haze.push(Rod { a: line[1], b: line[5], r: long * 0.17 })
+    }
+    q.stroke([v2(g.x, g.y) for g in main], 0.050 * (0.5 + 0.4 * high), 0.016, ink, 0.92)
+    q.wash(haze, Mix { strong: 0.75, rim: 0.4, wet: 0.35, run: 0.06, loose: 0.12, leafy: 0.8, heeds: false, ..rf_mix(a, a.lerp(v3(0.50, 0.24, 0.44), 0.4), 0.75, seed) })
+}
+
+fn Reef.grass(mut q: Reef, mut r: Dice, line: [V2], high: f32, each: f32, inks: [u32], strong: f32) {
+    q.done()
+    let x0 = line[0].x
+    let x1 = line[line.len() - 1].x
+    let x = x0
+    while x < x1 {
+        x += each * r.span(0.4, 1.6)
+        let much = noise2(x * 0.33, 3.0, 881)
+        if much < -0.42 { continue }
+        let i = umin(((x - x0) / (x1 - x0) * f(line.len() - 1)).to_u64(), line.len() - 2)
+        let y = mix(line[i].y, line[i + 1].y, sat((x - line[i].x) / max(line[i + 1].x - line[i].x, 0.01)))
+        let tall = high * (0.80 + 0.45 * much) * r.span(0.7, 1.15)
+        let bow = 0.45 + 0.55 * noise2(x * 0.22, 5.0, 883)
+        let n = 4 + (r.roll() * 5.0).to_u64()
+        let ink = inks[r.seed().to_u64() % inks.len()]
+        for g in 0..n {
+            let h = tall * r.span(0.45, 1.05)
+            let b = bow + mix(-0.38, 0.38, f(g) / f(n - 1)) + r.sway(0.10)
+            let own = r.sway(0.10)
+            let blade = [v2(x + 0.03 * f(g) + b * h * f(k) * f(k) / 49.0 + own * sin(f(k) * 0.9) * h * 0.3, y - 0.05 + h * (f(k) / 7.0) * (1.0 - 0.18 * abs(b) * f(k) / 7.0)) for k in 0..8]
+            q.stroke(blade, 0.062, 0.020, if r.roll() < 0.8 { ink } else { inks[r.seed().to_u64() % inks.len()] }, strong)
+        }
+    }
+}
+
+fn Reef.oarweed(mut q: Reef, mut r: Dice, at: V2, high: f32, warm: f32) {
+    q.done()
+    let lean = r.span(0.05, 0.30)
+    let stalk = rf_smooth([v2(at.x, at.y - 0.05), v2(at.x + lean * high * 0.12, at.y + high * 0.20), v2(at.x + lean * high * 0.42, at.y + high * 0.42)], 4)
+    let e = stalk[stalk.len() - 1]
+    let n: u64 = 8
+    for i in 0..n {
+        let way = PI * 0.5 - lean + mix(0.55, -1.25, f(i) / f(n - 1)) + r.sway(0.10)
+        let long = high * r.span(0.55, 0.95)
+        let wide = high * r.span(0.070, 0.11)
+        let lit = warm + r.sway(0.28)
+        let l = RfLeaf { at: e, way, long, wide, wave: 0.7, ribbon: i % 2 == 0, seed: r.seed() % 9000 }
+        q.leaf(mut r, l, lit)
+    }
+    q.stroke(stalk, 0.075, 0.095, 16, 0.92)
+    q.stroke(rf_shift(stalk, v2(0.022, 0.0)), 0.030, 0.036, 7, 0.55)
+}
+
+@derive(Copy)
+struct RfSpot { at: V2, size: f32, tip: f32 }
+fn RfSpot.p(s: RfSpot, u: f32, v: f32) -> V2 { v2(s.at.x + (u * cos(s.tip) - v * sin(s.tip)) * s.size, s.at.y + (u * sin(s.tip) + v * cos(s.tip)) * s.size) }
+fn RfSpot.line(s: RfSpot, p: [V2]) -> Vec<V2> { [s.p(q.x, q.y) for q in p] }
+
+fn Reef.made(mut q: Reef, mut r: Dice, line: [V2], c: V3, strong: f32) {
+    let seed = r.seed() % 9000
+    q.body(line, Mix { loose: 0.03, rim: 1.0, streak: 0.3, ..rf_mix(c, c.lerp(v3(0.60, 0.56, 0.50), 0.30), strong, seed) })
+    let round = [p for p in line]
+    round.push(line[0])
+    for i in 0..line.len() { q.pencil(mut r, [round[i], round[i + 1]], 27, 3.0, 0.62) }
+    q.mark(line)
+}
+
+fn Reef.shaped(mut q: Reef, mut r: Dice, line: [V2], c: V3, strong: f32) {
+    let seed = r.seed() % 9000
+    q.body(line, Mix { loose: 0.03, rim: 1.0, streak: 0.25, ..rf_mix(c, c.lerp(v3(0.60, 0.56, 0.50), 0.30), strong, seed) })
+    q.pencil(mut r, rf_fine(line, 0.16), 27, 3.0, 0.62)
+    q.mark(line)
+}
+fn Reef.dim(mut q: Reef, mut r: Dice, line: [V2], strong: f32) { let seed = r.seed() % 9000; q.patch(line, Mix { loose: 0.04, rim: 0.2, wet: 0.35, run: 0.05, ..rf_mix(v3(0.58, 0.48, 0.60), v3(0.50, 0.50, 0.62), strong, seed) }) }
+
+fn Reef.bar(mut q: Reef, a: V2, b: V2, wide: f32, ink: u32, lit: u32) {
+    q.stroke([a, a.lerp(b, 0.5), b], wide, wide, ink, 0.94)
+    let d = b.sub(a).norm()
+    let o = if d.x * 0.6 - d.y * 0.8 > 0.0 { v2(d.y, -d.x) } else { v2(-d.y, d.x) }
+    let s = v2(-d.y, d.x)
+    let m = if s.y - s.x * 0.5 > 0.0 { s } else { o.mul(-1.0).norm() }
+    q.stroke([v2(a.x + m.x * wide * 0.26, a.y + m.y * wide * 0.26), v2(b.x + m.x * wide * 0.26, b.y + m.y * wide * 0.26)], wide * 0.28, wide * 0.24, lit, 0.60)
+}
+
+fn Reef.boat(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    let sheer = [v2(-2.25, 0.66), v2(-1.5, 0.52), v2(-0.6, 0.45), v2(0.4, 0.46), v2(1.3, 0.60), v2(2.0, 0.84), v2(2.42, 1.06)]
+    let keel = [v2(-2.02, 0.10), v2(-1.5, 0.0), v2(-0.6, -0.06), v2(0.4, -0.06), v2(1.3, 0.0), v2(1.9, 0.22), v2(2.22, 0.62)]
+    let up = s.line(rf_smooth(sheer, 4))
+    let low = s.line(rf_smooth(keel, 4))
+    let gap = [up[9].lerp(low[9], 0.42), up[13].lerp(low[13], 0.40), up[13].lerp(low[13], 0.66), up[9].lerp(low[9], 0.68)]
+    q.patch(gap, Mix { loose: 0.03, ..rf_mix(v3(0.22, 0.16, 0.24), v3(0.20, 0.20, 0.30), 1.4, 881) })
+    for i in 0..9 { let a = gap[3].lerp(gap[2], (f(i) + 0.5) / 9.0); let w = r.sway(0.10); if i % 5 == 2 { q.stroke([a, v2(a.x + 0.05 + w * 0.4, a.y - 0.10), v2(a.x + 0.14 + w, a.y - 0.14), v2(a.x + 0.22 + w, a.y - 0.08)], 0.036, 0.016, 23, 0.80) } }
+    q.mark(gap)
+    let rail = rf_shift(up, v2(0.0, 0.075 * s.size))
+    q.shaped(mut r, rf_ring(rail, up), v3(0.90, 0.72, 0.44), 1.0)
+    q.shaped(mut r, rf_ring(up, low), v3(0.66, 0.40, 0.30), 1.05)
+    q.dim(mut r, rf_ring([up[i].lerp(low[i], 0.62) for i in 0..up.len()], low), 0.9)
+    for k in 1..4 { q.pencil(mut r, [up[i].lerp(low[i], 0.24 * f(k)) for i in 0..up.len()], 27, 2.6, 0.55); q.lens([up[i].lerp(low[i], 0.24 * f(k) + 0.03) for i in 1..up.len() * 3 / 4], 0.022, 26, 0.34) }
+    for i in 1..6 { let g = umin(i * 4, up.len() - 1); q.pencil(mut r, [up[g], up[g].lerp(low[g], 0.5), low[g]], 30, 2.2, 0.40) }
+    let a = s.p(-1.9, 0.30)
+    let b = s.p(0.2, 1.42)
+    q.bar(a, b, 0.065, 19, 26)
+    q.stroke([b, s.p(0.36, 1.50), s.p(0.80, 1.72)], 0.15, 0.10, 19, 0.92)
+    q.star(mut r, s.p(-1.75, 0.713), 0.55, 3, 26)
+    q.table(mut r, s.p(0.95, 0.605), 1.5, 0.75, v3(0.97, 0.62, 0.40), v3(0.80, 0.36, 0.36))
+    q.tubes(mut r, s.p(-0.75, 0.588), 6, 1.25, v3(0.80, 0.56, 0.86), v3(0.50, 0.30, 0.62))
+    q.plume(mut r, s.p(0.10, 0.560), 1.9, 2, v3(0.86, 0.32, 0.38))
+    q.fan(mut r, s.p(-1.25, 0.638), 1.7, 0.05, 3, v3(0.66, 0.32, 0.12))
+    q.bush(mut r, s.p(1.75, 0.713), 0.95, v3(0.92, 0.42, 0.46), 24, 13)
+    q.done()
+    let far = [v2(p.x, p.y + 0.22 * s.size) for p in up[2..up.len() - 2]]
+    q.shaped(mut r, rf_ring(far, up[2..up.len() - 2]), v3(0.40, 0.27, 0.26), 1.2)
+    q.lens(far, 0.07, 19, 0.80)
+}
+
+fn Reef.anchor(mut q: Reef, mut r: Dice, s: RfSpot, chain: [V2]) {
+    q.done()
+    let shank = s.line([v2(-0.055, 0.0), v2(-0.040, 2.30), v2(0.040, 2.30), v2(0.055, 0.0)])
+    q.made(mut r, s.line([v2(-0.86, 1.98), v2(-0.10, 1.93), v2(0.10, 1.93), v2(0.86, 1.98), v2(0.86, 2.10), v2(0.10, 2.15), v2(-0.10, 2.15), v2(-0.86, 2.10)]), v3(0.72, 0.52, 0.32), 1.0)
+    for u in [-0.52f32, 0.52] { q.bar(s.p(u, 1.95), s.p(u, 2.13), 0.05, 0, 21) }
+    let outer: Vec<V2> = []
+    let inner: Vec<V2> = []
+    for i in 0..15 { let g = PI * (1.12 + 0.76 * f(i) / 14.0); outer.push(s.p(cos(g) * 0.98, 0.86 + sin(g) * 0.98)); inner.push(s.p(cos(g) * 0.98, 0.94 + sin(g) * 0.88)) }
+    q.shaped(mut r, rf_ring(outer, inner), v3(0.46, 0.33, 0.33), 1.25)
+    for m in [-1.0f32, 1.0] { q.made(mut r, s.line([v2(m * 0.98, 0.72), v2(m * 1.02, 0.48), v2(m * 0.74, 0.42), v2(m * 0.70, 0.62)]), v3(0.52, 0.36, 0.33), 1.2) }
+    q.made(mut r, shank, v3(0.48, 0.34, 0.34), 1.25)
+    q.lens([s.p(-0.03, 0.2), s.p(-0.028, 1.1), s.p(-0.025, 1.85)], 0.035, 23, 0.55)
+    q.stroke(rf_arc(s.p(0.0, 2.47), 0.17 * s.size, 0.17 * s.size, 0.0, TAU, 17), 0.05, 0.05, 0, 0.92)
+    q.cups(mut r, s.p(0.10, 0.10), 7, 0.15, 3)
+    q.plume(mut r, s.p(0.55, 2.08), 0.8, 2, v3(0.86, 0.32, 0.38))
+    let line = rf_smooth(chain, 12)
+    let since: f32 = 0.0
+    let link: u64 = 0
+    for i in 1..line.len() {
+        since += line[i].sub(line[i - 1]).len()
+        if since < 0.15 { continue }
+        since = 0.0
+        link += 1
+        let g = atan2_(line[i].y - line[i - 1].y, line[i].x - line[i - 1].x)
+        let c = line[i]
+        if link % 2 == 0 { q.stroke([v2(c.x - cos(g) * 0.12, c.y - sin(g) * 0.12), v2(c.x + cos(g) * 0.12, c.y + sin(g) * 0.12)], 0.055, 0.055, 0, 0.92); q.dot(v2(c.x - 0.02, c.y + 0.02), 0.026, 23, 0.7) } else { let o: Vec<V2> = []; for k in 0..13 { let h = TAU * f(k) / 12.0; let u = cos(h) * 0.125; let v = sin(h) * 0.068; o.push(v2(c.x + u * cos(g) - v * sin(g), c.y + u * sin(g) + v * cos(g))) }; q.stroke(o, 0.042, 0.042, 0, 0.92); q.lens(o[2..6], 0.022, 23, 0.7) }
+    }
+}
+fn atan2_(y: f32, x: f32) -> f32 { if x > 0.0 { std.f32.atan(y / x) } else if x < 0.0 { std.f32.atan(y / x) + PI } else { PI * 0.5 } }
+
+fn Reef.lamp(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    for i in 0..15 { let w = PI * mix(-0.05, 1.05, f(i) / 14.0); let a = s.p(0.0, 3.62); let l = r.span(0.20, 0.46) * s.size; q.stroke([a, v2(a.x + cos(w) * l * 0.6, a.y + sin(w) * l * 0.5 - 0.02), v2(a.x + cos(w) * l + 0.09, a.y + sin(w) * l * 0.9)], 0.050, 0.022, if i % 3 == 0 { 26 } else { 23 }, 0.88) }
+    q.tubes(mut r, s.p(-0.14, 1.18), 5, 0.9, v3(0.97, 0.66, 0.30), v3(0.82, 0.38, 0.30))
+    q.tubes(mut r, s.p(0.16, 2.12), 4, 0.6, v3(0.80, 0.56, 0.86), v3(0.50, 0.30, 0.62))
+    q.cups(mut r, s.p(0.02, 0.92), 6, 0.15, 13)
+    let glass = s.line([v2(-0.17, 3.42), v2(-0.27, 4.04), v2(0.27, 4.04), v2(0.17, 3.42)])
+    for k in [v2(-0.17, 3.42), v2(-0.05, 3.42), v2(0.17, 3.42)] { q.bar(s.p(k.x, k.y), s.p(k.x * 1.58, 4.04), 0.040, 0, 21) }
+    q.made(mut r, s.line([v2(-0.35, 4.04), v2(-0.13, 4.32), v2(0.13, 4.32), v2(0.35, 4.04)]), v3(0.36, 0.36, 0.32), 1.3)
+    q.made(mut r, s.line([v2(-0.07, 4.32), v2(-0.04, 4.50), v2(0.04, 4.50), v2(0.07, 4.32)]), v3(0.44, 0.44, 0.36), 1.2)
+    q.patch(glass, Mix { heeds: false, ..rf_mix(v3(0.92, 0.88, 0.58), v3(0.80, 0.84, 0.60), 0.55, 77) })
+    q.made(mut r, s.line([v2(-0.23, 3.34), v2(-0.23, 3.44), v2(0.23, 3.44), v2(0.23, 3.34)]), v3(0.36, 0.36, 0.32), 1.3)
+    q.bar(s.p(-0.42, 3.10), s.p(0.42, 3.10), 0.055, 0, 21)
+    q.made(mut r, s.line([v2(-0.085, 0.80), v2(-0.050, 3.34), v2(0.050, 3.34), v2(0.085, 0.80)]), v3(0.36, 0.38, 0.32), 1.3)
+    q.lens([s.p(-0.035, 0.9), s.p(-0.028, 2.0), s.p(-0.02, 3.2)], 0.030, 21, 0.75)
+    q.made(mut r, s.line([v2(-0.24, 0.0), v2(-0.20, 0.30), v2(-0.12, 0.40), v2(-0.12, 0.80), v2(0.12, 0.80), v2(0.12, 0.40), v2(0.20, 0.30), v2(0.24, 0.0)]), v3(0.38, 0.40, 0.34), 1.3)
+}
+
+fn Reef.signal(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    let arm = s.line([v2(0.0, 6.30), v2(-1.48, 6.86), v2(-1.40, 7.14), v2(0.10, 6.60)])
+    q.plume(mut r, s.p(-1.05, 6.72), 0.7, 2, v3(0.86, 0.32, 0.38))
+    q.made(mut r, [arm[0].lerp(arm[1], 0.62), arm[0].lerp(arm[1], 0.80), arm[3].lerp(arm[2], 0.80), arm[3].lerp(arm[2], 0.62)], v3(1.0, 0.92, 0.66), 0.9)
+    q.made(mut r, arm, v3(0.90, 0.30, 0.24), 1.1)
+    q.made(mut r, s.line([v2(0.02, 6.22), v2(0.02, 6.70), v2(0.40, 6.62), v2(0.40, 6.30)]), v3(0.42, 0.36, 0.36), 1.2)
+    q.dot(s.p(0.28, 6.46), 0.15, 3, 0.92)
+    q.made(mut r, s.line([v2(-0.085, 0.0), v2(-0.065, 7.25), v2(0.065, 7.25), v2(0.085, 0.0)]), v3(0.92, 0.80, 0.60), 1.0)
+    q.made(mut r, s.line([v2(-0.12, 7.25), v2(-0.03, 7.68), v2(0.03, 7.68), v2(0.12, 7.25)]), v3(0.88, 0.30, 0.24), 1.1)
+    q.dim(mut r, s.line([v2(0.015, 0.0), v2(0.015, 7.2), v2(0.065, 7.2), v2(0.085, 0.0)]), 0.9)
+    for u in [0.34f32, 0.66] { q.bar(s.p(u + 0.10, 0.0), s.p(u - 0.12, 5.9), 0.040, 7, 19) }
+    for k in 0..17 { let v = 0.35 + 0.33 * f(k); if k == 6 || k == 11 { continue }; let g = 0.10 - 0.22 * v / 5.9; q.bar(s.p(0.34 + g, v), s.p(0.66 + g, v), 0.034, 7, 19) }
+    q.bar(s.p(0.0, 5.62), s.p(0.70, 5.62), 0.05, 7, 19)
+    q.cups(mut r, s.p(-0.02, 3.3), 9, 0.17, 3)
+    q.cups(mut r, s.p(0.05, 5.0), 6, 0.14, 13)
+    q.whips(mut r, s.p(0.1, 7.2), 1, 0.4, 23, 26)
+}
+
+fn Reef.bell(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    let b: Vec<V2> = []
+    let c: Vec<V2> = []
+    for i in 0..9 { let u = f(i) / 8.0; let w = 0.20 + 0.10 * u + 0.17 * std.f32.pow(u, 5.0); b.push(s.p(-w, 3.18 - 0.80 * u)); c.push(s.p(w, 3.18 - 0.80 * u)) }
+    q.stroke(rf_smooth([s.p(0.02, 2.36), s.p(0.10, 1.75), s.p(0.46, 1.15), s.p(0.62, 0.66), s.p(1.05, 0.36)], 6), 0.042, 0.036, 26, 0.88)
+    q.dot(s.p(0.02, 2.33), 0.13, 7, 0.95)
+    q.shaped(mut r, rf_ring(b, c), v3(0.90, 0.64, 0.24), 1.15)
+    q.dim(mut r, rf_ring([b[i].lerp(c[i], 0.58) for i in 0..9], c), 1.0)
+    q.lens([b[i].lerp(c[i], 0.24) for i in 1..8], 0.055, 26, 0.75)
+    q.pencil(mut r, [b[7], c[7]], 30, 2.6, 0.6)
+    q.pencil(mut r, [b[2], c[2]], 30, 2.4, 0.5)
+    q.made(mut r, s.line([v2(-0.52, 3.18), v2(-0.52, 3.34), v2(0.52, 3.34), v2(0.52, 3.18)]), v3(0.60, 0.42, 0.30), 1.1)
+    let dark: Vec<V2> = [s.p(-0.62, 1.75)]
+    for i in 0..11 { let g = PI * (1.0 - f(i) / 10.0); dark.push(s.p(cos(g) * 0.62, 3.10 + sin(g) * 0.62)) }
+    dark.push(s.p(0.62, 1.75))
+    let wall = [v2(-1.55, 0.0), v2(-1.50, 0.9), v2(-1.36, 1.5), v2(-1.38, 2.3), v2(-1.30, 3.2), v2(-0.98, 3.42), v2(-0.62, 4.02), v2(-0.22, 4.52), v2(0.0, 4.86), v2(0.24, 4.50), v2(0.52, 4.10), v2(0.80, 3.95), v2(0.86, 3.55), v2(1.12, 3.40), v2(1.16, 2.7), v2(1.02, 2.2), v2(1.22, 1.6), v2(1.18, 0.9), v2(1.50, 0.6), v2(1.62, 0.0)]
+    let out = s.line(wall)
+    let left = [out[i] for i in 0..9]
+    for i in 0..6 { left.push(dark[6 - i]) }
+    left.push(dark[0])
+    left.push(s.p(-0.10, 1.75))
+    left.push(s.p(-0.10, 0.0))
+    let right = [out[i] for i in 8..20]
+    right.push(s.p(-0.10, 0.0))
+    right.push(s.p(-0.10, 1.75))
+    right.push(dark[12])
+    for i in 0..6 { right.push(dark[11 - i]) }
+    q.shaped(mut r, left, v3(0.88, 0.70, 0.48), 1.1)
+    q.shaped(mut r, right, v3(0.78, 0.60, 0.48), 1.1)
+    q.dim(mut r, [out[11], out[13], out[14], out[15], out[16], out[17], out[19], s.p(0.95, 0.0), s.p(0.80, 1.6), s.p(0.84, 3.2)], 0.9)
+    q.dim(mut r, s.line([v2(-0.10, 1.75), v2(-0.62, 1.75), v2(-0.70, 1.55), v2(0.70, 1.55), v2(0.62, 1.75)]), 0.8)
+    for k in 0..11 { let v = 0.35 + 0.36 * f(k); for i in 0..6 { let u = -1.30 + 0.46 * f(i) + (if k % 2 == 0 { 0.0f32 } else { 0.22 }); if abs(u + 0.1) < 0.72 && v > 1.5 && v < 3.7 || r.roll() < 0.35 { continue }; let a = s.p(u, v); let z = s.p(u + 0.34, v); if rf_in(out, a.x, a.y) && rf_in(out, z.x, z.y) { q.pencil(mut r, [a, z], 31, 2.4, 0.42); if r.roll() < 0.5 { q.pencil(mut r, [z, s.p(u + 0.34, v + 0.30)], 31, 2.2, 0.36) } } } }
+    q.star(mut r, s.p(-1.12, 3.46), 0.55, 23, 26)
+}
+
+fn Reef.statue(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    q.star(mut r, s.p(0.27, 2.60), 0.56, 3, 26)
+    q.shaped(mut r, s.line(rf_smooth([v2(-0.62, 1.78), v2(-0.66, 2.02), v2(-0.56, 2.16), v2(-0.50, 2.30), v2(-0.36, 2.30), v2(-0.32, 2.14), v2(-0.24, 1.98), v2(-0.30, 1.76), v2(-0.46, 1.70)], 3)), v3(0.84, 0.58, 0.42), 1.05)
+    q.done()
+    q.shaped(mut r, s.line(rf_smooth([v2(-0.20, 2.62), v2(-0.42, 2.34), v2(-0.62, 2.18), v2(-0.56, 2.06), v2(-0.34, 2.20), v2(-0.10, 2.42)], 3)), v3(0.88, 0.74, 0.54), 1.05)
+    q.done()
+    q.shaped(mut r, s.line(rf_smooth([v2(-0.11, 2.84), v2(-0.155, 2.98), v2(-0.13, 3.14), v2(0.0, 3.22), v2(0.13, 3.17), v2(0.21, 3.05), v2(0.17, 2.94), v2(0.08, 2.90), v2(0.06, 2.78), v2(-0.05, 2.78)], 3)), v3(0.88, 0.74, 0.54), 1.05)
+    q.dim(mut r, s.line([v2(0.02, 3.20), v2(0.20, 3.10), v2(0.20, 2.98), v2(0.09, 2.92), v2(0.05, 3.04)]), 0.8)
+    q.done()
+    let body = s.line(rf_smooth([v2(-0.06, 2.80), v2(-0.22, 2.66), v2(-0.26, 2.40), v2(-0.19, 2.12), v2(-0.27, 1.86), v2(-0.34, 1.50), v2(-0.38, 1.10), v2(-0.42, 0.95), v2(0.40, 0.95), v2(0.36, 1.30), v2(0.32, 1.70), v2(0.24, 2.02), v2(0.19, 2.24), v2(0.27, 2.46), v2(0.26, 2.66), v2(0.08, 2.80)], 3))
+    q.shaped(mut r, body, v3(0.88, 0.74, 0.54), 1.05)
+    q.dim(mut r, s.line(rf_smooth([v2(0.08, 2.76), v2(0.10, 2.40), v2(0.06, 2.10), v2(0.12, 1.60), v2(0.10, 0.97), v2(0.40, 0.95), v2(0.36, 1.30), v2(0.32, 1.70), v2(0.24, 2.02), v2(0.19, 2.24), v2(0.27, 2.46), v2(0.26, 2.66)], 3)), 0.9)
+    for k in 0..5 { let u = -0.24 + 0.13 * f(k); q.pencil(mut r, s.line([v2(u * 0.5, 2.06), v2(u * 0.9 + 0.03, 1.60), v2(u * 1.25, 1.0)]), 31, 2.4, 0.46) }
+    q.pencil(mut r, s.line([v2(-0.19, 2.12), v2(0.0, 2.05), v2(0.21, 2.14)]), 31, 2.4, 0.5)
+    q.made(mut r, s.line([v2(-0.56, 0.80), v2(-0.56, 0.95), v2(0.56, 0.95), v2(0.56, 0.80)]), v3(0.86, 0.68, 0.48), 1.05)
+    q.made(mut r, s.line([v2(-0.46, 0.12), v2(-0.46, 0.80), v2(0.46, 0.80), v2(0.46, 0.12)]), v3(0.76, 0.60, 0.48), 1.05)
+    q.dim(mut r, s.line([v2(0.12, 0.12), v2(0.12, 0.80), v2(0.46, 0.80), v2(0.46, 0.12)]), 0.9)
+    q.made(mut r, s.line([v2(-0.62, 0.0), v2(-0.62, 0.12), v2(0.62, 0.12), v2(0.62, 0.0)]), v3(0.84, 0.66, 0.48), 1.05)
+}
+
+fn Reef.gate(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    q.anemone(mut r, s.p(1.62, 2.42), 0.62 * s.size, v3(0.90, 0.44, 0.40), 13, 26)
+    q.shaped(mut r, rf_arc(s.p(-1.62, 2.72), 0.27 * s.size, 0.27 * s.size, 0.0, TAU * 0.96, 15), v3(0.88, 0.70, 0.48), 1.05)
+    for m in [-1.62f32, 1.62] {
+        q.made(mut r, s.line([v2(m - 0.40, 2.24), v2(m - 0.40, 2.42), v2(m + 0.40, 2.42), v2(m + 0.40, 2.24)]), v3(0.86, 0.68, 0.48), 1.05)
+        q.made(mut r, s.line([v2(m - 0.30, 0.0), v2(m - 0.30, 2.24), v2(m + 0.30, 2.24), v2(m + 0.30, 0.0)]), v3(0.82, 0.52, 0.42), 1.0)
+        q.dim(mut r, s.line([v2(m + 0.08, 0.0), v2(m + 0.08, 2.24), v2(m + 0.30, 2.24), v2(m + 0.30, 0.0)]), 0.9)
+        for k in 0..9 { let v = 0.24 * f(k) + 0.10; q.pencil(mut r, s.line([v2(m - 0.29, v), v2(m + 0.29, v)]), 31, 2.2, 0.40); q.pencil(mut r, s.line([v2(m - 0.10 + 0.20 * f(k % 2), v), v2(m - 0.10 + 0.20 * f(k % 2), v + 0.23)]), 31, 2.0, 0.34) }
+    }
+    for w in 0..2 {
+        let a: f32 = if w == 0 { -1.30 } else { 1.30 }
+        let b: f32 = if w == 0 { -0.06 } else { 0.62 }
+        let n: u64 = if w == 0 { 8 } else { 6 }
+        for i in 0..n + 1 { let t = f(i) / f(n); let u = mix(a, b, t); q.bar(s.p(u, 0.10), s.p(u, rf_wing(t) + 0.10), if i == 0 || i == n { 0.062 } else { 0.040 }, 0, 21); q.dot(s.p(u, rf_wing(t) + 0.15), 0.075, 19, 0.88) }
+        q.stroke([s.p(mix(a, b, f(i) / 8.0), rf_wing(f(i) / 8.0)) for i in 0..9], 0.055, 0.055, 0, 0.92)
+        for v in [0.20f32, 0.92] { q.bar(s.p(a, v), s.p(b, v), 0.050, 0, 21) }
+        let c = s.p(mix(a, b, 0.5), 0.56)
+        q.stroke(rf_arc(c, 0.24 * s.size * abs(b - a) / 1.24, 0.25 * s.size, 0.0, TAU, 17), 0.036, 0.036, 0, 0.9)
+    }
+    q.cups(mut r, s.p(-1.40, 1.55), 9, 0.15, 3)
+    q.mussels(mut r, s.p(-0.72, 0.24), 0.8, 0.22, 16)
+}
+fn rf_wing(t: f32) -> f32 { 1.35 + 0.62 * sin(PI * 0.5 * t) }
+
+fn Reef.barrow(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    let tray = s.line([v2(-0.62, 0.52), v2(-0.46, 0.86), v2(0.58, 0.86), v2(0.44, 0.40), v2(-0.36, 0.40)])
+    q.bar(s.p(-1.18, 0.62), s.p(0.62, 0.34), 0.065, 7, 19)
+    q.made(mut r, tray, v3(0.72, 0.48, 0.32), 1.1)
+    q.dim(mut r, [tray[0], s.p(-0.50, 0.68), s.p(0.52, 0.66), tray[3], tray[4]], 0.8)
+    let hub = s.p(0.74, 0.27)
+    q.stroke(rf_arc(hub, 0.26 * s.size, 0.26 * s.size, 0.0, TAU, 19), 0.062, 0.062, 7, 0.94)
+    for k in 0..6 { let g = TAU * f(k) / 6.0 + 0.3; q.stroke([hub, v2(hub.x + cos(g) * 0.25 * s.size, hub.y + sin(g) * 0.25 * s.size)], 0.035, 0.035, 19, 0.85) }
+    q.bar(s.p(0.50, 0.44), hub, 0.055, 7, 19)
+    q.bar(s.p(-0.34, 0.42), s.p(-0.40, 0.0), 0.065, 7, 19)
+    q.anemone(mut r, s.p(-0.26, 0.66), 0.46 * s.size, v3(0.90, 0.44, 0.40), 23, 26)
+    q.anemone(mut r, s.p(0.36, 0.68), 0.50 * s.size, v3(0.66, 0.40, 0.72), 20, 26)
+    q.anemone(mut r, s.p(0.06, 0.78), 0.54 * s.size, v3(0.96, 0.66, 0.30), 3, 13)
+}
+
+fn Reef.jar(mut q: Reef, mut r: Dice, s: RfSpot, kind: u64, c: V3) {
+    q.done()
+    let shapes = [
+        [v2(0.05, 0.0), v2(0.17, 0.35), v2(0.23, 0.70), v2(0.17, 1.00), v2(0.08, 1.16), v2(0.075, 1.36), v2(0.12, 1.42)],
+        [v2(0.12, 0.0), v2(0.32, 0.22), v2(0.37, 0.50), v2(0.26, 0.76), v2(0.13, 0.86), v2(0.13, 0.96), v2(0.19, 1.0)],
+        [v2(0.10, 0.0), v2(0.21, 0.22), v2(0.24, 0.48), v2(0.13, 0.72), v2(0.075, 0.92), v2(0.08, 1.26), v2(0.13, 1.32)],
+        [v2(0.08, 0.0), v2(0.17, 0.42), v2(0.30, 0.80), v2(0.33, 0.98), v2(0.17, 1.12), v2(0.12, 1.20), v2(0.17, 1.26)],
+        [v2(0.10, 0.0), v2(0.24, 0.24), v2(0.29, 0.50), v2(0.26, 0.66), v2(0.27, 0.72), v2(0.24, 0.80), v2(0.25, 0.84)]]
+    let p = rf_smooth(shapes[kind], 4)
+    let n = p.len()
+    let left = [s.p(-g.x, g.y) for g in p]
+    let right = [s.p(g.x, g.y) for g in p]
+    if kind != 4 { for m in [-1.0f32, 1.0] { if kind == 1 && m < 0.0 { continue }; let k = p[n - 1]; q.stroke(s.line(rf_smooth([v2(m * k.x * 0.7, k.y - 0.06), v2(m * (k.x + 0.14), k.y - 0.10), v2(m * (k.x + 0.15), k.y - 0.26), v2(m * (k.x + 0.06), k.y - 0.42)], 4)), 0.050, 0.042, 30 - 14, 0.92) } }
+    q.shaped(mut r, rf_ring(left, right), c, 1.0)
+    q.dim(mut r, rf_ring([left[i].lerp(right[i], 0.60) for i in 0..n], right), 0.95)
+    q.lens([left[i].lerp(right[i], 0.24) for i in n / 5..n * 4 / 5], 0.050, 26, 0.60)
+    for v in [0.55f32, 0.62] { let i = (v * f(n - 1)).to_u64(); q.pencil(mut r, [left[i], left[i].lerp(right[i], 0.5).add(v2(0.0, -0.02)), right[i]], 30, 2.4, 0.5) }
+    q.patch(rf_arc(left[n - 1].lerp(right[n - 1], 0.5), p[n - 1].x * s.size * 0.8, 0.035, 0.0, TAU * 0.95, 9), Mix { heeds: false, loose: 0.02, ..rf_mix(v3(0.30, 0.18, 0.24), v3(0.24, 0.18, 0.26), 1.2, 5) })
+}
+
+fn Reef.piano(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    let ebony = v3(0.27, 0.22, 0.28)
+    let k0 = s.p(-1.62, 0.80)
+    let k1 = s.p(-1.18, 0.98)
+    for i in 0..9 { let t = f(i) / 9.0; let a = k0.lerp(s.p(-1.62, 0.80), t); let z = a.lerp(k1, t); q.dot(z, 0.001, 26, 0.0) }
+    q.made(mut r, s.line([v2(-1.66, 0.78), v2(-1.20, 0.78), v2(-1.06, 0.94), v2(-1.50, 0.94)]), v3(0.98, 0.86, 0.56), 1.0)
+    for i in 1..7 { let t = f(i) / 7.0; q.stroke([s.p(-1.66 + 0.16 * t, 0.78 + 0.16 * t), s.p(-1.20 + 0.14 * t, 0.78 + 0.16 * t)], 0.012, 0.012, 27 - 27, 0.7) }
+    for i in [1u64, 2, 4, 5, 6] { let t = (f(i) - 0.02) / 7.0; q.stroke([s.p(-1.42 + 0.15 * t, 0.785 + 0.16 * t), s.p(-1.18 + 0.14 * t, 0.785 + 0.16 * t)], 0.032, 0.032, 0, 0.95) }
+    q.made(mut r, s.line([v2(-1.70, 0.60), v2(-1.70, 0.78), v2(-1.10, 0.78), v2(-1.10, 0.60)]), ebony, 1.2)
+    let case_ = s.line(rf_smooth([v2(-1.10, 0.62), v2(-1.10, 1.02), v2(-0.2, 1.03), v2(0.7, 1.02), v2(1.36, 1.0), v2(1.47, 0.86), v2(1.40, 0.68), v2(1.20, 0.62), v2(0.0, 0.61), v2(-1.0, 0.61)], 3))
+    q.shaped(mut r, case_, ebony, 1.25)
+    q.lens(s.line([v2(-1.0, 0.95), v2(0.0, 0.96), v2(1.3, 0.93)]), 0.040, 21, 0.65)
+    q.lens(s.line([v2(-0.9, 0.70), v2(0.1, 0.69), v2(1.2, 0.72)]), 0.022, 19, 0.50)
+    q.bush(mut r, s.p(-0.52, 1.02), 0.95 * s.size, v3(0.92, 0.42, 0.46), 24, 13)
+    q.stag(mut r, s.p(0.18, 1.02), 1.1 * s.size, 0.75 * s.size, v3(0.97, 0.72, 0.34), v3(0.80, 0.42, 0.30))
+    q.tubes(mut r, s.p(0.88, 1.0), 5, 0.72 * s.size, v3(0.80, 0.56, 0.86), v3(0.50, 0.30, 0.62))
+    q.done()
+    for u in [-0.92f32, 1.12] { q.made(mut r, s.line([v2(u - 0.10, 0.62), v2(u - 0.06, 0.30), v2(u - 0.075, 0.10), v2(u - 0.05, 0.0), v2(u + 0.05, 0.0), v2(u + 0.075, 0.10), v2(u + 0.06, 0.30), v2(u + 0.10, 0.62)]), ebony, 1.25) }
+    q.bar(s.p(-0.30, 0.62), s.p(-0.22, 0.08), 0.04, 19, 26)
+    q.bar(s.p(-0.14, 0.62), s.p(-0.20, 0.08), 0.04, 19, 26)
+    q.made(mut r, s.line([v2(-0.32, 0.02), v2(-0.32, 0.12), v2(-0.10, 0.12), v2(-0.10, 0.02)]), ebony, 1.2)
+    q.bar(s.p(0.62, 1.02), s.p(0.86, 1.86), 0.045, 0, 21)
+    let lid = s.line(rf_smooth([v2(-1.08, 1.06), v2(-0.86, 1.74), v2(-0.30, 2.16), v2(0.50, 2.30), v2(1.18, 2.16), v2(1.50, 1.80), v2(1.52, 1.34), v2(1.44, 1.05), v2(0.2, 1.05)], 4))
+    q.shaped(mut r, lid, v3(0.36, 0.28, 0.32), 1.15)
+    q.lens(s.line(rf_smooth([v2(-0.86, 1.70), v2(-0.30, 2.10), v2(0.50, 2.24), v2(1.14, 2.11)], 4)), 0.045, 21, 0.75)
+    q.pencil(mut r, s.line(rf_smooth([v2(-0.70, 1.20), v2(-0.50, 1.66), v2(0.0, 1.96), v2(0.6, 2.05), v2(1.10, 1.92), v2(1.28, 1.60), v2(1.26, 1.2)], 4)), 26 + 4, 2.6, 0.5)
+}
+
+fn Reef.bench(mut q: Reef, mut r: Dice, s: RfSpot) {
+    q.done()
+    for v in [0.52f32, 0.70, 0.88] { q.made(mut r, s.line([v2(0.34 + 0.10 * v, v), v2(0.36 + 0.10 * v, v + 0.12), v2(0.42 + 0.10 * v, v + 0.12), v2(0.40 + 0.10 * v, v)]), v3(0.82, 0.58, 0.34), 1.0) }
+    q.made(mut r, s.line([v2(-0.24, 0.42), v2(-0.24, 0.50), v2(0.40, 0.50), v2(0.40, 0.42)]), v3(0.86, 0.62, 0.36), 1.0)
+    q.stroke(rf_smooth([s.p(-0.16, 0.42), s.p(-0.20, 0.20), s.p(-0.14, 0.0)], 4), 0.055, 0.055, 0, 0.94)
+    q.stroke(rf_smooth([s.p(0.46, 1.04), s.p(0.40, 0.46), s.p(0.32, 0.20), s.p(0.40, 0.0)], 4), 0.055, 0.055, 0, 0.94)
+}
+
+fn Reef.steps(mut q: Reef, mut r: Dice, at: V2, many: u64, tread: f32, rise: f32, deep: f32) {
+    q.done()
+    let d: f32 = if tread > 0.0 { 1.0 } else { -1.0 }
+    for i in 0..many {
+        let x = at.x + tread * f(i)
+        let y = at.y + rise * f(i + 1)
+        let foot = max(at.y - 0.3, y - deep)
+        let top = [v2(x, y), v2(x + 0.10 * d, y + 0.09), v2(x + tread + 0.12 * d, y + 0.09), v2(x + tread, y)]
+        q.made(mut r, top, v3(0.96, 0.78, 0.50), 1.0)
+        q.made(mut r, [v2(x, foot), v2(x, y), v2(x + tread, y), v2(x + tread, foot)], v3(0.74, 0.55, 0.48), 1.05)
+        q.dim(mut r, [v2(x + 0.02 * d, foot), v2(x + 0.02 * d, y - 0.10), v2(x + tread, y - 0.06), v2(x + tread, foot)], 0.35 + 0.05 * f(i % 4))
+        if i % 3 == 1 { q.pencil(mut r, [v2(x + tread * 0.5, y - 0.25), v2(x + tread * 0.4, y - 0.7), v2(x + tread * 0.55, y - 1.1)], 31, 2.2, 0.4) }
+    }
+}
+
+fn Reef.column(mut q: Reef, mut r: Dice, s: RfSpot, high: f32, whole: bool) {
+    q.done()
+    let seed = r.seed() % 9000
+    let top: Vec<V2> = []
+    for i in 0..9 { let u = -0.38 + 0.76 * f(i) / 8.0; top.push(s.p(u * 0.90, high + if whole { 0.0 } else { 0.30 * noise2(f(i) * 0.9, 1.0, seed) - 0.02 * f(i) })) }
+    let line: Vec<V2> = [s.p(-0.38, 0.24)]
+    for p in top { line.push(p) }
+    line.push(s.p(0.38, 0.24))
+    if whole {
+        q.made(mut r, s.line([v2(-0.54, high + 0.22), v2(-0.54, high + 0.40), v2(0.54, high + 0.40), v2(0.54, high + 0.22)]), v3(0.92, 0.74, 0.50), 1.05)
+        q.made(mut r, s.line([v2(-0.36, high), v2(-0.50, high + 0.22), v2(0.50, high + 0.22), v2(0.36, high)]), v3(0.86, 0.68, 0.48), 1.05)
+    }
+    q.shaped(mut r, line, v3(0.90, 0.72, 0.50), 1.05)
+    q.dim(mut r, [s.p(0.10, 0.24), top[5], top[8], s.p(0.38, 0.24)], 0.95)
+    for i in 1..8 { let u = -0.38 + 0.76 * f(i) / 8.0; q.pencil(mut r, [s.p(u, 0.26), s.p(u * 0.95, high * 0.5), top[i]], 31, 2.4, 0.44) }
+    q.made(mut r, s.line([v2(-0.54, 0.0), v2(-0.54, 0.14), v2(-0.42, 0.24), v2(0.42, 0.24), v2(0.54, 0.14), v2(0.54, 0.0)]), v3(0.86, 0.68, 0.48), 1.05)
+}
+
+fn Reef.railway(mut q: Reef, mut r: Dice, x0: f32, x1: f32, foot: f32, deck: f32) {
+    q.done()
+    let stone = v3(0.84, 0.68, 0.54)
+    let car = x0 + 1.3
+    let long: f32 = 7.6
+    let y = deck + 0.42
+    q.plume(mut r, v2(car + 2.6, y + 1.30), 1.3, 2, v3(0.86, 0.32, 0.38))
+    q.fan(mut r, v2(car + 6.3, y + 2.6), 1.7, 0.2, 23, v3(0.52, 0.16, 0.28))
+    q.done()
+    for i in 0..5 { let a = car + 0.55 + 1.38 * f(i); q.made(mut r, [v2(a, y + 1.25), v2(a, y + 2.05), v2(a + 0.95, y + 2.05), v2(a + 0.95, y + 1.25)], v3(0.24, 0.26, 0.34), 1.1) }
+    q.done()
+    q.shaped(mut r, rf_smooth([v2(car - 0.25, y + 2.35), v2(car + 0.2, y + 2.66), v2(car + long * 0.5, y + 2.80), v2(car + long - 0.2, y + 2.66), v2(car + long + 0.25, y + 2.35), v2(car + long * 0.5, y + 2.33)], 5), v3(0.52, 0.42, 0.48), 1.1)
+    q.done()
+    q.made(mut r, [v2(car, y + 0.30), v2(car, y + 1.05), v2(car + long, y + 1.05), v2(car + long, y + 0.30)], v3(0.78, 0.28, 0.24), 1.1)
+    q.made(mut r, [v2(car, y + 1.05), v2(car, y + 2.38), v2(car + long, y + 2.38), v2(car + long, y + 1.05)], v3(0.96, 0.80, 0.50), 1.0)
+    for i in 0..6 { let a = car + 0.30 + 1.38 * f(i); q.pencil(mut r, [v2(a, y + 0.32), v2(a, y + 2.30)], 27, 2.2, 0.4) }
+    q.done()
+    for m in [1.2f32, 2.0, long - 2.0, long - 1.2] { let c = v2(car + m, y + 0.12); q.stroke(rf_arc(c, 0.27, 0.27, 0.0, TAU, 15), 0.10, 0.10, 0, 0.92); q.dot(c, 0.12, 0, 0.9) }
+    q.bar(v2(car + 0.6, y + 0.24), v2(car + long - 0.6, y + 0.24), 0.10, 0, 21)
+    q.done()
+    let top: Vec<V2> = []
+    let low: Vec<V2> = []
+    let n = ((x1 - x0) * 2.0).to_u64()
+    for i in 0..n + 1 { let x = mix(x0, x1, f(i) / f(n)); let d = 0.30 * noise2(x * 0.8, 1.0, 415) * step(x0 + 1.5, x0, x); top.push(v2(x, deck + 0.38 + d)); low.push(v2(x, deck - 0.45 - 0.5 * step(x0 + 1.2, x0, x) + d)) }
+    q.shaped(mut r, rf_ring(top, low), stone, 1.05)
+    q.dim(mut r, rf_ring([v2(p.x, p.y + 0.34) for p in low], low), 0.9)
+    let span_: f32 = 5.8
+    let k: u64 = 0
+    while x0 + 1.4 + span_ * f(k) < x1 {
+        let c = x0 + 1.4 + span_ * f(k)
+        let right = rf_smooth([v2(c + 0.80, foot), v2(c + 0.66, deck - 3.2), v2(c + 0.86, deck - 2.1), v2(c + 1.42, deck - 1.2), v2(c + 2.35, deck - 0.58), v2(c + 2.9, deck - 0.36)], 4)
+        let left = if k == 0 { rf_smooth([v2(c - 0.80, foot), v2(c - 0.70, deck - 3.0), v2(c - 0.95, deck - 1.7), v2(c - 1.30, deck - 0.50)], 4) } else { [v2(2.0 * c - p.x, p.y) for p in right] }
+        q.shaped(mut r, rf_ring(left, right), stone.lerp(v3(0.70, 0.54, 0.52), 0.3), 1.05)
+        let dark: Vec<V2> = [v2(c + 0.10, foot), v2(c + 0.10, deck - 0.36)]
+        for i in 0..right.len() { dark.push(right[right.len() - 1 - i]) }
+        q.dim(mut r, dark, 0.9)
+        for g in 0..((deck - foot) / 0.55).to_u64() { let v = foot + 0.4 + 0.55 * f(g); let u = r.sway(0.35); q.pencil(mut r, [v2(c + u - 0.25, v), v2(c + u + 0.28, v)], 31, 2.2, 0.42) }
+        k += 1
+    }
+    q.done()
+}
+
+fn Reef.sprout(mut q: Reef, mut r: Dice, kind: u32, at: V2, size: f32) {
+    let lean = r.span(0.02, 0.24)
+    match kind {
+        0 => { q.fan(mut r, at, size, lean, 23, v3(0.56, 0.16, 0.28)) }
+        1 => { q.fan(mut r, at, size, lean, 3, v3(0.66, 0.32, 0.10)) }
+        2 => { q.fan(mut r, at, size, lean, 26, v3(0.42, 0.22, 0.50)) }
+        3 => { q.brain(mut r, at, size, size * 0.64, v3(0.97, 0.74, 0.34), v3(0.80, 0.42, 0.34)) }
+        4 => { q.brain(mut r, at, size, size * 0.60, v3(0.90, 0.56, 0.52), v3(0.62, 0.28, 0.42)) }
+        5 => { q.table(mut r, at, size, 0.16 + size * 0.30, v3(0.97, 0.68, 0.34), v3(0.84, 0.40, 0.34)) }
+        6 => { q.table(mut r, at, size, 0.14 + size * 0.28, v3(0.80, 0.60, 0.88), v3(0.54, 0.36, 0.66)) }
+        7 => { q.tubes(mut r, at, 6, size, v3(0.78, 0.56, 0.88), v3(0.52, 0.32, 0.66)) }
+        8 => { q.tubes(mut r, at, 5, size, v3(0.98, 0.68, 0.30), v3(0.82, 0.38, 0.30)) }
+        9 => { q.barrel(mut r, at, size * 0.9, size, v3(0.90, 0.50, 0.40), v3(0.62, 0.28, 0.38)) }
+        10 => { q.star(mut r, at, size, 3, 26) }
+        11 => { q.star(mut r, at, size, 23, 26) }
+        12 => { q.anemone(mut r, at, size, v3(0.90, 0.44, 0.40), 23, 26) }
+        13 => { q.anemone(mut r, at, size, v3(0.66, 0.40, 0.72), 20, 13) }
+        14 => { q.clam(mut r, at, size, v3(0.24, 0.40, 0.30), 3) }
+        15 => { q.stag(mut r, at, size, size * 0.72, v3(0.95, 0.62, 0.40), v3(0.74, 0.36, 0.38)) }
+        16 => { q.stag(mut r, at, size, size * 0.76, v3(0.72, 0.56, 0.86), v3(0.48, 0.34, 0.64)) }
+        17 => { q.lettuce(mut r, at, size, size * 0.56, v3(0.76, 0.76, 0.42), v3(0.46, 0.50, 0.32)) }
+        18 => { q.lettuce(mut r, at, size, size * 0.56, v3(0.92, 0.62, 0.56), v3(0.66, 0.34, 0.44)) }
+        19 => { q.bush(mut r, at, size, v3(0.92, 0.40, 0.44), 2, 13) }
+        20 => { q.bush(mut r, at, size, v3(0.70, 0.40, 0.72), 12, 20) }
+        21 => { q.whips(mut r, at, 5, size, 23, 26) }
+        22 => { q.whips(mut r, at, 6, size, 19, 26) }
+        23 => { q.plume(mut r, at, size, 2, v3(0.86, 0.32, 0.38)) }
+        24 => { q.plume(mut r, at, size, 10, v3(0.70, 0.30, 0.44)) }
+        25 => { q.cups(mut r, at, 10, size, 3) }
+        26 => { q.mussels(mut r, at, size, size * 0.4, 8 + (size * 22.0).to_u64()) }
+        27 => { q.grapes(mut r, at, size, size * 0.45) }
+        28 => { q.pen(mut r, at, size, 13) }
+        _ => { q.oarweed(mut r, at, size, 0.40) }
+    }
+}
+fn Reef.grow(mut q: Reef, mut r: Dice, k: RfRock, many: [(u32, f32, f32, f32)]) { for m in many { let p = k.seat(m.1, m.2); q.sprout(mut r, m.0, p, m.3) } }
+
+fn Reef.settle(mut q: Reef, mut r: Dice, k: RfRock, many: u64, kinds: [u32]) {
+    for i in 0..many {
+        let p = k.perch(mut r)
+        if q.hid(p.x, p.y + 0.15) || q.hid(p.x - 0.2, p.y + 0.1) || q.hid(p.x + 0.2, p.y + 0.1) { continue }
+        let kind = kinds[i % kinds.len()]
+        let size = if kind == 25 { r.span(0.14, 0.20) } else if kind == 26 { r.span(0.4, 0.9) } else { r.span(0.35, 0.75) }
+        q.sprout(mut r, kind, p, size)
+    }
+}
+
+fn Reef.stand(mut q: Reef, mut r: Dice, k: RfRock, turf: [u32], crust: [V3], many: u64) {
+    q.turf(mut r, k, turf, 0.65)
+    q.rock(mut r, k, false)
+    q.crust(mut r, k.line, many, 0.34, crust, 0.9)
+    q.beyond(k.line)
+}
+const RF_ROSE: [V3; 3] = [v3(0.90, 0.46, 0.54), v3(0.95, 0.72, 0.32), v3(0.62, 0.36, 0.58)]
+const RF_GOLD: [V3; 3] = [v3(0.95, 0.70, 0.28), v3(0.90, 0.52, 0.36), v3(0.64, 0.64, 0.34)]
+const RF_PLUM: [V3; 3] = [v3(0.62, 0.34, 0.58), v3(0.78, 0.56, 0.84), v3(0.90, 0.48, 0.52)]
+fn rf_fore(x: f32) -> f32 { rf_floor(x) - 1.25 - 0.25 * noise2(x * 0.24, 1.0, 1721) }
+fn rf_floor(x: f32) -> f32 { 1.55 + 0.45 * noise2(x * 0.09, 1.0, 1711) + 0.16 * noise2(x * 0.31, 1.0, 1712) - 3.4 * step(-148.0, -165.0, x) - 5.0 * step(155.6, 157.6, x) }
+fn rf_rise(x: f32) -> f32 { 3.6 + 1.5 * noise2(x * 0.06, 1.0, 1713) + 0.5 * noise2(x * 0.21, 1.0, 1714) - 4.0 * step(-146.0, -165.0, x) - 8.5 * step(150.5, 158.0, x) }
+fn rf_ridge(x: f32) -> f32 { 6.6 + 2.2 * noise2(x * 0.045, 1.0, 1715) + 0.9 * noise2(x * 0.17, 1.0, 1716) + 0.35 * noise2(x * 0.6, 1.0, 1717) - 5.0 * step(-150.0, -166.0, x) - 12.0 * step(148.0, 158.0, x) }
+fn rf_blue(x: f32) -> f32 { 8.4 + 2.6 * noise2(x * 0.05, 1.0, 1718) + 1.4 * noise2(x * 0.19, 1.0, 1719) + 0.5 * noise2(x * 0.7, 1.0, 1720) - 3.0 * step(-150.0, -166.0, x) - 15.0 * step(148.0, 158.0, x) }
+
+fn Reef.sand(mut q: Reef, mut r: Dice, x0: f32, x1: f32, top: (f32) -> f32, deep: f32, a: V3, b: V3) {
+    q.done()
+    let line: Vec<f32> = []
+    let low: Vec<f32> = []
+    let n = ((x1 - x0) / 0.5).to_u64()
+    for i in 0..n + 1 { let x = x0 + 0.5 * f(i); line.push(top(x)); low.push(top(x) - deep) }
+    let m = q.air(Mix { a: soak(a), b: soak(b), strong: 1.0, rim: 0.35, wet: 0.12, run: 0.10, loose: 0.30, grain: 0.26, streak: 0.34, fade: 1.5, seed: r.seed() % 9000 })
+    q.s.land(x0, 0.5, line, low, m)
+    let j: u64 = 0
+    while f(j) < (x1 - x0) * 1.4 {
+        j += 1
+        let x = r.span(x0, x1 - 1.6)
+        let d = r.span(0.10, min(deep * 0.6, 2.2))
+        let w = r.span(0.8, 2.2)
+        let ripple = [v2(x + w * f(i) / 9.0, top(x + w * f(i) / 9.0) - d + 0.04 * sin(f(i) * 1.1 + x)) for i in 0..10]
+        q.lens(ripple, 0.045, 26, 0.42 * (1.0 - 0.35 * d))
+        q.pencil(mut r, rf_shift(ripple, v2(0.02, -0.05)), 31, 2.4, 0.40 * (1.0 - 0.35 * d))
+    }
+    let x = x0
+    while x < x1 - 1.0 { let w = r.span(1.5, 4.0); let e = min(x + w, x1); q.pencil(mut r, [v2(mix(x, e, f(i) / 8.0), top(mix(x, e, f(i) / 8.0))) for i in 0..9], 30, 2.8, 0.42); x += w * r.span(0.9, 1.5) }
+    q.beyond([v2(x0 + 0.25 * f(i), top(x0 + 0.25 * f(i)) - 0.05) for i in 0..n * 2 + 1])
+}
+
+fn Reef.grove(mut q: Reef, mut r: Dice, x0: f32, x1: f32, ground: (f32) -> f32, low: f32, high: f32, each: f32, leaf: f32, depth: u32, warm: f32) {
+    let x = x0 + r.span(0.0, each * 0.5)
+    while x < x1 {
+        let top = r.span(low, high)
+        let run = if top > 17.5 { r.span(2.0, 6.0) } else { 0.0 }
+        let lean = r.span(0.12, 0.26)
+        let warmth = warm + r.sway(0.12)
+        let size = leaf * r.span(0.85, 1.15)
+        q.kelp(mut r, v2(x, ground(x) - 0.1), top, lean, run, if depth == 0 { 2 } else { 3 }, size, depth, warmth)
+        x += each * r.span(0.55, 1.5)
+    }
+}
+
+fn Reef.west(mut q: Reef, mut r: Dice) {
+    q.sprout(mut r, 28, v2(-153.6, rf_fore(-153.6) - 0.15), 1.0)
+    q.sprout(mut r, 28, v2(-152.8, rf_fore(-152.8) - 0.2), 0.7)
+    q.sprout(mut r, 28, v2(-147.2, rf_fore(-147.2) - 0.15), 0.9)
+    q.sand(mut r, -166.0, -141.0, { x => rf_fore(x) }, 3.0, v3(0.94, 0.82, 0.56), v3(0.80, 0.72, 0.58))
+    q.mane(mut r, v2(-157.6, -0.6), 16.2, 0.16, 9, 7.6, 0.62)
+    q.mane(mut r, v2(-159.8, -1.2), 11.4, 0.22, 9, 6.6, 0.40)
+    q.mane(mut r, v2(-156.2, -0.4), 20.4, 0.13, 10, 8.0, 0.74)
+    q.bench(mut r, RfSpot { at: v2(-149.6, 5.14), size: 1.05, tip: 0.0 })
+    q.done()
+    q.steps(mut r, v2(-155.3, 0.55), 12, 0.44, 0.37, 1.3)
+    let front = rf_rough([v2(-156.6, -0.8), v2(-155.6, 0.5), v2(-153.4, 2.0), v2(-151.4, 3.9), v2(-150.2, 5.0), v2(-148.0, 5.15), v2(-146.3, 5.0), v2(-145.4, 4.4), v2(-144.9, 3.4), v2(-144.6, 2.2), v2(-144.4, 0.6), v2(-144.4, -3.0), v2(-156.6, -3.0)], 0.7, 31)
+    let k = rf_rock(mut r, front, 1, 0.04, 1.15)
+    for i in 0..5 { q.jar(mut r, RfSpot { at: k.seat(-151.2 + 0.86 * f(i), 1.2), size: 0.92, tip: 0.04 * f(i % 3) - 0.04 }, i, [v3(0.90, 0.54, 0.36), v3(0.94, 0.72, 0.46), v3(0.80, 0.46, 0.38), v3(0.92, 0.62, 0.36), v3(0.84, 0.58, 0.46)][i]) }
+    q.grow(mut r, k, [(0, -147.0, 5.2, 2.0), (12, -145.9, 4.6, 0.7), (18, -152.4, 1.6, 1.1), (25, -150.4, 3.0, 0.18), (10, -148.2, 3.4, 0.6)])
+    q.settle(mut r, k, 8, [25, 12, 26, 19])
+    q.stand(mut r, k, [19, 18, 13], RF_ROSE, 26)
+    let back = rf_rough([v2(-148.6, 0.0), v2(-148.2, 4.0), v2(-147.4, 6.6), v2(-146.0, 8.2), v2(-144.2, 9.0), v2(-142.4, 8.4), v2(-140.6, 7.6), v2(-140.0, 0.0)], 0.9, 33)
+    let g = rf_rock(mut r, back, 0, -0.08, 1.3)
+    q.grow(mut r, g, [(5, -144.4, 9.0, 2.6), (7, -146.6, 7.4, 1.5), (1, -142.9, 8.4, 2.2), (23, -147.8, 6.0, 1.3), (3, -143.6, 6.4, 1.2), (20, -142.4, 5.4, 1.1), (16, -145.4, 5.9, 1.3)])
+    q.settle(mut r, g, 8, [11, 25, 12, 19])
+    q.stand(mut r, g, [13, 19, 20], RF_PLUM, 22)
+    q.sprout(mut r, 28, v2(-161.6, rf_floor(-161.6)), 1.0)
+    q.sprout(mut r, 28, v2(-160.7, rf_floor(-160.7)), 0.7)
+}
+
+fn Reef.east(mut q: Reef, mut r: Dice) {
+    q.mane(mut r, v2(157.4, 0.2), 10.6, 0.34, 9, 6.0, 0.56)
+    q.boat(mut r, RfSpot { at: v2(151.6, 1.62), size: 1.18, tip: 0.06 })
+    q.piano(mut r, RfSpot { at: v2(144.6, 2.0), size: 1.18, tip: 0.0 })
+    let edge = rf_rough([v2(140.4, 1.5), v2(140.9, 1.7), v2(144.0, 1.95), v2(147.6, 1.7), v2(151.0, 1.45), v2(154.6, 1.6), v2(157.0, 1.35), v2(158.7, 0.9), v2(158.9, 0.35), v2(157.6, 0.05), v2(154.0, 0.10), v2(149.0, -0.05), v2(144.0, 0.10), v2(140.6, 0.0)], 0.45, 41)
+    let k = rf_rock(mut r, edge, 1, -0.03, 0.95)
+    q.grow(mut r, k, [(12, 147.6, 1.7, 0.7), (18, 155.6, 1.5, 1.2), (0, 158.2, 0.9, 1.8), (10, 157.2, 1.3, 0.6), (17, 148.2, 1.6, 0.8), (14, 141.9, 1.8, 1.0)])
+    q.settle(mut r, k, 6, [25, 26])
+    q.turf(mut r, k, [19, 18, 13], 0.65)
+    q.rock(mut r, k, false)
+    q.crust(mut r, k.line, 18, 0.34, RF_ROSE, 0.9)
+    let wall = [v2(140.6, 0.6), v2(148.0, 0.5), v2(157.0, 0.45), v2(156.2, -0.5), v2(156.7, -1.3), v2(155.4, -2.2), v2(155.8, -3.0), v2(140.6, -3.0)]
+    q.s.patch(rf_rough(wall, 0.5, 47), Mix { a: soak(v3(0.20, 0.32, 0.38)), b: soak(v3(0.16, 0.28, 0.40)), strong: 1.1, rim: 0.4, wet: 0.2, run: 0.2, loose: 0.3, grain: 0.3, streak: 0.3, fade: 1.7, seed: 48 })
+    for i in 0..9 { let x = r.span(141.5, 155.0); q.pencil(mut r, [v2(x, 0.1), v2(x - 0.2, -0.5), v2(x + 0.1, -1.1)], 31, 2.4, 0.4) }
+    q.beyond(k.line)
+    q.mane(mut r, v2(142.4, 1.0), 17.4, 0.15, 10, 7.6, 0.70)
+    q.mane(mut r, v2(148.4, 1.0), 13.0, 0.20, 9, 7.0, 0.52)
+    let stack = rf_rough([v2(153.2, -0.5), v2(153.8, 2.6), v2(153.2, 4.2), v2(154.2, 5.8), v2(154.0, 7.6), v2(155.4, 8.8), v2(157.2, 8.5), v2(158.2, 7.4), v2(157.6, 6.2), v2(158.6, 5.0), v2(158.0, 3.4), v2(158.4, 1.4), v2(157.8, -0.5)], 0.9, 43)
+    let g = rf_rock(mut r, stack, 0, 0.10, 1.1)
+    q.grow(mut r, g, [(5, 155.8, 8.8, 2.8), (2, 157.6, 7.4, 1.9), (8, 154.4, 7.0, 1.0), (23, 158.0, 5.0, 1.2), (4, 156.2, 5.4, 1.1), (19, 154.0, 4.2, 1.1), (21, 157.0, 8.5, 1.8)])
+    q.settle(mut r, g, 9, [25, 11, 13, 12])
+    q.stand(mut r, g, [13, 19, 20], RF_PLUM, 20)
+}
+
+fn Reef.birches(mut q: Reef, mut r: Dice) {
+    let line = rf_rough([v2(-131.4, -1.0), v2(-131.0, 1.4), v2(-129.0, 2.5), v2(-126.4, 2.9), v2(-123.6, 2.5), v2(-121.2, 3.0), v2(-119.2, 2.3), v2(-117.8, 1.4), v2(-117.6, -1.0)], 0.6, 51)
+    let k = rf_rock(mut r, line, 3, 0.03, 0.9)
+    q.grow(mut r, k, [(23, -129.4, 2.6, 2.9), (13, -128.4, 2.6, 0.9), (24, -127.0, 2.8, 2.4), (12, -125.9, 2.8, 0.8), (0, -124.6, 2.6, 2.3), (23, -122.9, 2.6, 2.7), (11, -122.0, 2.9, 0.7), (20, -121.2, 3.0, 1.3), (24, -120.0, 2.6, 2.3), (21, -118.8, 2.2, 2.4)])
+    q.stand(mut r, k, [13, 10, 20], RF_PLUM, 10)
+}
+
+fn Reef.plain(mut q: Reef, mut r: Dice) {
+    q.lamp(mut r, RfSpot { at: v2(-97.75, 3.0), size: 1.0, tip: -0.03 })
+    q.signal(mut r, RfSpot { at: v2(-105.5, 2.6), size: 1.05, tip: 0.035 })
+    let left = rf_rough([v2(-109.0, -1.0), v2(-108.4, 1.6), v2(-107.2, 2.5), v2(-105.6, 2.8), v2(-104.0, 2.6), v2(-102.4, 1.6), v2(-102.0, -1.0)], 0.5, 53)
+    let k = rf_rock(mut r, left, 2, 0.05, 0.9)
+    q.grow(mut r, k, [(27, -106.6, 2.6, 1.3), (17, -104.4, 2.7, 0.9), (12, -107.6, 2.3, 0.7)])
+    q.stand(mut r, k, [18, 19, 18], RF_GOLD, 8)
+    let right = rf_rough([v2(-100.0, -1.0), v2(-99.4, 2.4), v2(-98.4, 3.1), v2(-97.0, 3.1), v2(-96.0, 2.6), v2(-95.4, -1.0)], 0.4, 55)
+    let g = rf_rock(mut r, right, 2, -0.05, 0.9)
+    q.grow(mut r, g, [(17, -98.8, 3.0, 0.8), (10, -96.6, 3.0, 0.6)])
+    q.stand(mut r, g, [18, 19, 18], RF_GOLD, 6)
+}
+
+fn Reef.park(mut q: Reef, mut r: Dice) {
+    let line = rf_rough([v2(-79.8, 0.0), v2(-79.2, 6.0), v2(-78.6, 9.6), v2(-78.8, 11.0), v2(-77.6, 12.0), v2(-76.6, 13.4), v2(-75.2, 13.6), v2(-74.4, 12.4), v2(-72.8, 12.2), v2(-71.4, 11.8), v2(-71.0, 10.6), v2(-72.0, 9.6), v2(-71.6, 7.0), v2(-72.4, 4.0), v2(-71.6, 0.0)], 0.9, 61)
+    let k = rf_rock(mut r, line, 0, 0.07, 1.25)
+    q.grow(mut r, k, [(3, -75.8, 13.5, 1.8), (0, -73.4, 12.3, 2.6), (1, -78.0, 11.9, 2.3), (8, -71.9, 11.8, 1.2), (12, -74.2, 11.6, 0.8), (4, -76.0, 10.9, 1.2), (19, -73.0, 10.8, 1.1), (10, -74.8, 9.6, 0.7), (20, -74.6, 6.4, 1.2), (12, -74.5, 4.0, 0.8), (23, -74.7, 2.0, 1.5), (18, -72.4, 3.0, 1.1)])
+    q.settle(mut r, k, 10, [25, 11, 12, 26])
+    q.stand(mut r, k, [13, 19, 20], RF_ROSE, 26)
+    let low = rf_rough([v2(-68.4, 0.0), v2(-68.0, 4.0), v2(-68.9, 6.8), v2(-68.4, 8.4), v2(-67.6, 8.8), v2(-67.0, 10.6), v2(-65.6, 11.0), v2(-64.2, 10.2), v2(-62.6, 9.4), v2(-62.2, 0.0)], 0.8, 63)
+    let g = rf_rock(mut r, low, 1, -0.06, 1.15)
+    q.grow(mut r, g, [(3, -66.2, 10.4, 1.4), (2, -67.6, 9.4, 1.9), (6, -64.8, 10.5, 1.7), (7, -66.8, 8.0, 0.9), (4, -65.4, 7.6, 0.9), (12, -65.3, 5.0, 0.7), (23, -65.5, 2.6, 1.3)])
+    q.settle(mut r, g, 7, [25, 12, 11])
+    q.stand(mut r, g, [19, 13, 18], RF_GOLD, 20)
+}
+
+fn Reef.court(mut q: Reef, mut r: Dice) {
+    let line = rf_rough([v2(-57.6, 0.0), v2(-57.4, 3.6), v2(-56.4, 5.9), v2(-54.8, 6.7), v2(-53.2, 7.0), v2(-51.4, 7.15), v2(-49.8, 7.1), v2(-48.4, 6.6), v2(-46.8, 6.1), v2(-45.6, 4.4), v2(-45.4, 0.0)], 0.6, 71)
+    let k = rf_rock(mut r, line, 0, -0.03, 1.1)
+    q.grow(mut r, k, [(17, -53.9, 6.9, 1.4), (12, -49.9, 7.0, 0.9), (9, -55.0, 6.6, 1.3), (5, -48.0, 6.5, 2.5), (18, -46.9, 6.1, 1.2), (20, -49.2, 6.9, 1.6)])
+    q.bell(mut r, RfSpot { at: v2(-51.6, 7.0), size: 1.02, tip: -0.02 })
+    q.grow(mut r, k, [(0, -55.9, 6.2, 2.5), (7, -53.6, 7.0, 1.7), (1, -46.6, 6.2, 2.4)])
+    q.settle(mut r, k, 10, [25, 11, 13, 12])
+    q.stand(mut r, k, [13, 19, 20], RF_ROSE, 24)
+}
+
+fn Reef.lake(mut q: Reef, mut r: Dice) {
+    q.statue(mut r, RfSpot { at: v2(-14.3, 5.0), size: 1.12, tip: 0.02 })
+    let line = rf_rough([v2(-18.6, 0.0), v2(-18.0, 3.6), v2(-16.4, 4.7), v2(-14.4, 5.1), v2(-13.0, 4.9), v2(-11.8, 4.3), v2(-10.4, 4.5), v2(-9.2, 4.9), v2(-8.0, 4.4), v2(-7.2, 3.2), v2(-7.0, 0.0)], 0.5, 81)
+    let k = rf_rock(mut r, line, 1, 0.03, 1.0)
+    q.grow(mut r, k, [(18, -15.6, 4.9, 1.1), (12, -13.1, 4.9, 0.8), (3, -11.6, 4.4, 1.3), (8, -9.4, 4.9, 1.2), (20, -10.4, 4.5, 1.3), (0, -8.4, 4.7, 1.7), (25, -14.4, 4.2, 0.18)])
+    q.settle(mut r, k, 7, [25, 11, 26])
+    q.stand(mut r, k, [19, 13, 18], RF_GOLD, 18)
+    q.mane(mut r, v2(-11.4, 3.0), 10.6, 0.20, 8, 5.4, 0.40)
+    q.mane(mut r, v2(-10.2, 3.0), 15.8, 0.14, 9, 7.0, 0.60)
+}
+
+fn Reef.arch(mut q: Reef, mut r: Dice) {
+    let line = rf_rough([v2(2.6, -1.0), v2(2.9, 2.6), v2(2.5, 5.0), v2(2.9, 7.6), v2(3.9, 10.2), v2(5.8, 12.1), v2(8.2, 12.8), v2(10.8, 12.3), v2(12.9, 10.9), v2(14.2, 8.6), v2(14.7, 6.0), v2(14.3, 3.0), v2(14.8, -1.0),
+        v2(12.4, -1.0), v2(12.6, 2.8), v2(12.0, 5.4), v2(11.7, 7.4), v2(10.7, 9.2), v2(8.8, 10.1), v2(7.0, 9.6), v2(6.0, 8.0), v2(5.5, 5.6), v2(5.8, 3.0), v2(5.4, -1.0)], 0.75, 91)
+    let k = rf_rock(mut r, line, 1, 0.05, 1.15)
+    q.grow(mut r, k, [(15, 8.0, 12.8, 1.7), (5, 5.0, 11.4, 2.3), (19, 6.6, 12.4, 1.1), (21, 9.8, 12.6, 2.0), (2, 12.4, 11.4, 2.2), (17, 11.0, 12.3, 1.1), (1, 3.4, 9.2, 1.9), (7, 13.6, 9.6, 1.3)])
+    q.done()
+    for m in [(12u32, 4.4f32, 7.4f32, 0.7f32), (25, 4.2, 6.2, 0.18), (11, 12.9, 7.0, 0.6), (25, 13.2, 8.6, 0.18), (12, 13.4, 6.0, 0.6), (26, 3.6, 5.6, 0.8), (10, 8.6, 11.4, 0.6)] { let p = k.seat(m.1, m.2); if m.0 == 12 { q.star(mut r, p, m.3, 13, 26) } else { q.sprout(mut r, m.0, p, m.3) } }
+    q.turf(mut r, k, [19, 13, 18], 0.6)
+    q.rock(mut r, k, true)
+    q.crust(mut r, line, 34, 0.36, RF_ROSE, 0.9)
+    q.mark(line)
+    q.done()
+}
+
+fn Reef.alley(mut q: Reef, mut r: Dice) {
+    let line = rf_rough([v2(34.2, 0.0), v2(34.4, 6.4), v2(35.8, 8.6), v2(36.4, 9.6), v2(37.4, 9.4), v2(38.2, 10.9), v2(39.6, 11.2), v2(40.6, 9.8), v2(42.0, 9.0), v2(42.6, 0.0)], 0.8, 95)
+    let k = rf_rock(mut r, line, 0, 0.06, 1.2)
+    q.grow(mut r, k, [(4, 38.9, 11.1, 1.2), (21, 39.8, 10.8, 2.4), (1, 36.6, 9.6, 2.2), (8, 40.8, 9.7, 1.1), (12, 37.4, 9.2, 0.7), (18, 39.2, 9.0, 1.0)])
+    q.settle(mut r, k, 6, [25, 11, 12])
+    q.stand(mut r, k, [13, 19, 20], RF_ROSE, 18)
+}
+
+fn Reef.palms(mut q: Reef, mut r: Dice) {
+    q.sprout(mut r, 27, v2(54.8, 1.7), 1.6)
+    q.sprout(mut r, 27, v2(60.8, 1.8), 1.8)
+    q.sprout(mut r, 17, v2(57.6, 1.7), 1.3)
+    q.sprout(mut r, 23, v2(62.6, 1.6), 1.7)
+    q.mane(mut r, v2(53.2, 1.0), 9.4, 0.12, 8, 5.4, 0.46)
+    q.mane(mut r, v2(61.8, 1.0), 12.4, 0.14, 9, 6.4, 0.60)
+    q.grass(mut r, [v2(53.0, 1.5), v2(56.0, 1.8), v2(60.0, 1.8), v2(65.0, 1.4)], 1.9, 0.30, [18, 6, 19, 18], 0.80)
+}
+
+fn Reef.ruins(mut q: Reef, mut r: Dice) {
+    q.gate(mut r, RfSpot { at: v2(77.75, 3.2), size: 1.12, tip: 0.0 })
+    q.sprout(mut r, 1, v2(81.0, 3.4), 2.2)
+    q.sprout(mut r, 11, v2(83.7, 8.0), 0.8)
+    q.column(mut r, RfSpot { at: v2(82.4, 3.3), size: 1.12, tip: -0.02 }, 3.6, true)
+    q.column(mut r, RfSpot { at: v2(84.3, 3.3), size: 1.12, tip: 0.03 }, 2.7, false)
+    let line = rf_rough([v2(75.0, 0.0), v2(75.2, 2.8), v2(76.4, 3.25), v2(80.0, 3.3), v2(84.0, 3.35), v2(85.6, 3.0), v2(86.0, 0.0)], 0.3, 97)
+    let k = rf_rock(mut r, line, 2, 0.02, 0.9)
+    q.grow(mut r, k, [(17, 79.9, 3.3, 1.0), (12, 75.8, 3.1, 0.7)])
+    q.stand(mut r, k, [18, 19, 13], RF_GOLD, 12)
+}
+
+fn Reef.orchard(mut q: Reef, mut r: Dice) {
+    q.barrow(mut r, RfSpot { at: v2(105.2, 2.75), size: 1.12, tip: 0.0 })
+    let low = rf_rough([v2(97.8, 0.0), v2(98.4, 2.0), v2(100.4, 2.6), v2(103.0, 2.8), v2(106.0, 2.75), v2(108.6, 2.4), v2(110.4, 1.8), v2(110.8, 0.0)], 0.4, 101)
+    let k = rf_rock(mut r, low, 3, 0.02, 0.9)
+    q.grow(mut r, k, [(24, 102.0, 2.7, 1.7), (13, 107.2, 2.6, 0.8), (20, 100.6, 2.5, 1.3), (4, 103.4, 2.8, 1.0), (16, 109.4, 2.1, 1.2)])
+    q.stand(mut r, k, [20, 13, 10], RF_PLUM, 10)
+    let line = rf_rough([v2(97.2, 0.0), v2(97.6, 5.6), v2(98.6, 7.6), v2(98.2, 8.9), v2(99.6, 9.8), v2(100.8, 9.6), v2(101.6, 11.2), v2(103.4, 11.4), v2(104.4, 10.2), v2(106.2, 9.6), v2(106.8, 8.4), v2(106.2, 6.6), v2(107.2, 0.0)], 0.9, 103)
+    let g = rf_rock(mut r, line, 0, -0.07, 1.2)
+    q.grow(mut r, g, [(16, 102.0, 11.3, 1.5), (6, 103.8, 11.0, 2.3), (0, 99.6, 9.8, 2.5), (20, 100.9, 9.8, 1.3), (2, 105.6, 9.8, 2.1), (13, 98.7, 8.4, 0.9), (4, 101.0, 9.2, 1.1), (12, 103.6, 8.8, 0.7)])
+    q.settle(mut r, g, 8, [25, 13, 11])
+    q.stand(mut r, g, [20, 13, 19], RF_PLUM, 22)
+}
+
+fn Reef.harbor(mut q: Reef, mut r: Dice) {
+    q.anchor(mut r, RfSpot { at: v2(132.1, 3.0), size: 1.25, tip: 0.30 }, [v2(131.2, 6.1), v2(131.9, 7.2), v2(133.2, 7.0), v2(133.9, 5.4), v2(134.9, 4.2), v2(135.8, 5.6), v2(136.0, 7.8), v2(137.2, 9.0), v2(138.8, 8.4), v2(140.6, 9.6)])
+    q.boulder(mut r, v2(131.0, 1.0), 3.0, 2.2, 0)
+    q.boulder(mut r, v2(133.8, 1.0), 3.4, 2.7, 1)
+    q.sprout(mut r, 12, v2(136.2, 3.3), 0.8)
+    q.sprout(mut r, 0, v2(137.6, 3.2), 1.9)
+    q.boulder(mut r, v2(136.8, 0.6), 3.6, 3.0, 0)
+    q.mane(mut r, v2(134.4, 1.0), 11.2, 0.10, 8, 5.8, 0.42)
+    q.mane(mut r, v2(131.6, 1.0), 15.4, 0.16, 9, 6.8, 0.60)
+}
+
+fn Reef.stack(mut q: Reef, mut r: Dice, line: [V2], kind: u32, seed: u32, many: [(u32, f32, f32, f32)]) {
+    let k = rf_rock(mut r, rf_rough(line, 1.0, seed), kind, r.sway(0.1), 1.7)
+    q.grow(mut r, k, many)
+    q.rock(mut r, k, false)
+    q.crust(mut r, k.line, 12, 0.5, RF_PLUM, 0.8)
+    q.beyond(k.line)
+}
+
+fn Reef.middle(mut q: Reef, mut r: Dice) {
+    q.far = 0.50
+    q.railway(mut r, -35.2, -13.0, 3.0, 13.6)
+    q.far = 0.45
+    q.stack(mut r, [v2(-87.6, 0.0), v2(-86.6, 7.0), v2(-87.4, 10.6), v2(-86.4, 13.0), v2(-85.2, 13.4), v2(-84.8, 15.6), v2(-83.0, 16.0), v2(-82.2, 14.2), v2(-80.6, 13.2), v2(-80.2, 11.0), v2(-81.4, 8.0), v2(-80.4, 0.0)], 0, 111, [(5, -83.9, 15.9, 3.2), (0, -81.6, 13.8, 2.6), (7, -86.0, 13.3, 1.8)])
+    q.stack(mut r, [v2(-116.4, 0.0), v2(-115.4, 5.0), v2(-114.0, 8.0), v2(-114.4, 9.8), v2(-113.0, 11.0), v2(-111.6, 10.8), v2(-111.0, 9.2), v2(-109.4, 9.0), v2(-107.6, 7.4), v2(-107.0, 0.0)], 0, 113, [(6, -112.4, 11.0, 3.0), (1, -110.0, 9.2, 2.4), (21, -114.0, 9.8, 2.2)])
+    q.stack(mut r, [v2(22.6, 0.0), v2(23.6, 7.0), v2(23.0, 9.6), v2(24.0, 11.4), v2(25.4, 11.6), v2(26.2, 13.8), v2(27.6, 13.9), v2(28.2, 12.0), v2(29.8, 10.6), v2(29.0, 8.0), v2(30.2, 0.0)], 0, 115, [(5, 26.9, 13.9, 3.0), (2, 24.6, 11.6, 2.4)])
+    q.stack(mut r, [v2(87.4, 0.0), v2(88.8, 6.0), v2(88.4, 9.8), v2(89.8, 11.6), v2(91.2, 11.8), v2(91.8, 14.0), v2(93.8, 14.4), v2(94.6, 12.4), v2(96.4, 11.8), v2(97.0, 9.4), v2(95.8, 7.0), v2(97.0, 0.0)], 0, 117, [(0, 92.6, 14.2, 2.8), (5, 95.6, 12.0, 2.8), (7, 90.2, 11.7, 1.8)])
+    q.grove(mut r, -140.0, -127.0, { x => rf_rise(x) }, 17.0, 24.0, 2.6, 1.7, 1, 0.45)
+    q.grove(mut r, -121.8, -116.0, { x => rf_rise(x) }, 16.0, 23.0, 2.4, 1.7, 1, 0.42)
+    q.grove(mut r, -97.0, -89.0, { x => rf_rise(x) }, 17.0, 23.0, 3.0, 1.7, 1, 0.45)
+    q.grove(mut r, -63.0, -57.0, { x => rf_rise(x) }, 14.0, 20.0, 3.0, 1.6, 1, 0.48)
+    q.grove(mut r, -45.0, -38.0, { x => rf_rise(x) }, 17.0, 22.0, 3.6, 1.7, 1, 0.45)
+    q.grove(mut r, -5.0, 2.0, { x => rf_rise(x) }, 14.0, 21.0, 3.2, 1.6, 1, 0.50)
+    q.grove(mut r, 15.0, 22.0, { x => rf_rise(x) }, 17.0, 23.0, 3.2, 1.7, 1, 0.45)
+    q.grove(mut r, 43.0, 52.0, { x => rf_rise(x) }, 14.0, 21.0, 3.4, 1.7, 1, 0.46)
+    q.grove(mut r, 65.0, 74.0, { x => rf_rise(x) }, 15.0, 22.0, 3.2, 1.7, 1, 0.45)
+    q.grove(mut r, 110.0, 129.0, { x => rf_rise(x) }, 16.0, 24.0, 2.7, 1.7, 1, 0.46)
+    q.far = 0.40
+    q.s.hill(-166.0, 166.0, { x => rf_rise(x) }, 7.0, Mix { a: soak(v3(0.30, 0.50, 0.50)), b: soak(v3(0.40, 0.56, 0.60)), strong: 0.95, rim: 0.4, wet: 0.2, run: 0.2, loose: 0.5, grain: 0.24, streak: 0.3, fade: 4.0, seed: 119 })
+    for i in 0..166 { q.s.raise(v2(-166.0 + 2.0 * f(i), rf_rise(-166.0 + 2.0 * f(i)) - 0.1), v2(-164.0 + 2.0 * f(i), rf_rise(-164.0 + 2.0 * f(i)) - 0.1), 0.0) }
+    q.s.further()
+    q.far = 0.0
+}
+
+fn Reef.distant(mut q: Reef, mut r: Dice) {
+    q.s.hill(-166.0, 166.0, { x => rf_ridge(x) }, 9.0, Mix { a: soak(v3(0.58, 0.76, 0.80)), b: soak(v3(0.66, 0.80, 0.86)), strong: 0.9, rim: 0.35, wet: 0.30, run: 0.25, loose: 0.6, grain: 0.22, streak: 0.2, fade: 5.0, seed: 121 })
+    for g in [(-164.0f32, -150.0f32, 4.4f32), (-146.0, -128.0, 3.4), (-120.0, -109.0, 3.6), (-100.0, -88.0, 4.0), (-82.0, -73.0, 4.4), (-66.0, -56.0, 3.8), (-47.0, -36.0, 4.0), (-26.0, -18.0, 4.4), (-12.0, 4.0, 3.6), (10.0, 24.0, 4.2), (30.0, 37.0, 4.0), (42.0, 58.0, 4.0), (62.0, 76.0, 4.0), (84.0, 98.0, 4.4), (108.0, 131.0, 3.4), (138.0, 152.0, 4.0)] { q.grove(mut r, g.0, g.1, { x => rf_ridge(x) - 1.0 }, 13.0, 25.0, g.2, 1.7, 2, 0.4) }
+    q.s.hill(-166.0, 166.0, { x => rf_blue(x) }, 9.0, Mix { a: soak(v3(0.74, 0.86, 0.90)), b: soak(v3(0.80, 0.90, 0.92)), strong: 0.8, rim: 0.3, wet: 0.35, run: 0.3, loose: 0.7, grain: 0.2, streak: 0.2, fade: 5.0, seed: 123 })
+}
+
+pub fn reef() -> Scenery {
+    let q = Reef.new()
+    let r = dice(71)
+    q.west(mut r)
+    q.east(mut r)
+    q.birches(mut r)
+    q.plain(mut r)
+    q.park(mut r)
+    q.court(mut r)
+    q.lake(mut r)
+    q.arch(mut r)
+    q.alley(mut r)
+    q.palms(mut r)
+    q.ruins(mut r)
+    q.orchard(mut r)
+    q.harbor(mut r)
+    q.sand(mut r, -166.0, 157.0, { x => rf_floor(x) }, 3.4, v3(0.94, 0.82, 0.56), v3(0.80, 0.72, 0.58))
+    q.middle(mut r)
+    q.distant(mut r)
+    q.s
+}

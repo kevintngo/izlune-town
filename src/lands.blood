@@ -1,0 +1,59 @@
+namespace town
+
+pub fn land_named(kind: str) -> Option<Scenery> {
+    match kind {
+        "north" => .Some(north())
+        "glow" => .Some(north_glow())
+        "heaven" => .Some(heaven())
+        "reef" => .Some(reef())
+        _ => .None
+    }
+}
+pub fn land_fine(kind: str) -> f32 { if kind == "glow" { 45.0 } else { 90.0 } }
+
+pub fn land_behind(s: Scenery, name: str, room: Room, middle: f32, ppm: f32) -> Night needs { std.tasks.Tasks } {
+    let fr = Frame { east: room.kit.east * ppm, ..room.frame(ppm) }
+    let whole = room.frame(DOTS)
+    let lift = f(lift_of(whole)) / DOTS
+    let x0 = middle - whole.cx / DOTS
+    let x1 = x0 + f(whole.w) / DOTS
+    let y1 = whole.cy / DOTS + lift
+    let y0 = y1 - lift - f(whole.h) / DOTS
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    let there = [spots[i].deep >= 0.0 && lies(name, spots[i].look, room.looks[spots[i].look.to_u64()], (fr.cy - f(i / fr.w)) / ppm) > 0.0 for i in 0..spots.len()]
+    let inn = from_edge(there, fr.w, fr.h, 24)
+    let up = (lift * ppm + 0.5).to_u64()
+    s.piece(x0, y0, x1, y1, ppm, { x, y => y < up || y - up >= fr.h || x >= fr.w || inn[(y - up) * fr.w + x] < 14.0 })
+}
+
+pub fn land_open(s: Scenery, x0: f32, ppm: f32) -> Night needs { std.tasks.Tasks } {
+    let fr = open_frame(x0, WILD_WIDE, DOTS)
+    s.piece(x0, (fr.cy - f(fr.h)) / DOTS, x0 + f(fr.w) / DOTS, fr.cy / DOTS, ppm, { _, _ => true })
+}
+
+fn Scenery.piece(s: Scenery, x0: f32, y0: f32, x1: f32, y1: f32, ppm: f32, seen: (u64, u64) -> bool) -> Night needs { std.tasks.Tasks } {
+    let w = ((x1 - x0) * ppm).to_u64()
+    let h = ((y1 - y0) * ppm).to_u64()
+    let free = Vec.filled<f32>(w * h, 0.0)
+    for y in 0..h { for x in 0..w { free[y * w + x] = if seen(x, y) { 10.0 } else { -1.0 } } }
+    let (px, _) = s.sheet_of(x0, y0, x1, y1, ppm / DOTS, false, free)
+    let c = [q for q in px]
+    for y in 0..h {
+        let last: u64 = w
+        for x in 0..w + 1 {
+            if x < w && free[y * w + x] < 0.0 { continue }
+            let from = if last == w { 0 } else { last + 1 }
+            if x > from {
+                let a = if last < w { c[y * w + last] } else if x < w { c[y * w + x] } else { v3(0.5, 0.5, 0.5) }
+                let b = if x < w { c[y * w + x] } else { a }
+                for k in from..x { c[y * w + k] = a.lerp(b, f(k - from + 1) / f(x - from + 1)) }
+            }
+            last = x
+        }
+    }
+    let out = Vec.filled<u8>(w * h * 4, 255)
+    let done = picture(c, w)
+    for i in 0..umin(done.pixels.len(), out.len()) { out[i] = done.pixels[i] }
+    Night { w, h, px: out }
+}

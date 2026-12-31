@@ -1,0 +1,51 @@
+namespace town
+
+pub const GUESTS: [(str, str); 10] = [("sea1", "sea"), ("sea2", "sea"), ("sea3", "sea"), ("sea4", "sea"), ("sea5", "sea"), ("sky1", "clouds"), ("sky2", "clouds"), ("sky3", "clouds"), ("eve1", "sunset"), ("eve2", "sunset")]
+const GUEST_ENDS: [(f32, f32); 10] = [(-141.5, -78.0), (-92.0, -28.0), (-40.0, 26.0), (1.0, 86.0), (76.0, 141.5), (-124.0, -78.0), (-24.0, 18.0), (63.0, 107.0), (-84.0, -60.0), (-26.0, -1.0)]
+const GUEST_TOP: f32 = 27.0
+const GUEST_LOW: f32 = 0.6
+pub fn guest_of(name: str) -> u64 { for i in 0..GUESTS.len() { if GUESTS[i].0 == name { return i } }; 99 }
+
+pub fn open_water(g: u64) -> Room {
+    let k = Kit.new(240)
+    let (from, to) = GUEST_ENDS[g]
+    k.look = PLASTER
+    k.dye = CREAM
+    k.flat([v3(from, -0.5, 3.2), v3(to, -0.5, 3.2), v3(to, -0.5, 0.0), v3(from, -0.5, 0.0)])
+    k.as_room(morning(), -from, to, GUEST_TOP, GUEST_LOW, [])
+}
+pub fn guest_folk(g: u64) -> Stage { if GUESTS[g].1 == "sea" { dv_stage(g) } else { av_stage(GUESTS[g].0) } }
+
+pub fn guest_part(mut k: Kit, g: u64, i: u64, t: f32) {
+    let p = dv_pose(i.to_u32())
+    match p.kind {
+        DV_WRASSE => k.dv_wrasse(p, t)
+        DV_SMELT => k.dv_smelts(p, t)
+        DV_SEAL => k.dv_seal(p, t)
+        DV_SUNFISH => k.dv_sunfish(p, t)
+        DV_TURTLE => k.dv_turtle(p, t)
+        DV_CUTTLE => k.dv_cuttle(p, t)
+        DV_OARFISH => k.dv_oarfish(p, t)
+        DV_STURGEON => k.dv_sturgeon(p, t)
+        DV_GARFISH => k.dv_garfish(p, t)
+        DV_BREAM => k.dv_bream(p, t)
+        DV_DORY => k.dv_dory(p, t)
+        DV_GURNARD => k.dv_gurnard(p, t)
+        DV_ANGEL => k.dv_angel(p, t)
+        DV_FLOUNDER => k.dv_flounder(p, t)
+        DV_SNAKE => k.dv_snake(p, t)
+        DV_DRAGON => k.dv_dragon(p, t)
+        DV_LOBSTER => k.dv_lobster(p, t)
+        DV_DANCER => k.dv_dancer(p, t)
+        DV_FEATHER => k.dv_feather(p, t)
+        DV_LUMP => k.dv_lump(p, t)
+        DV_GANNET => k.dv_gannet(p, t)
+        DV_PLUME => { let _ = k.dv_dress(); k.dv_plume(p.extra.to_f32() * 0.25, t) }
+        DV_BOAT => k.dv_boat(t)
+        DV_ANGLE => k.dv_angle(p.extra.to_f32() * 0.125, t)
+        DV_STRING => { let _ = k.dv_dress(); k.dv_string(p.extra.to_f32() * 0.5, t) }
+        DV_PUFF => { let _ = k.dv_dress(); k.dv_puff(p.extra, t) }
+        AV_CRANE | AV_STORK => k.av_bird(p, t)
+        _ => {}
+    }
+}

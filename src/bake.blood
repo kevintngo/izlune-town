@@ -32,6 +32,11 @@ fn pages(folder: str, asked: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks
         let fr = room.frame(town.DOTS)
         street.push("\n  { name: '$name', x: ${-fr.cx}, y: ${-fr.cy}, w: ${fr.w}, h: ${fr.h} },")
     }
+    for q in town.GUESTS {
+        let .Some(room) = town.make(q.0) else { continue }
+        let fr = room.frame(town.DOTS)
+        street.push("\n  { name: '${q.0}', only: '${q.1}', x: ${-fr.cx}, y: ${-fr.cy}, w: ${fr.w}, h: ${fr.h} },")
+    }
     for p in town.places() {
         let .Some(room) = town.make(p.name) else { continue }
         let fr = room.frame(town.DOTS)
@@ -60,22 +65,37 @@ fn casts(folder: str, names: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks
         let .Some(room) = town.make(name) else { continue }
         let stage = town.crew(name, room)
         if stage.actors.len() == 0 { continue }
+        let smoke = ""
+        for i in town.smokes(name, room, stage) { smoke.push(if smoke.len() > 0 { ", $i" } else { "$i" }) }
         let c = town.fold_cast(name, room, stage)
         let small = std.compress.deflate.deflate(c.bytes)
-        write_text("$folder/$name-cast.js", "town.cast('$name', ${town.unsort(c.bytes).len()}, '${std.enc.base64_str(small, .Standard)}')\n")?
+        write_text("$folder/$name-cast.js", "town.cast('$name', ${town.unsort(c.bytes).len()}, '${std.enc.base64_str(small, .Standard)}', [$smoke])\n")?
         say("$name: ${stage.actors.len()} on stage, ${c.cels} drawings, ${small.len() / 1024} KB\n")?
     }
 }
 
-fn nights(folder: str, names: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+fn charts(kind: str, folder: str, names: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let country = town.land_named(kind)
     for name in names {
-        let .Some(room) = town.make(name) else { continue }
-        let stage = town.crew(name, room)
-        room.ghosts = town.ghosts_of(name, stage)
-        let n = town.by_night(name, room, stage, 90.0)
-        let small = image.jpeg_encode_420(image.Image { w: n.w.to_u32(), h: n.h.to_u32(), pixels: n.px }, 60)?
-        write_text("$folder/$name-night.js", "glass.lamps('$name', '${std.enc.base64_str(small, .Standard)}')\n")?
-        say("$name by night: ${small.len() / 1024} KB\n")?
+        let n = town.Night { w: 0, h: 0, px: [] }
+        if country is .Some(s) {
+            for q in town.countryside() { if q.0 == name { n = town.land_open(s, q.1, town.land_fine(kind)) } }
+            for p in town.places() {
+                if p.name != name { continue }
+                let .Some(room) = town.make(name) else { continue }
+                n = town.land_behind(s, name, room, p.x, town.land_fine(kind))
+            }
+        } else {
+            let .Some(room) = town.make(name) else { continue }
+            let stage = town.crew(name, room)
+            room.ghosts = town.ghosts_of(name, stage)
+            n = match kind { "dusk" => town.at_dusk(name, room, stage, 90.0), "air" => town.in_weather(name, room, stage, 90.0), _ => town.by_night(name, room, stage, 90.0) }
+        }
+        if n.w == 0 { continue }
+        let pic = image.Image { w: n.w.to_u32(), h: n.h.to_u32(), pixels: n.px }
+        let small = if kind == "dusk" || kind == "air" { image.jpeg_encode(pic, 72)? } else { image.jpeg_encode_420(pic, if kind == "night" { 60 } else { 70 })? }
+        write_text("$folder/$name-$kind.js", "glass.chart('$name', '$kind', '${std.enc.base64_str(small, .Standard)}')\n")?
+        say("$name $kind: ${small.len() / 1024} KB\n")?
     }
 }
 
@@ -145,7 +165,7 @@ fn picture(name: str, out: str, args: [str]) needs { std.sys.Fs, std.sys.Stdio, 
 pub fn main() fails { std.sys.IoError, image.Error, town.Unfit } {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let args = std.os.args()
-        if args.len() < 2 { say("bake page FOLDER [ROOM ..], cast FOLDER ROOM .., ink FOLDER INK.wasm, loading FOLDER, icon OUT, styles FOLDER, night FOLDER ROOM .., view OUT WIDE HIGH COLUMNS PLACE:x:y:wide:beat .., share OUT, score OUT, film SECONDS, or ROOM OUT\n")?; return }
+        if args.len() < 2 { say("bake page FOLDER [ROOM ..], cast FOLDER ROOM .., ink FOLDER INK.wasm, loading FOLDER, icon OUT, styles FOLDER, chart FOLDER KIND ROOM .., view OUT WIDE HIGH COLUMNS PLACE:x:y:wide:beat .., share OUT, score OUT, film SECONDS, or ROOM OUT\n")?; return }
         let out = args[1]
         let rest = args[2..args.len()]
         match args[0] {
@@ -158,7 +178,7 @@ pub fn main() fails { std.sys.IoError, image.Error, town.Unfit } {
                 town.check_styles()?
                 write_text("$out/styles.js", town.styles_js())?
             }
-            "night" => nights(out, rest)?
+            "chart" => if rest.len() > 1 { charts(rest[0].clone(), out, rest[1..rest.len()])? }
             "view" => views(out, given(args, 2, 1200.0).to_u64(), given(args, 3, 1200.0).to_u64(), given(args, 4, 1.0).to_u64(), args[5..args.len()])?
             "share" => share(out)?
             "score" => {

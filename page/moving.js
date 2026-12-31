@@ -11,6 +11,7 @@ const troupe = (() => {
   const casts = [], pictures = new Set()
   let ink = null, dots = 0, round = 0
   let coming = false
+  let wet = false
   let stop = null, late = 0
   let maskAt = 0, maskRoom = 0
   const cut = document.createElement('canvas').getContext('2d'), mask = document.createElement('canvas').getContext('2d')
@@ -32,7 +33,7 @@ const troupe = (() => {
     const cast = { room, data, across, actors: [], index: 0, cloth: 0, blocks: across * down, dots: veilSize / 2 }
     for (let i = 0; i < actors; i++) {
       const from = tracks + u32(notes + i * 8), many = u32(notes + i * 8 + 4), n = many & 0x7fffffff
-      const a = { room, cast, n, mote: many !== n, beats: [], cels: [], lots: new Map(), late: (i * 0.618 % 1) * 1100, still: true }
+      const a = { room, cast, n, mote: many !== n, beats: [], cels: [], lots: new Map(), late: (i * 0.618 % 1) * 1100, still: true, smoke: !!room.smoke?.includes(i) }
       for (let b = 0; b < n; b++) {
         const t = from + b * 12, c = cels[u16(t)], far = u16(t + 10) / 1024
         for (const q of [c, c.shade]) if (q && !q.k) { q.far = far; q.k = DOTS * far / q.ppm; q.ox *= q.k; q.oy *= q.k }
@@ -274,7 +275,7 @@ const troupe = (() => {
       r.full ??= now
       const list = []
       for (const a of cast.actors) {
-        if (!on(a, box, t) || a.mote && zoom < FINE) continue
+        if (!on(a, box, t) || a.mote && zoom < FINE || a.smoke && wet) continue
         const b = a.beats[t % a.n], seen = a.mote ? Math.min(1, (zoom - FINE) / (FULL - FINE)) : 1, here = calm ? 1 : Math.min(1, Math.max(0, (now - r.full - a.late) / 600))
         if (here < 1) coming = true
         if (here > 0) list.push([a, b, here * seen])
@@ -305,6 +306,7 @@ const troupe = (() => {
     open, close, wanted, first, order, got, tidy, paint, tick,
     use(instance) { ink = instance },
     get size() { return casts.length },
+    enter(world) { wet = world === 'sea' },
     get coming() { return coming && stop !== null },
     rest(on) {
       const at = Math.floor(performance.now() / BEAT)

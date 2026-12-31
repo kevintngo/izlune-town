@@ -1,0 +1,212 @@
+namespace town
+
+pub const DV_LIFT: f32 = 3.0
+
+@derive(Copy)
+pub struct DvPose {
+    pub kind: u32
+    pub yaw: u32 = 4
+    pub pitch: u32 = 16
+    pub roll: u32 = 16
+    pub bend: u32 = 4
+    pub extra: u32 = 0
+}
+pub fn DvPose.code(p: DvPose) -> u32 { p.kind | (p.yaw << 6) | (p.pitch << 10) | (p.roll << 15) | (p.bend << 20) | (p.extra << 23) }
+
+pub fn dv_pose(code: u32) -> DvPose {
+    DvPose { kind: code & 63, yaw: (code >> 6) & 15, pitch: (code >> 10) & 31, roll: (code >> 15) & 31, bend: (code >> 20) & 7, extra: (code >> 23) & 255 }
+}
+pub fn DvPose.curl(p: DvPose) -> f32 { (p.bend.to_f32() - 4.0) * 0.30 }
+
+pub fn DvPose.frame(p: DvPose, tilt: f32) -> Xf {
+    shift(0.0, DV_LIFT, 0.0).then(turn_x(tilt)).then(turn_y(p.yaw.to_f32() / 16.0 * TAU)).then(turn_x((16.0 - p.pitch.to_f32()) / 32.0 * TAU)).then(turn_z((p.roll.to_f32() - 16.0) / 32.0 * TAU))
+}
+
+@derive(Copy)
+pub struct DvLooks {
+    pub hide: u32
+    pub scaly: u32
+    pub fin: u32
+    pub pearl: u32
+    pub shell: u32
+    pub soft: u32
+    pub wood: u32
+    pub leafy: u32
+}
+
+pub fn Kit.dv_dress(mut k: Kit) -> DvLooks {
+    DvLooks {
+        hide: k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.90, 0.88, 0.84), pitch: 6.0, line: 0.66, crease: 0.30, ink: 8, tinted: true, most: 0.62 })
+        scaly: k.stuff(Look { pale: 1.05, rough: 0.0, wash: v3(0.95, 0.92, 0.84), pitch: 5.0, line: 0.70, crease: 0.20, ink: 8, tinted: true, most: 0.50 })
+        fin: k.stuff(Look { pale: 1.10, rough: 0.0, wash: v3(0.95, 0.90, 0.80), lined: false, ink: 8, line: 0.52, thin: 0.55, tinted: true, most: 0.40 })
+        pearl: k.stuff(Look { pale: 1.20, rough: 0.0, wash: v3(0.99, 0.98, 0.95), lined: false, ink: 8, line: 0.52, most: 0.35 })
+        shell: k.stuff(Look { pale: 0.98, rough: 0.05, wash: v3(0.70, 0.52, 0.34), pitch: 5.2, line: 0.78, crease: 0.60, ink: 7, tinted: true, most: 0.70 })
+        soft: k.stuff(Look { pale: 1.12, rough: 0.0, wash: v3(0.95, 0.70, 0.62), pitch: 6.4, line: 0.60, crease: 0.70, ink: 10, tinted: true, most: 0.42 })
+        wood: k.stuff(Look { lay: .Plank, w: 3.6, h: 0.16, pale: 0.86, bevel: 0.012, mixed: 0.16, motley: 0.5, rough: 0.03, wash: v3(0.66, 0.44, 0.27), pitch: 6.5, ink: 7, line: 0.80, most: 0.66 })
+        leafy: k.stuff(Look { pale: 1.05, rough: 0.0, wash: v3(0.70, 0.74, 0.36), lined: false, ink: 6, edge: 7, line: 0.55, thin: 0.50, most: 0.40 })
+    }
+}
+
+pub struct DvBody {
+    pub at: Vec<Xf>
+    pub long: f32
+    pub wide: Vec<V2>
+    pub up: Vec<V2>
+    pub down: Vec<V2>
+    pub full: f32
+    pub nose: f32 = 0.03
+}
+const DV_LINKS: u64 = 96
+const DV_REACH: f32 = 1.6
+
+pub fn dv_body(long: f32, full: f32, wide: [V2], up: [V2], down: [V2], way: f32 -> V2) -> DvBody {
+    let at = Vec.with_capacity<Xf>(DV_LINKS + 1)
+    let h = DV_REACH / f(DV_LINKS)
+    let p = V3 {}
+    let mid = V3 {}
+    let n: f32 = 0.0
+    for i in 0..DV_LINKS + 1 {
+        let s = f(i) * h
+        let a = way(s)
+        let z = v3(sin(a.x) * cos(a.y), sin(a.y), cos(a.x) * cos(a.y))
+        let x = v3(cos(a.x), 0.0, -sin(a.x))
+        at.push(Xf { x, y: z.cross(x), z, o: p })
+        if s <= 0.95 { mid = mid.add(p); n += 1.0 }
+        p = p.go(z, -h * long)
+    }
+    mid = mid.mul(1.0 / n)
+    for i in 0..DV_LINKS + 1 { at[i] = Xf { o: at[i].o.sub(mid), ..at[i] } }
+    DvBody { at, long, wide: [q for q in wide], up: [q for q in up], down: [q for q in down], full }
+}
+
+pub fn DvBody.seat(b: DvBody, s: f32) -> Xf {
+    let g = min(max(s, 0.0) / DV_REACH, 0.99999) * f(DV_LINKS)
+    let i = g.to_u64()
+    let t = g - f(i)
+    let a = b.at[i]
+    let c = b.at[i + 1]
+    Xf { x: a.x.lerp(c.x, t), y: a.y.lerp(c.y, t), z: a.z.lerp(c.z, t), o: a.o.lerp(c.o, t) }
+}
+
+pub fn DvBody.spot(b: DvBody, s: f32, x: f32, y: f32) -> V3 {
+    let m = b.seat(s)
+    m.o.go(m.x, x * b.long).go(m.y, y * b.long).go(m.z, -min(s, 0.0) * b.long)
+}
+
+pub fn DvBody.round(b: DvBody, s: f32) -> V3 {
+    let q = max(1.0 - max(s, 0.0) / b.nose, 0.0)
+    v3(through(b.wide, s), through(b.up, s), through(b.down, s)).mul(sqrt(1.0 - q * q))
+}
+
+pub fn DvBody.rim(b: DvBody, s: f32, h: f32, m: f32) -> V2 {
+    let r = b.round(s)
+    v2(m * r.x * power(1.0 - h * h, 0.5 * b.full), if h > 0.0 { r.y * power(h, b.full) } else { -r.z * power(-h, b.full) })
+}
+
+pub fn DvBody.skin(b: DvBody, s: f32, h: f32, m: f32, out: f32) -> V3 {
+    let q = b.rim(s, h, m)
+    let n = v2(m * sqrt(1.0 - h * h), h)
+    b.spot(s, q.x + out * n.x / b.long, q.y + out * n.y / b.long)
+}
+
+pub fn dv_wave(s: f32, t: f32, waves: f32, sweep: f32, stiff: f32) -> f32 {
+    sweep * (0.07 + 0.93 * power(sat((s - stiff) / (1.0 - stiff)), 1.4)) * sin((t - s * waves) * TAU)
+}
+pub fn dv_follow(s: f32) -> f32 { -max(s - 0.22, 0.0) / 0.78 }
+fn dv_rows(v: f32, nose: f32) -> f32 { if v < 0.12 { nose * (1.0 - cos(v / 0.12 * PI * 0.5)) } else { mix(nose, 1.0, (v - 0.12) / 0.88) } }
+
+pub fn Kit.dv_trunk(mut k: Kit, b: DvBody, nu: u64, nv: u64, paint: (f32, f32) -> (u32, u32)) {
+    let girth: f32 = 0.0
+    for i in 0..9 { let r = b.round(f(i) / 8.0); girth = max(girth, r.x + r.y + r.z) }
+    let nose = b.nose
+    k.skin(nu, nv, { u, v => paint(dv_rows(v, nose), -cos(u * TAU)) }, { u, v => v2(u * girth * 2.0 * b.long, dv_rows(v, nose) * b.long) }, { u, v =>
+        let s = dv_rows(v, nose)
+        let q = b.rim(s, -cos(u * TAU), if u < 0.5 { -1.0 } else { 1.0 })
+        b.spot(s, q.x, q.y)
+    })
+}
+
+pub fn Kit.dv_fin(mut k: Kit, nu: u64, nv: u64, rays: u64, ink: u32, wide: f32, strong: f32, at: (f32, f32) -> V3) {
+    k.sheet(nu, nv, at)
+    for i in 0..rays {
+        let u = (f(i) + 0.5) / f(rays)
+        k.touch([at(u, 0.05 + 0.92 * f(j) / 6.0) for j in 0..7], wide, ink, 0, strong)
+    }
+}
+pub struct DvLine { pub p: Vec<V2>, pub wide: f32, pub ink: u32, pub press: u32 = 3, pub strong: f32 = 0.8 }
+
+pub fn Kit.dv_web(mut k: Kit, nu: u64, nv: u64, lines: [DvLine], at: (f32, f32) -> V3) {
+    k.sheet(nu, nv, at)
+    for l in lines { k.touch([at(q.x, q.y) for q in l.p], l.wide, l.ink, l.press, l.strong) }
+}
+pub fn Kit.dv_own(k: Kit, d: V3) -> V3 { v3(k.at.x.dot(d), k.at.y.dot(d), k.at.z.dot(d)) }
+
+pub fn Kit.dv_dot(mut k: Kit, p: V3, r: f32, ink: u32, strong: f32) {
+    let up = k.dv_own(v3(0.0, 1.0, 0.0))
+    k.touch([p.go(up, -r), p, p.go(up, r)], r * 2.0 * FINER, ink, 1, strong)
+}
+
+pub fn Kit.dv_eye(mut k: Kit, p: V3, n: V3, r: f32, iris: u32, pearl: u32) {
+    let out_ = k.at.dir(n)
+    let facing = -out_.dot(EYE)
+    if facing < 0.10 { return }
+    let y = v3(0.0, 1.0, 0.0).go(n, -n.y).norm()
+    if iris > 0 {
+        let look = k.look
+        let dye = k.dye
+        let back = k.put(Xf { o: p, x: y.cross(n), y, z: n })
+        k.look = pearl
+        k.dye = iris
+        k.ball(v3(0.0, 0.0, 0.0), v3(r, r, r * 0.42), 14)
+        k.at = back
+        k.look = look
+        k.dye = dye
+    }
+    let pupil = if iris > 0 { r * 0.60 } else { r }
+    let o = p.go(n, if iris > 0 { r * 0.42 } else { r * 0.10 })
+    let slim = sqrt(max(1.0 - out_.x * out_.x, 0.16))
+    let up = k.dv_own(v3(0.0, 1.0, 0.0))
+    for _ in 0..2 { k.touch([o.go(up, -pupil), o, o.go(up, pupil)], pupil * 2.0 * slim * FINER, 25, 1, 1.0) }
+    let lit = k.dv_own(v3(-0.62 * slim, 0.70, 0.35))
+    k.dv_dot(o.go(lit.go(n, -lit.dot(n)), pupil * 0.42).go(n, 0.004), max(pupil * 0.36, 0.0028), 1, 1.0)
+}
+
+pub fn Kit.dv_eyes(mut k: Kit, b: DvBody, s: f32, h: f32, ahead: f32, big: f32, iris: u32, pearl: u32) {
+    for m in [1.0f32, -1.0] {
+        let seat = b.seat(s)
+        let n = seat.x.mul(m).go(seat.y, 0.25 * h).go(seat.z, ahead).norm()
+        k.dv_eye(b.skin(s, h, m, 0.0).go(n, -big * 0.10), n, big, iris, pearl)
+    }
+}
+
+pub fn Kit.dv_bubble(mut k: Kit, p: V3, r: f32, flat: f32, strong: f32) {
+    k.touch([p.add(v3(-r * 0.80, 0.0, -0.004)), p.add(v3(0.0, 0.0, -0.004)), p.add(v3(r * 0.80, 0.0, -0.004))], r * flat * 1.86 * FINER, 1, 1, 0.34 * strong)
+    if r < 0.013 { k.dv_dot(p, r * 0.9, 1, 0.9 * strong); return }
+    let ring = [p.add(v3(r * cos(f(j) / 18.0 * TAU + 0.7), r * flat * sin(f(j) / 18.0 * TAU + 0.7), 0.0)) for j in 0..19]
+    k.touch(ring, min(max(r * 26.0, 1.5), 3.4), 1, 2, 0.85 * strong)
+    k.touch([p.add(v3(r * 0.66 * cos(1.70 + 0.32 * f(j)), r * flat * 0.66 * sin(1.70 + 0.32 * f(j)), 0.004)) for j in 0..6], min(max(r * 110.0, 2.0), 15.0), 1, 3, strong)
+    if r > 0.03 { k.touch([p.add(v3(r * 0.68 * cos(-1.05 + 0.24 * f(j)), r * flat * 0.68 * sin(-1.05 + 0.24 * f(j)), 0.004)) for j in 0..4], min(max(r * 40.0, 1.4), 5.0), 1, 3, 0.8 * strong) }
+}
+
+pub fn dv_stroke(t: f32, rest: f32) -> f32 {
+    let q = t - std.f32.floor(t)
+    if q < 1.0 - rest { let a = q / (1.0 - rest); a * a * (3.0 - 2.0 * a) } else { 1.0 }
+}
+
+pub fn Kit.dv_scales(mut k: Kit, b: DvBody, from: f32, to: f32, each: f32, rows: u64, wide: f32, ink: u32, strong: f32, seed: u32) {
+    let n = ((to - from) / each).to_u64()
+    for i in 0..n { for j in 0..rows { for m in [1.0f32, -1.0] {
+        let c = hash3(i.to_u32(), j.to_u32() + if m > 0.0 { 100 } else { 0 }, seed)
+        if unit(c) < 0.16 { continue }
+        let s = from + each * (f(i) + 0.5) + each * 0.10 * sway(hash(c))
+        let dh = 1.70 / f(rows)
+        let h = -0.80 + dh * (f(j) + if i % 2 == 0 { 0.5 } else { 0.0 })
+        if h > 0.90 { continue }
+        let arc = [b.skin(s + each * q.x, min(max(h + dh * q.y, -0.98), 0.98), m, 0.002) for q in [v2(-0.42, 0.50), v2(0.14, 0.30), v2(0.30, 0.0), v2(0.14, -0.30), v2(-0.42, -0.50)]]
+        k.touch(arc, wide, ink, 3, strong * (0.65 + 0.35 * unit(hash(c + 5))))
+    } } }
+}
+
+pub fn Kit.dv_line(mut k: Kit, b: DvBody, wide: f32, ink: u32, press: u32, strong: f32, p: [V2]) {
+    for m in [1.0f32, -1.0] { k.touch([b.skin(q.x, q.y, m, 0.002) for q in p], wide, ink, press, strong) }
+}

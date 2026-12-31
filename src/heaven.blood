@@ -1,0 +1,1810 @@
+namespace town
+
+const HV_EACH: f32 = 0.05
+const HV_LEFT: f32 = -168.0
+const HV_LOW: f32 = -13.0
+const HV_W: u64 = 6720
+const HV_H: u64 = 840
+struct HvEasel { s: Scenery, front: Vec<f32>, turn: u64 = 0 }
+
+@derive(Copy)
+struct HvPuff { x: f32, y: f32, z: f32, r: f32, flat: f32 = 1.0, on: u32 = 0, rank: u32 = 1 }
+
+fn HvEasel.near(e: HvEasel, x: f32, y: f32) -> f32 {
+    let u = min(max((x - HV_LEFT) / HV_EACH - 0.5, 0.0), f(HV_W) - 2.001)
+    let v = min(max((y - HV_LOW) / HV_EACH - 0.5, 0.0), f(HV_H) - 2.001)
+    let i = u.to_u64()
+    let j = v.to_u64()
+    let at = j * HV_W + i
+    mix(mix(e.front[at], e.front[at + 1], u - f(i)), mix(e.front[at + HV_W], e.front[at + HV_W + 1], u - f(i)), v - f(j))
+}
+struct HvForm { x0: f32, y0: f32, each: f32, w: u64, h: u64, inn: Vec<f32>, deep: Vec<f32>, own: Vec<u32>, ax: Vec<f32>, ay: Vec<f32>, light: Vec<f32> }
+fn HvForm.px(q: HvForm, i: u64) -> f32 { q.x0 + (f(i) + 0.5) * q.each }
+fn HvForm.py(q: HvForm, j: u64) -> f32 { q.y0 + (f(j) + 0.5) * q.each }
+
+fn HvForm.cell(q: HvForm, x: f32, y: f32) -> u64 {
+    let u = (x - q.x0) / q.each
+    let v = (y - q.y0) / q.each
+    if u < 0.0 || v < 0.0 || u >= f(q.w) || v >= f(q.h) { return q.w * q.h }
+    v.to_u64() * q.w + u.to_u64()
+}
+
+fn hv_stray(x: f32, y: f32, size: f32, stir: f32, seed: u32) -> V2 {
+    let k = 1.0 / size
+    v2(stir * (noise2(x * k * 0.8, y * k * 0.8, seed) + noise2(x * k * 2.6, y * k * 2.6, seed + 1) * 0.36 + noise2(x * k * 7.1, y * k * 7.1, seed + 2) * 0.12), stir * (noise2(x * k * 0.8, y * k * 0.8, seed + 3) + noise2(x * k * 2.6, y * k * 2.6, seed + 4) * 0.36 + noise2(x * k * 7.1, y * k * 7.1, seed + 5) * 0.12))
+}
+
+fn hv_form(puffs: [HvPuff], size: f32, stir: f32, seed: u32, each: f32) -> HvForm {
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in puffs {
+        if p.rank == 0 { continue }
+        x0 = min(x0, p.x - p.r)
+        x1 = max(x1, p.x + p.r)
+        y0 = min(y0, p.y - p.r * p.flat)
+        y1 = max(y1, p.y + p.r * p.flat)
+    }
+    let more = stir * 1.3 + each * 5.0
+    x0 = max(x0 - more, HV_LEFT)
+    y0 = max(y0 - more, HV_LOW)
+    x1 = min(x1 + more, HV_LEFT + f(HV_W) * HV_EACH)
+    y1 = min(y1 + more, HV_LOW + f(HV_H) * HV_EACH)
+    let w = umax(((x1 - x0) / each).to_u64(), 4)
+    let h = umax(((y1 - y0) / each).to_u64(), 4)
+    let n = w * h
+    let q = HvForm { x0, y0, each, w, h, inn: Vec.filled<f32>(n, -9.0), deep: Vec.filled<f32>(n, -1.0e6), own: Vec.filled<u32>(n, 0), ax: Vec.filled<f32>(n, 0.0), ay: Vec.filled<f32>(n, 0.0), light: Vec.filled<f32>(n, 1.0) }
+    for j in 0..h { for i in 0..w {
+        let x = q.px(i)
+        let y = q.py(j)
+        let d = hv_stray(x, y, size, stir, seed)
+        q.ax[j * w + i] = x + d.x
+        q.ay[j * w + i] = y + d.y
+    } }
+    let edge = each * 6.0
+    for c in 0..puffs.len() {
+        let p = puffs[c]
+        if p.rank == 0 { continue }
+        let i0 = (max(p.x - p.r - more - x0, 0.0) / each).to_u64()
+        let i1 = umin((max(p.x + p.r + more - x0, 0.0) / each).to_u64() + 1, w)
+        let j0 = (max(p.y - p.r * p.flat - more - y0, 0.0) / each).to_u64()
+        let j1 = umin((max(p.y + p.r * p.flat + more - y0, 0.0) / each).to_u64() + 1, h)
+        let far = (p.r + edge) * (p.r + edge)
+        let r2 = p.r * p.r
+        for j in j0..j1 { for i in i0..i1 {
+            let at = j * w + i
+            let dx = q.ax[at] - p.x
+            let dy = (q.ay[at] - p.y) / p.flat
+            let d2 = dx * dx + dy * dy
+            if d2 > far { continue }
+            q.inn[at] = max(q.inn[at], (p.r - sqrt(d2)) * min(p.flat, 1.0))
+            if d2 >= r2 { continue }
+            let z = p.z + sqrt(r2 - d2)
+            if z > q.deep[at] { q.deep[at] = z; q.own[at] = c.to_u32() }
+        } }
+    }
+    q
+}
+
+fn HvForm.bleed(mut q: HvForm, cells: u64) {
+    let done = [q.inn[i] > 0.0 for i in 0..q.w * q.h]
+    for turn in 0..cells {
+        let was = [done[i] for i in 0..done.len()]
+        for j in 1..q.h - 1 { for i in 1..q.w - 1 {
+            let at = j * q.w + i
+            if was[at] { continue }
+            let sum: f32 = 0.0
+            let many: f32 = 0.0
+            for to in [at - 1, at + 1, at - q.w, at + q.w, at - q.w - 1, at - q.w + 1, at + q.w - 1, at + q.w + 1] { if was[to] { sum += q.light[to]; many += 1.0 } }
+            if many > 0.0 { q.light[at] = sum / many; done[at] = true }
+        } }
+    }
+}
+
+fn hv_blur(a: [f32], w: u64, h: u64, k: u64) -> Vec<f32> {
+    let c = a.to_vec()
+    let line: Vec<f32> = []
+    for turn in 0..4 {
+        let across = turn % 2 == 0
+        let row = if across { w } else { h }
+        let hop = if across { 1 } else { w }
+        for q in 0..if across { h } else { w } {
+            let from = if across { q * w } else { q }
+            line.clear()
+            let sum: f32 = 0.0
+            line.push(0.0)
+            for i in 0..row { sum += c[from + i * hop]; line.push(sum) }
+            for i in 0..row {
+                let lo = i - umin(i, k)
+                let hi = umin(i + k + 1, row)
+                c[from + i * hop] = (line[hi] - line[lo]) / f(hi - lo)
+            }
+        }
+    }
+    c
+}
+const HV_SUN: V3 = V3 { x: -0.760, y: 0.450, z: 0.469 }
+
+fn hv_facing(p: HvPuff, x: f32, y: f32, z: f32) -> f32 {
+    let dx = x - p.x
+    let dy = (y - p.y) / p.flat
+    let dz = z - p.z
+    let long = max(sqrt(dx * dx + dy * dy + dz * dz), 0.001)
+    0.5 + 0.5 * (dx * HV_SUN.x + dy * HV_SUN.y + dz * HV_SUN.z) / long
+}
+
+fn HvForm.shine(mut q: HvForm, puffs: [HvPuff], size: f32) {
+    let w = q.w
+    let h = q.h
+    let n = w * h
+    let low: f32 = 1.0e6
+    for i in 0..n { if q.inn[i] > 0.0 { low = min(low, q.deep[i]) } }
+    let solid = [if q.inn[i] > 0.0 { q.deep[i] } else { low } for i in 0..n]
+    let near = hv_blur(solid, w, h, umax((size * 0.20 / q.each).to_u64(), 1))
+    let s = HV_SUN
+    for j in 0..h { for i in 0..w {
+        let at = j * w + i
+        if q.inn[at] <= 0.0 { continue }
+        let x = q.ax[at]
+        let y = q.ay[at]
+        let z = q.deep[at]
+        let p = puffs[q.own[at].to_u64()]
+        let lit: f32 = 0.0
+        let left: f32 = 1.0
+        while p.rank > 0 {
+            let say: f32 = if p.rank >= 3 { 0.11 } else if p.rank == 2 { 0.23 } else { 0.27 }
+            lit += say * hv_facing(p, x, y, z)
+            left -= say
+            p = puffs[p.on.to_u64()]
+        }
+        lit += left * hv_facing(p, x, y, z)
+        let hid: f32 = 0.0
+        let far: f32 = 2.5
+        for t in 0..20 {
+            let u = f(i) + s.x * far
+            let v = f(j) + s.y * far
+            if u < 0.0 || v < 0.0 || u >= f(w) || v >= f(h) { break }
+            let over = q.deep[v.to_u64() * w + u.to_u64()] - (z + s.z * far * q.each)
+            if over > 0.0 { hid = max(hid, sat(over / (0.055 * size + 0.30 * far * q.each))) }
+            far = far * 1.18 + 0.7
+        }
+        let hollow = sat((near[at] - z) / (0.40 * size))
+        q.light[at] = sat(lit * (1.0 - 0.42 * hid) - 0.22 * hollow)
+    } }
+}
+struct HvRing { line: Vec<V2>, area: f32, x0: f32, y0: f32, x1: f32, y1: f32 }
+
+fn HvRing.holds(q: HvRing, p: V2) -> bool {
+    if p.x < q.x0 || p.x > q.x1 || p.y < q.y0 || p.y > q.y1 { return false }
+    let inn = false
+    for i in 1..q.line.len() {
+        let a = q.line[i - 1]
+        let b = q.line[i]
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) { inn = !inn }
+    }
+    inn
+}
+
+fn hv_thin(line: [V2], loose: f32) -> Vec<V2> {
+    let n = line.len()
+    let keep = Vec.filled<bool>(n, false)
+    keep[0] = true
+    keep[n - 1] = true
+    let todo: Vec<(u64, u64)> = [(0, n / 2), (n / 2, n - 1)]
+    keep[n / 2] = true
+    while todo.len() > 0 {
+        let q = todo[todo.len() - 1]
+        todo.truncate(todo.len() - 1)
+        let a = line[q.0]
+        let b = line[q.1]
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let l2 = max(dx * dx + dy * dy, 1.0e-9)
+        let worst: f32 = 0.0
+        let where_ = q.0
+        for i in q.0 + 1..q.1 {
+            let t = sat(((line[i].x - a.x) * dx + (line[i].y - a.y) * dy) / l2)
+            let ex = line[i].x - a.x - dx * t
+            let ey = line[i].y - a.y - dy * t
+            let d = ex * ex + ey * ey
+            if d > worst { worst = d; where_ = i }
+        }
+        if worst > loose * loose { keep[where_] = true; todo.push((q.0, where_)); todo.push((where_, q.1)) }
+    }
+    [line[i] for i in 0..n if keep[i]]
+}
+
+fn HvForm.rings(q: HvForm, a: [f32], least: f32, loose: f32) -> Vec<HvRing> {
+    let w = q.w
+    let h = q.h
+    let next = Vec.filled<u32>(w * h * 2, 0)
+    let up = Vec.filled<u64>(w * h, 0)
+    for j in 1..h - 1 { for i in 1..w - 1 { if a[j * w + i] > 0.0 { up[j * w + i] = 1 } } }
+    for j in 0..h - 1 { for i in 0..w - 1 {
+        let kind = up[j * w + i] + 2 * up[j * w + i + 1] + 4 * up[j * w + w + i + 1] + 8 * up[j * w + w + i]
+        if kind == 0 || kind == 15 { continue }
+        let low = 2 * (j * w + i)
+        let right = 2 * (j * w + i + 1) + 1
+        let top = 2 * ((j + 1) * w + i)
+        let left = low + 1
+        match kind {
+            1 => { next[low] = left.to_u32() + 1 }
+            2 => { next[right] = low.to_u32() + 1 }
+            3 => { next[right] = left.to_u32() + 1 }
+            4 => { next[top] = right.to_u32() + 1 }
+            5 => { next[low] = left.to_u32() + 1; next[top] = right.to_u32() + 1 }
+            6 => { next[top] = low.to_u32() + 1 }
+            7 => { next[top] = left.to_u32() + 1 }
+            8 => { next[left] = top.to_u32() + 1 }
+            9 => { next[low] = top.to_u32() + 1 }
+            10 => { next[right] = low.to_u32() + 1; next[left] = top.to_u32() + 1 }
+            11 => { next[right] = top.to_u32() + 1 }
+            12 => { next[left] = right.to_u32() + 1 }
+            13 => { next[low] = right.to_u32() + 1 }
+            _ => { next[left] = low.to_u32() + 1 }
+        }
+    } }
+    let out: Vec<HvRing> = []
+    let line: Vec<V2> = []
+    for e in 0..next.len() {
+        if next[e] == 0 { continue }
+        line.clear()
+        let c = e
+        while next[c] != 0 {
+            let at = c / 2
+            let i = at % w
+            let j = at / w
+            let va = a[at]
+            let vb = if c % 2 == 0 { a[at + 1] } else { a[at + w] }
+            let t = sat(va / (va - vb + if va == vb { 1.0 } else { 0.0 }))
+            line.push(if c % 2 == 0 { v2(q.px(i) + t * q.each, q.py(j)) } else { v2(q.px(i), q.py(j) + t * q.each) })
+            let to = next[c].to_u64() - 1
+            next[c] = 0
+            c = to
+        }
+        if line.len() < 4 { continue }
+        line.push(line[0])
+        let area: f32 = 0.0
+        let ox = line[0].x
+        let oy = line[0].y
+        for i in 1..line.len() { area += (line[i - 1].x - ox) * (line[i].y - oy) - (line[i].x - ox) * (line[i - 1].y - oy) }
+        area = area * 0.5
+        if abs(area) < least { continue }
+        let fine = hv_thin(line, loose)
+        let r = HvRing { line: fine, area, x0: 1.0e6, y0: 1.0e6, x1: -1.0e6, y1: -1.0e6 }
+        for p in line { r.x0 = min(r.x0, p.x); r.x1 = max(r.x1, p.x); r.y0 = min(r.y0, p.y); r.y1 = max(r.y1, p.y) }
+        out.push(move r)
+    }
+    out
+}
+fn Scenery.lay(mut s: Scenery, rings: [HvRing], mix: Mix, bare: bool) { s.lay_between(rings, mix, bare, -1.0e6, 1.0e6) }
+
+fn Scenery.lay_between(mut s: Scenery, rings: [HvRing], mix: Mix, bare: bool, from: f32, to: f32) {
+    let owner = Vec.filled<u64>(rings.len(), 0)
+    for i in 0..rings.len() {
+        if rings[i].area > 0.0 { continue }
+        let least: f32 = 1.0e9
+        for k in 0..rings.len() { if rings[k].area > 0.0 && rings[k].area < least && rings[k].holds(rings[i].line[0]) { least = rings[k].area; owner[i] = k + 1 } }
+    }
+    let gap = v2(0.0 / hv_nil(), 0.0)
+    let line: Vec<V2> = []
+    let more = mix.run + 0.30 * mix.loose + 0.20 * mix.leafy + 0.06
+    let room_ = max(more, 0.36)
+    for k in 0..rings.len() {
+        if rings[k].area <= 0.0 { continue }
+        if rings[k].x0 - more > to || rings[k].x1 + more < from { continue }
+        let m = Mix { seed: mix.seed + (if to > 9.0e5 { k.to_u32() % 7 * 3 } else { 0 }), ..mix }
+        let high = rings[k].y1 - rings[k].y0 + 2.0 * more
+        let strips = umax((high / 1.4 + 0.5).to_u64(), 1)
+        for t in 0..strips {
+            let low = rings[k].y0 - more + high * f(t) / f(strips)
+            let top = rings[k].y0 - more + high * f(t + 1) / f(strips)
+            line.clear()
+            for i in 0..rings.len() {
+                if i != k && owner[i] != k + 1 { continue }
+                let on = false
+                for p in 1..rings[i].line.len() {
+                    let a = rings[i].line[p - 1]
+                    let b = rings[i].line[p]
+                    if max(a.y, b.y) < low - room_ || min(a.y, b.y) > top + room_ { if on { line.push(gap) }; on = false; continue }
+                    if !on { line.push(a) }
+                    line.push(b)
+                    on = true
+                }
+                if on { line.push(gap) }
+            }
+            if line.len() == 0 { continue }
+            let b = s.fenced(line, m)
+            b.x0 = max(rings[k].x0 - more, from)
+            b.x1 = min(rings[k].x1 + more, to)
+            b.y0 = low
+            b.y1 = top
+            if bare { s.bare.push(b) } else { s.blots.push(b) }
+        }
+    }
+}
+
+@inline(never)
+fn hv_nil() -> f32 { 0.0 }
+fn hv_paint(r: f32, g: f32, b: f32) -> V3 { soak(v3(from_screen(r), from_screen(g), from_screen(b))) }
+
+fn hv_within(line: [V2], x: f32, y: f32) -> f32 {
+    let far: f32 = 1.0e9
+    let inn = false
+    let q = line[line.len() - 1]
+    for p in line {
+        let dx = p.x - q.x
+        let dy = p.y - q.y
+        let t = sat(((x - q.x) * dx + (y - q.y) * dy) / max(dx * dx + dy * dy, 0.000001))
+        let ex = x - q.x - dx * t
+        let ey = y - q.y - dy * t
+        far = min(far, ex * ex + ey * ey)
+        if (p.y > y) != (q.y > y) && x < q.x + (y - q.y) / dy * dx { inn = !inn }
+        q = p
+    }
+    if inn { sqrt(far) } else { -sqrt(far) }
+}
+
+fn HvEasel.patch(mut e: HvEasel, line: [V2], m: Mix) {
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in line { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let most: f32 = -9.0
+    let least: f32 = 9.0
+    let nx = ((x1 - x0) / 0.04).to_u64() + 2
+    let ny = ((y1 - y0) / 0.04).to_u64() + 2
+    for j in 0..ny { for i in 0..nx { let d = e.near(mix(x0, x1, f(i) / f(nx - 1)), mix(y0, y1, f(j) / f(ny - 1))); most = max(most, d); least = min(least, d) } }
+    if most < 0.0 { e.s.patch(line, Mix { heeds: false, ..m }); return }
+    if least > 0.06 { return }
+    let each = min(max(max(x1 - x0, y1 - y0) / 170.0, 0.012), 0.05)
+    let q = HvForm { x0: x0 - 3.0 * each, y0: y0 - 3.0 * each, each, w: ((x1 - x0) / each).to_u64() + 7, h: ((y1 - y0) / each).to_u64() + 7, inn: [], deep: [], own: [], ax: [], ay: [], light: [] }
+    let part = [min(hv_within(line, q.px(i % q.w), q.py(i / q.w)), 0.015 - e.near(q.px(i % q.w), q.py(i / q.w))) for i in 0..q.w * q.h]
+    e.s.lay(q.rings(part, 4.0 * each * each, each * 0.28), Mix { heeds: false, ..m }, false)
+}
+
+fn HvEasel.block(mut e: HvEasel, line: [V2]) {
+    e.s.leave_patch(line, 0.03, 5)
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in line { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let i0 = (max(x0 - 0.3 - HV_LEFT, 0.0) / HV_EACH).to_u64()
+    let j0 = (max(y0 - 0.3 - HV_LOW, 0.0) / HV_EACH).to_u64()
+    let i1 = umin((max(x1 + 0.3 - HV_LEFT, 0.0) / HV_EACH).to_u64() + 1, HV_W)
+    let j1 = umin((max(y1 + 0.3 - HV_LOW, 0.0) / HV_EACH).to_u64() + 1, HV_H)
+    for j in j0..j1 { for i in i0..i1 { e.front[j * HV_W + i] = max(e.front[j * HV_W + i], hv_within(line, HV_LEFT + (f(i) + 0.5) * HV_EACH, HV_LOW + (f(j) + 0.5) * HV_EACH)) } }
+}
+
+fn HvEasel.open(e: HvEasel, line: [V2]) -> Vec<Vec<V2>> {
+    let out: Vec<Vec<V2>> = []
+    let run: Vec<V2> = []
+    for i in 1..line.len() {
+        let a = line[i - 1]
+        let b = line[i]
+        let n = umax((v2(b.x - a.x, b.y - a.y).len() / 0.05).to_u64(), 1)
+        for k in 0..if i + 1 == line.len() { n + 1 } else { n } {
+            let p = v2(mix(a.x, b.x, f(k) / f(n)), mix(a.y, b.y, f(k) / f(n)))
+            if e.near(p.x, p.y) < 0.012 { run.push(p); continue }
+            if run.len() > 1 { out.push(run.clone()) }
+            run.clear()
+        }
+    }
+    if run.len() > 1 { out.push(run.clone()) }
+    out
+}
+
+fn HvEasel.draw(mut e: HvEasel, mut r: Dice, line: [V2], ink: u32, wide: f32, strong: f32) {
+    if line.len() < 2 { return }
+    for run in e.open(line) { e.s.pencil(mut r, run, ink, wide, strong) }
+}
+
+fn HvEasel.stroke(mut e: HvEasel, line: [V2], ink: u32, a: f32, b: f32, c: f32, strong: f32) {
+    if line.len() < 2 { return }
+    let long: f32 = 0.0
+    for i in 1..line.len() { long += v2(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y).len() }
+    let dabs: Vec<Dab> = []
+    let far: f32 = 0.0
+    for i in 0..line.len() {
+        if i > 0 { far += v2(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y).len() }
+        let t = far / max(long, 0.0001)
+        if e.near(line[i].x, line[i].y) < 0.012 { dabs.push(Dab { x: line[i].x, y: line[i].y, w: if t < 0.5 { mix(a, b, t * 2.0) } else { mix(b, c, t * 2.0 - 1.0) } }); continue }
+        if dabs.len() > 1 { e.s.lines.stroke(dabs, ink, strong, 0.6) }
+        dabs.clear()
+    }
+    if dabs.len() > 1 { e.s.lines.stroke(dabs, ink, strong, 0.6) }
+}
+
+fn hv_sprout(mut r: Dice, p: HvPuff, many: u64, again: u64, fine: f32, mut out: Vec<HvPuff>) {
+    let me = out.len().to_u32()
+    out.push(p)
+    if again == 0 { return }
+    let boil = 0.72 + 0.55 * noise2(p.x * 0.45, p.y * 0.45, 77)
+    for i in 0..many {
+        let a = TAU * (f(i) + r.roll()) / f(many)
+        let up = r.span(0.0, 1.2)
+        let size = p.r * r.span(0.30, 0.58)
+        let skip = r.roll() > boil
+        if size < fine || skip { continue }
+        let far = p.r - size * r.span(0.25, 0.60)
+        hv_sprout(mut r, HvPuff { x: p.x + cos(a) * cos(up) * far, y: p.y + (sin(a) * cos(up) + 0.20) * far * p.flat, z: p.z + sin(up) * far, r: size, flat: p.flat, on: me, rank: p.rank + 1 }, many, again - 1, fine, mut out)
+    }
+}
+
+fn hv_body(mut out: Vec<HvPuff>, x: f32, y: f32, z: f32, half: f32, high: f32) -> u32 {
+    let me = out.len().to_u32()
+    out.push(HvPuff { x, y, z, r: half, flat: high / half, on: me, rank: 0 })
+    me
+}
+fn hv_bell(t: f32, at: f32, wide: f32) -> f32 { std.f32.exp(-(t - at) * (t - at) / (wide * wide)) }
+
+fn hv_tower(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, high: f32, half: f32, lean: f32, head: f32) {
+    let body = hv_body(mut out, x + lean * 0.35, y + high * 0.48, -0.2 * half, half * 1.10, high * 0.60)
+    let n = umax((high / (half * 0.46)).to_u64(), 2)
+    let way = r.roll() * 90.0
+    for k in 0..n {
+        let t = (f(k) + 0.5) / f(n)
+        let w = half * (1.12 - 0.46 * t + head * hv_bell(t, 0.82, 0.16) - 0.12 * hv_bell(t, 0.56, 0.14))
+        let cx = x + lean * t * t + half * 0.30 * noise2(t * 3.0 + way, 1.0, 81)
+        let main = w * r.span(0.64, 0.80)
+        let cy = y + t * (high - main * 0.75)
+        let mx = cx + r.sway(0.10) * w
+        hv_sprout(mut r, HvPuff { x: mx, y: cy, z: 0.10 * half, r: main, on: body }, 9, 2, 0.11, mut out)
+        for side in 0..4u32 {
+            let s = w * r.span(0.36, 0.60)
+            let off = if side == 0 { -(w - s * 0.8) } else if side == 1 { w - s * 0.8 } else { r.sway(0.55) * w }
+            let sx = cx + off + r.sway(0.08) * w
+            let sy = cy + r.sway(0.28) * w - (if side < 2 { 0.12 * w } else { 0.0 })
+            let sz = if side < 2 { r.sway(0.3) * half } else { r.span(0.35, 0.62) * w }
+            hv_sprout(mut r, HvPuff { x: sx, y: sy, z: sz, r: s, on: body }, 8, 2, 0.11, mut out)
+        }
+    }
+}
+
+fn hv_massif(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, high: f32, half: f32, peak: f32) {
+    let main = half * r.span(0.36, 0.44)
+    let lean = r.span(0.2, 0.5) * main
+    hv_tower(mut r, mut out, x + peak * half, y, high, main, lean, 0.22)
+    for side in 0..2u32 {
+        let way: f32 = if side == 0 { -1.0 } else { 1.0 }
+        let room_ = half * (1.0 - way * peak)
+        let at = main * r.span(0.70, 1.0)
+        while at < room_ {
+            let u = at / room_
+            let up = high * std.f32.pow(1.0 - u, 0.85) * r.span(0.62, 1.02)
+            let w = main * r.span(0.46, 0.86)
+            if up > w * 0.9 {
+                let lx = r.sway(0.35) * w
+                let head = r.span(0.05, 0.28)
+                hv_tower(mut r, mut out, x + peak * half + way * at, y, up, w, lx, head)
+            }
+            at += w * r.span(0.85, 1.45)
+        }
+    }
+}
+
+fn hv_bank(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, wide: f32, high: f32, size: f32) {
+    let body = hv_body(mut out, x, y + high * 0.30, -0.3 * size, wide * 0.56, high * 0.80)
+    let n = umax((wide / (size * 0.62)).to_u64(), 3)
+    let way = r.roll() * 90.0
+    let tall = r.sway(0.45)
+    for k in 0..n {
+        let u = 2.0 * (f(k) + 0.5 + r.sway(0.3)) / f(n) - 1.0
+        let v = (u - tall) / (if u < tall { 1.0 + tall } else { 1.0 - tall })
+        let up = high * std.f32.pow(max(1.0 - v * v, 0.02), 0.75) * (0.72 + 0.42 * noise2(u * wide * 0.33 / size + way, 2.0, 82))
+        let big = min(size * r.span(0.62, 1.12), max(up * 0.72, size * 0.30))
+        let floors = umax((up / (big * 0.95)).to_u64(), 1)
+        for j in 0..floors {
+            let cy = y + (if floors == 1 { max(up - big * 0.8, big * 0.45) } else { big * 0.45 + (up - big * 1.2) * f(j) / f(floors - 1) })
+            let cx = x + u * wide * 0.5 + r.sway(0.25) * size
+            let cz = r.sway(0.5) * size
+            hv_sprout(mut r, HvPuff { x: cx, y: cy, z: cz, r: big, flat: 0.86, on: body }, 8, 2, 0.10, mut out)
+        }
+    }
+}
+
+fn hv_anvil(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, high: f32, half: f32, left: f32, right: f32, thick: f32) {
+    hv_tower(mut r, mut out, x, y, high - thick * 0.8, half, half * 0.3, 0.05)
+    let top = y + high
+    let body = hv_body(mut out, x + (right - left) * 0.36, top - thick * 0.9, -0.3 * thick, (left + right) * 0.60, thick * 1.7)
+    for k in 0..11 {
+        let t = f(k) / 10.0
+        let w = thick * (0.95 - 0.35 * abs(t - 0.4)) * r.span(0.85, 1.15)
+        let px = x + half * (-1.5 + 3.6 * t) + r.sway(0.2) * half
+        let py = top - thick * (1.25 + 0.65 * sin(PI * t)) + r.sway(0.12) * thick
+        let pz = r.sway(0.4) * thick
+        hv_sprout(mut r, HvPuff { x: px, y: py, z: pz, r: w, flat: 0.74, on: body }, 8, 2, 0.10, mut out)
+    }
+    let n = umax(((left + right) / (thick * 0.42)).to_u64(), 5)
+    for k in 0..n {
+        let t = (f(k) + 0.5) / f(n)
+        let px = x - left + (left + right) * t
+        let near = std.f32.exp(-(px - x) * (px - x) / (5.0 * half * half))
+        let w = thick * (0.62 + 0.60 * near) * (1.12 - 0.72 * t * t) * r.span(0.82, 1.2)
+        let py = top - thick * (0.70 - 0.42 * near) + 0.45 * thick * t + r.sway(0.10) * thick
+        let pz = r.sway(0.35) * thick
+        hv_sprout(mut r, HvPuff { x: px, y: py, z: pz, r: w, flat: 0.62 - 0.30 * t, on: body }, 7, if t < 0.65 { 2 } else { 1 }, 0.10, mut out)
+    }
+}
+
+fn hv_layer(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, wide: f32, thick: f32) {
+    let body = hv_body(mut out, x, y - 0.4 * thick, -0.3 * thick, wide * 0.56, thick * 1.3)
+    let n = umax((wide / (thick * 1.1)).to_u64(), 4)
+    let tall = r.sway(0.35)
+    let way = r.roll() * 90.0
+    for k in 0..n {
+        let u = 2.0 * (f(k) + 0.5 + r.sway(0.3)) / f(n) - 1.0
+        let v = (u - tall) / (if u < tall { 1.0 + tall } else { 1.0 - tall })
+        let w = thick * (0.35 + 1.05 * (1.0 - v * v)) * (0.85 + 0.45 * noise2(u * 3.0 + way, 5.0, 85))
+        if w < thick * 0.2 { continue }
+        let px = x + u * wide * 0.5
+        let py = y + w * 0.16 + 0.35 * thick * noise2(u * 2.0 + way, 6.0, 86)
+        let pz = r.sway(0.3) * thick
+        hv_sprout(mut r, HvPuff { x: px, y: py, z: pz, r: w * 1.25, flat: 0.36, on: body }, 7, 2, 0.07, mut out)
+    }
+}
+
+fn hv_scrap(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, wide: f32, size: f32) {
+    let body = hv_body(mut out, x, y - 0.3 * size, 0.0, wide * 0.55, size * 1.2)
+    let slope = r.sway(0.10)
+    let lumps = 2 + (wide / (size * 3.4)).to_u64()
+    for k in 0..lumps {
+        let u = 2.0 * (f(k) + 0.5 + r.sway(0.42)) / f(lumps) - 1.0
+        let big = size * (0.35 + 0.65 * (1.0 - u * u)) * r.span(0.45, 1.15)
+        let cx = x + u * wide * 0.5
+        let cy = y + u * wide * slope + r.sway(0.25) * size
+        for i in 0..5 {
+            let px = cx + r.sway(1.5) * big
+            let py = cy + r.span(-0.15, 0.55) * big
+            let pz = r.sway(0.5) * big
+            let q = big * r.span(0.38, 0.80)
+            hv_sprout(mut r, HvPuff { x: px, y: py, z: pz, r: q, flat: 0.82, on: body }, 7, 2, 0.07, mut out)
+        }
+        let tx = cx + big * 1.4
+        let ty = cy - 0.15 * big
+        for i in 0..5 {
+            let s = f(i) / 4.0
+            out.push(HvPuff { x: tx + s * big * r.span(1.2, 2.0), y: ty + s * big * r.span(-0.1, 0.3), z: -0.2 * big, r: big * (0.42 - 0.30 * s), flat: 0.42, on: body })
+        }
+    }
+}
+
+fn hv_swell(mut r: Dice, mut out: Vec<HvPuff>, x: f32, y: f32, wide: f32, high: f32, size: f32, flat: f32) {
+    let body = hv_body(mut out, x, y - high * 1.0, -0.4 * size, wide * 0.58, high * 1.25)
+    let n = umax((wide / (size * 0.85)).to_u64(), 2)
+    let lean = r.sway(0.40)
+    let way = r.roll() * 90.0
+    for i in 0..n {
+        let u = 2.0 * (f(i) + 0.5 + r.sway(0.35)) / f(n) - 1.0
+        let v = (u - lean) / (if u < lean { 1.0 + lean } else { 1.0 - lean })
+        let up = high * std.f32.pow(max(1.0 - v * v, 0.0), 1.15) * (0.80 + 0.40 * noise2(u * wide * 0.4 / size + way, 3.0, 83))
+        let big = size * r.span(0.62, 1.40) * (0.50 + 0.58 * (1.0 - abs(u)))
+        let cx = x + u * wide * 0.5
+        let cy = y - high + up - big * flat
+        let cz = r.sway(0.6) * size
+        hv_sprout(mut r, HvPuff { x: cx, y: cy, z: cz, r: big, flat, on: body }, 7, if size > 0.4 { 2 } else { 1 }, 0.065, mut out)
+        let ax = cx + r.sway(0.3) * big
+        let bx = cx + r.sway(0.3) * big
+        out.push(HvPuff { x: ax, y: cy - big * flat * 1.1, z: cz + 0.15 * big, r: big * 1.3, flat, on: body })
+        out.push(HvPuff { x: bx, y: cy - big * flat * 2.3, z: cz + 0.15 * big, r: big * 1.5, flat, on: body })
+    }
+}
+
+@derive(Copy)
+struct HvMood {
+    size: f32
+    each: f32 = HV_EACH
+    stir: f32 = 0.13
+    loose: f32 = 0.30
+    far: f32 = 0.0
+    air: V3 = V3 { x: 0.990, y: 0.885, z: 0.855 }
+    sun: V3 = V3 { x: 1.0, y: 1.0, z: 1.0 }
+    foot: f32 = -100.0
+    over: f32 = 2.0
+    low: f32 = 0.5
+    dark: f32 = 0.0
+    shaded: f32 = 0.0
+    top: f32 = 1000.0
+    planes: f32 = 0.0
+    gaps: bool = false
+    pencil: f32 = 0.4
+    ink: u32 = 31
+}
+
+fn HvForm.close(mut q: HvForm) {
+    let n = q.w * q.h
+    let out = Vec.filled<bool>(n, false)
+    let todo: Vec<u64> = []
+    for i in 0..q.w { todo.push(i); todo.push(n - 1 - i) }
+    for j in 0..q.h { todo.push(j * q.w); todo.push(j * q.w + q.w - 1) }
+    while todo.len() > 0 {
+        let at = todo[todo.len() - 1]
+        todo.truncate(todo.len() - 1)
+        if out[at] || q.inn[at] > 0.0 { continue }
+        out[at] = true
+        let i = at % q.w
+        let j = at / q.w
+        if i > 0 { todo.push(at - 1) }
+        if i + 1 < q.w { todo.push(at + 1) }
+        if j > 0 { todo.push(at - q.w) }
+        if j + 1 < q.h { todo.push(at + q.w) }
+    }
+    let low: f32 = 1.0e6
+    for i in 0..n { if q.inn[i] > 0.0 { low = min(low, q.deep[i]) } }
+    for i in 0..n { if !out[i] && q.inn[i] <= 0.0 { q.inn[i] = 0.05; q.deep[i] = low } }
+}
+const HV_CLOUD: [(f32, V3, f32); 8] = [
+    (0.00, V3 { x: 1.000, y: 0.984, z: 0.945 }, 0.30)
+    (0.08, V3 { x: 1.000, y: 0.944, z: 0.850 }, 0.62)
+    (0.19, V3 { x: 1.000, y: 0.890, z: 0.782 }, 0.62)
+    (0.34, V3 { x: 0.985, y: 0.822, z: 0.772 }, 0.56)
+    (0.51, V3 { x: 0.905, y: 0.748, z: 0.808 }, 0.46)
+    (0.65, V3 { x: 0.775, y: 0.692, z: 0.852 }, 0.38)
+    (0.78, V3 { x: 0.632, y: 0.618, z: 0.838 }, 0.32)
+    (0.91, V3 { x: 0.505, y: 0.525, z: 0.772 }, 0.28)
+]
+fn HvEasel.seen(e: HvEasel, q: HvForm) -> Vec<f32> { [min(q.inn[i], 0.03 - e.near(q.px(i % q.w), q.py(i / q.w))) for i in 0..q.w * q.h] }
+
+fn HvEasel.stand(mut e: HvEasel, q: HvForm) {
+    let i0 = (max(q.x0 - HV_LEFT, 0.0) / HV_EACH).to_u64()
+    let j0 = (max(q.y0 - HV_LOW, 0.0) / HV_EACH).to_u64()
+    let i1 = umin(i0 + (f(q.w) * q.each / HV_EACH).to_u64() + 2, HV_W)
+    let j1 = umin(j0 + (f(q.h) * q.each / HV_EACH).to_u64() + 2, HV_H)
+    for j in j0..j1 { for i in i0..i1 {
+        let at = q.cell(HV_LEFT + (f(i) + 0.5) * HV_EACH, HV_LOW + (f(j) + 0.5) * HV_EACH)
+        if at < q.inn.len() { e.front[j * HV_W + i] = max(e.front[j * HV_W + i], q.inn[at]) }
+    } }
+}
+
+fn HvEasel.glazes(mut e: HvEasel, q: HvForm, seen: [f32], light: [f32], m: HvMood, ramp: [(f32, V3, f32)], seed: u32) {
+    let n = q.w * q.h
+    let size = m.size
+    let count = Vec.filled<f32>(256, 0.0)
+    let all: f32 = 0.0
+    for i in 0..n { if seen[i] > 0.0 { count[umin((light[i] * 256.0).to_u64(), 255)] += 1.0; all += 1.0 } }
+    if all < 4.0 { return }
+    let base = Mix { rim: 0.20, run: 0.8 * q.each + size * 0.05, loose: m.loose, leafy: 0.27 * m.loose, grain: 0.20, streak: 0.10, heeds: false, seed }
+    let last = v3(1.0, 1.0, 1.0)
+    for g in 0..ramp.len() {
+        let (part_, c, soft) = ramp[g]
+        let at: f32 = 9.0
+        if g > 0 {
+            let want = all * part_ * (1.0 - m.dark)
+            let sum: f32 = 0.0
+            let bin: u64 = 255
+            while bin > 0 && sum + count[bin] < want { sum += count[bin]; bin -= 1 }
+            at = (f(bin) + 1.0 - (want - sum) / max(count[bin], 1.0)) / 256.0
+        }
+        let pale = sat(((c.x + c.y + c.z) / 3.0 - 0.58) / 0.40)
+        let cold = v3(0.33 + 0.47 * pale, 0.37 + 0.44 * pale, 0.62 + 0.30 * pale)
+        let want = c.per(m.sun).lerp(cold, m.shaded).lerp(m.air, 0.78 * m.far)
+        let lin = v3(from_screen(want.x), from_screen(want.y), from_screen(want.z))
+        let glaze = v3(min(lin.x / last.x, 1.0), min(lin.y / last.y, 1.0), min(lin.z / last.z, 1.0))
+        last = v3(last.x * glaze.x, last.y * glaze.y, last.z * glaze.z)
+        let part = [min((at - light[i] + 0.022 * noise2(q.px(i % q.w) * 1.5 / size, q.py(i / q.w) * 1.5 / size, seed + 11 + g.to_u32())) * size * 1.2, seen[i] + (if g > 3 { 0.12 * base.run } else { 0.0 })) for i in 0..n]
+        let k: f32 = 0.035
+        let a = soak(v3(min(glaze.x * (1.0 - k), 1.0), glaze.y, min(glaze.z * (1.0 + k), 1.0)))
+        let b = soak(v3(min(glaze.x * (1.0 + k), 1.0), glaze.y * (1.0 - 0.5 * k), glaze.z * (1.0 - k)))
+        e.s.lay(q.rings(part, (if g < 5 { 0.030 } else { 0.012 }) * size * size, q.each * 0.28), Mix { a, b, wet: soft, seed: seed + 40 * g.to_u32(), ..base }, false)
+    }
+}
+
+fn HvEasel.model(mut e: HvEasel, mut r: Dice, puffs: [HvPuff], m: HvMood, ramp: [(f32, V3, f32)]) {
+    let seed = r.seed() % 9000 + 20
+    let size = m.size
+    let q = hv_form(puffs, size, size * m.stir, seed, m.each)
+    if !m.gaps { q.close() }
+    q.shine(puffs, size)
+    q.bleed(4)
+    if m.top < 900.0 { for i in 0..q.w * q.h { q.inn[i] = min(q.inn[i], m.top + 0.10 * size * noise2(q.px(i % q.w) * 2.0, 1.0, seed) - q.py(i / q.w)) } }
+    if m.planes > 0.0 { for i in 0..q.w * q.h {
+        let c = cells2(q.ax[i] / size * 1.9 + 0.3 * q.ay[i] / size, q.ay[i] / size * 1.15, seed, 0.85)
+        q.light[i] = sat(q.light[i] + m.planes * (f((c.id % 1000).to_u64()) / 500.0 - 1.0) - 0.9 * m.planes * (1.0 - step(0.0, 0.10, c.edge)))
+    } }
+    let seen = e.seen(q)
+    let light = hv_blur(q.light, q.w, q.h, 1)
+    if m.foot > -50.0 { for j in 0..q.h {
+        let y = q.py(j)
+        for i in 0..q.w {
+            let x = q.px(i)
+            let at = j * q.w + i
+            let foot = 1.0 - step(m.foot - m.over, m.foot, y + m.over * (0.62 * noise2(x * 0.36 / size, y * 0.5 / size, seed + 9) + 0.30 * noise2(x * 1.1 / size, y * 1.1 / size, seed + 8)))
+            light[at] = sat(mix(light[at], m.low, foot * 0.92))
+        }
+    } }
+    e.s.lay(q.rings(q.inn, 6.0 * q.each * q.each, q.each * 0.28), Mix { loose: m.loose, run: 0.0, seed }, true)
+    e.glazes(q, seen, light, m, ramp, seed)
+    for c in 0..puffs.len() {
+        let p = puffs[c]
+        if p.rank == 0 || p.r < size * 0.22 || r.roll() > m.pencil { continue }
+        let line: Vec<V2> = []
+        let from = r.span(0.3, 1.6)
+        let round = r.span(1.0, 2.4)
+        for i in 0..19 {
+            let a = from + round * f(i) / 18.0
+            let tx = p.x + cos(a) * p.r
+            let ty = p.y + sin(a) * p.r * p.flat
+            let d = hv_stray(tx, ty, size, size * m.stir, seed)
+            let x = tx - d.x
+            let y = ty - d.y
+            let at = q.cell(x, y)
+            let clear = at < seen.len() && seen[at] > -q.each && q.deep[at] < p.z + 0.25 * p.r && y > m.foot - 0.5 * m.over
+            if clear { line.push(v2(x, y)) }
+            if !clear || i == 18 { if line.len() > 5 { e.s.pencil(mut r, line, m.ink, 2.8, 0.44 - 0.2 * m.far) }; line.clear() }
+        }
+    }
+    e.stand(q)
+}
+fn hv_sun(x: f32) -> V3 { v3(1.0, 1.0, 1.0).lerp(v3(1.0, 0.972, 0.880), 1.0 - step(-156.0, -84.0, x)).lerp(v3(0.975, 0.985, 1.0), step(70.0, 150.0, x)) }
+fn hv_shade(x: f32, y: f32) -> f32 { step(0.02, 0.34, noise2(x * 0.045 + y * 0.10, y * 0.16, 73) + 0.35 * noise2(x * 0.12, y * 0.3, 74)) }
+const HV_GAPS: [(f32, f32, f32, f32); 7] = [(-146.9, -0.35, 1.7, 1.7), (-98.0, -7.6, 2.0, 2.4), (-44.0, -8.6, 3.0, 2.6), (3.0, -7.8, 2.4, 2.4), (52.0, -8.4, 3.0, 2.6), (101.0, -7.6, 2.2, 2.4), (147.6, -0.55, 1.9, 1.7)]
+const HV_DICE: [u32; 77] = [
+    2200254140, 1756267362, 2884484003, 366738121, 923637523, 1634058946, 2602132284, 1147194991,
+    1314865456, 2336427734, 1061549288, 2727751278, 3994161638, 1764648517, 2248779530, 1441432588,
+    2423630065, 3805450794, 2521327970, 1523036789, 3999128731, 1273180396, 3715937413, 3958042024,
+    2481268427, 3437271645, 78504776, 628912539, 2811450217, 4180177186, 159803364, 1757160430,
+    2330668432, 1389142450, 4136746143, 3708131965, 3867007744, 2615524364, 3095510018, 35307184,
+    827109920, 2691102327, 656817594, 960140057, 791546169, 602191897, 1136386728, 25427253,
+    1719612174, 2005453070, 2633993083, 2884057836, 898233756, 3809691898, 2769918157, 3108569441,
+    2892421061, 3969906489, 2282994162, 2607830938, 2978328964, 3352338311, 3971720576, 1299996121,
+    4220999597, 2581658897, 3388882352, 1543228772, 4028171735, 413884830, 2123754217, 3917327180,
+    2788611187, 2718903566, 2405613069, 3139896736, 3330190903
+]
+
+fn HvEasel.dice(mut e: HvEasel) -> Dice {
+    let d = Dice { s: HV_DICE[e.turn] }
+    e.turn += 1
+    d
+}
+
+fn HvEasel.swells(mut e: HvEasel, x0: f32, x1: f32, y: f32, size: f32, far: f32) {
+    let r = e.dice()
+    let at: Vec<f32> = []
+    let x = x0
+    while x < x1 { at.push(x); x += size * r.span(3.2, 9.0) }
+    for turn in 0..2u64 { for i in 0..at.len() {
+        if i % 2 != turn { continue }
+        let own = size * (0.95 + 0.45 * noise2(at[i] * 0.09, y * 3.0, 72)) * r.span(0.75, 1.25)
+        let hole = false
+        for g in HV_GAPS { let u = (at[i] - g.0) / (g.2 + 2.0 * own); let v = (y - g.1) / g.3; if u * u + v * v < 1.0 { hole = true } }
+        if hole { continue }
+        let wide = own * r.span(6.0, 14.0)
+        let high = own * r.span(1.2, 2.4)
+        let up = y + size * (0.9 * noise2(at[i] * 0.05, y, 71) + r.sway(0.35)) + if turn == 1 { size * 0.35 } else { 0.0 }
+        let c: Vec<HvPuff> = []
+        hv_swell(mut r, mut c, at[i], up, wide, high, own, mix(0.74, 0.50, far))
+        let deep = step(-2.0, -10.0, up)
+        let shade = hv_shade(at[i], up) * (1.0 - far)
+        let sun = hv_sun(at[i]).per(v3(1.0, 1.0, 1.0).lerp(v3(0.92, 0.91, 0.97), shade))
+        e.model(mut r, c, HvMood { size: own, far, foot: up - high * 0.55, over: high * 0.9, low: 0.30, pencil: 0.25, dark: 0.34 * shade + 0.30 * deep, shaded: max(0.28 * shade, 0.92 * deep), sun }, HV_CLOUD)
+    } }
+}
+
+@derive(Copy)
+struct HvSpot { x: f32, y: f32, s: f32 = 1.0, far: f32 = 0.0 }
+fn HvSpot.at(q: HvSpot, x: f32, y: f32) -> V2 { v2(q.x + x * q.s, q.y + y * q.s) }
+fn HvSpot.line(q: HvSpot, points: [(f32, f32)]) -> Vec<V2> { [q.at(p.0, p.1) for p in points] }
+const HV_AIR: V3 = V3 { x: 0.800, y: 0.890, z: 0.950 }
+fn HvSpot.hue(q: HvSpot, c: V3) -> V3 { c.lerp(HV_AIR, 0.72 * q.far) }
+const HV_STONE: [(f32, V3, f32); 7] = [
+    (0.00, V3 { x: 0.995, y: 0.930, z: 0.820 }, 0.20)
+    (0.10, V3 { x: 0.965, y: 0.845, z: 0.700 }, 0.35)
+    (0.26, V3 { x: 0.890, y: 0.735, z: 0.625 }, 0.35)
+    (0.42, V3 { x: 0.765, y: 0.605, z: 0.595 }, 0.30)
+    (0.58, V3 { x: 0.610, y: 0.500, z: 0.580 }, 0.26)
+    (0.74, V3 { x: 0.465, y: 0.410, z: 0.540 }, 0.22)
+    (0.90, V3 { x: 0.345, y: 0.320, z: 0.470 }, 0.20)
+]
+const HV_LEAF: [(f32, V3, f32); 6] = [
+    (0.00, V3 { x: 0.960, y: 0.930, z: 0.600 }, 0.20)
+    (0.12, V3 { x: 0.830, y: 0.850, z: 0.460 }, 0.30)
+    (0.30, V3 { x: 0.640, y: 0.735, z: 0.410 }, 0.30)
+    (0.50, V3 { x: 0.440, y: 0.590, z: 0.410 }, 0.26)
+    (0.70, V3 { x: 0.300, y: 0.455, z: 0.420 }, 0.22)
+    (0.88, V3 { x: 0.215, y: 0.335, z: 0.400 }, 0.20)
+]
+const HV_GOLD: [(f32, V3, f32); 6] = [
+    (0.00, V3 { x: 1.000, y: 0.940, z: 0.640 }, 0.20)
+    (0.14, V3 { x: 0.985, y: 0.815, z: 0.450 }, 0.30)
+    (0.32, V3 { x: 0.915, y: 0.645, z: 0.360 }, 0.30)
+    (0.52, V3 { x: 0.755, y: 0.470, z: 0.340 }, 0.26)
+    (0.70, V3 { x: 0.560, y: 0.345, z: 0.355 }, 0.22)
+    (0.88, V3 { x: 0.390, y: 0.260, z: 0.370 }, 0.20)
+]
+const HV_BLOOM: [(f32, V3, f32); 6] = [
+    (0.00, V3 { x: 1.000, y: 0.965, z: 0.930 }, 0.20)
+    (0.14, V3 { x: 1.000, y: 0.870, z: 0.840 }, 0.30)
+    (0.32, V3 { x: 0.965, y: 0.745, z: 0.770 }, 0.30)
+    (0.52, V3 { x: 0.840, y: 0.610, z: 0.715 }, 0.26)
+    (0.70, V3 { x: 0.660, y: 0.490, z: 0.660 }, 0.22)
+    (0.88, V3 { x: 0.480, y: 0.390, z: 0.590 }, 0.20)
+]
+
+fn HvEasel.rock(mut e: HvEasel, mut r: Dice, q: HvSpot, left: f32, right: f32, deep: f32, tip: f32) {
+    let out: Vec<HvPuff> = []
+    let s = q.s
+    let mid = q.x + (right - left) * 0.5 * s
+    let body = hv_body(mut out, mid, q.y - deep * 0.30 * s, -0.4 * s, (left + right) * 0.52 * s, deep * 0.75 * s)
+    let n = 4 + ((left + right) * 1.15).to_u64()
+    let each = (left + right) / f(n)
+    for k in 0..n {
+        let px = -left + each * (f(k) + 0.5 + r.sway(0.22))
+        let v = sat(abs(px - tip) / (if px < tip { left + tip } else { right - tip }))
+        let d = deep * std.f32.pow(1.0 - v, 0.80) * (if k % 2 == 0 { r.span(0.78, 1.05) } else { r.span(0.46, 0.76) }) + 0.12 * deep
+        let w = each * r.span(0.92, 1.22) * (1.10 - 0.40 * v)
+        let steps = 3 + (d / (w * 0.55)).to_u64()
+        let lean = (tip - px) * r.span(0.02, 0.24)
+        let depth = r.sway(0.5) * w
+        for i in 0..steps {
+            let t = f(i) / f(steps - 1)
+            let rr = w * (1.0 - 0.86 * std.f32.pow(t, 1.15)) * r.span(0.86, 1.14)
+            let cy = -0.25 * w - t * (d - rr)
+            let puff = HvPuff { x: q.x + (px + lean * t) * s, y: q.y + cy * s, z: depth * s, r: rr * s, flat: 1.0 + 0.5 * t, on: body }
+            hv_sprout(mut r, puff, 6, 1, 0.045 * s, mut out)
+        }
+    }
+    let size = 0.62 * s
+    e.model(mut r, out, HvMood { size, each: 0.02, stir: 0.30, loose: 0.07, far: q.far * 0.92, air: HV_AIR, top: q.y, planes: 0.13, pencil: 0.0, sun: hv_sun(q.x) }, HV_STONE)
+    for k in 0..n * 3 {
+        let px = r.span(-left * 0.9, right * 0.9)
+        let v = sat(abs(px - tip) / (if px < tip { left + tip } else { right - tip }))
+        let d = deep * std.f32.pow(1.0 - v, 0.75) * 0.62
+        let y0 = -r.span(0.12, 0.6) * d
+        let long = r.span(0.15, 0.40) * d
+        let line = q.line([(px, y0), (px + r.sway(0.05), y0 - long * 0.4), (px + r.sway(0.09), y0 - long)])
+        e.draw(mut r, line, 27, 2.4, 0.50 - 0.22 * q.far)
+    }
+}
+
+fn HvEasel.turf(mut e: HvEasel, mut r: Dice, q: HvSpot, left: f32, right: f32, thick: f32) {
+    let top: Vec<V2> = []
+    let low: Vec<V2> = []
+    let n = umax(((left + right) / 0.028).to_u64(), 4)
+    let way = r.roll() * 90.0
+    for i in 0..n + 1 {
+        let t = f(i) / f(n)
+        let x = -left - 0.03 + (left + right + 0.06) * t
+        let end = min(min(t, 1.0 - t) * 14.0, 1.0)
+        top.push(q.at(x, 0.05 * end + 0.030 * noise2(x * 3.0 + way, 1.0, 87)))
+        let saw = abs(2.0 * std.f32.fract(x * 6.1 + 1.5 * noise2(x * 1.9 + way, 2.0, 88)) - 1.0)
+        let long = 0.55 + 0.75 * noise2(x * 1.3 + way, 3.0, 89) + 0.35 * noise2(x * 4.1 + way, 4.0, 89)
+        low.push(q.at(x, -thick * (0.34 + 0.24 * saw * saw * max(long, 0.1) + 0.22 * max(long, 0.0)) * end))
+    }
+    let all = top.clone()
+    for i in 0..low.len() { all.push(low[low.len() - 1 - i]) }
+    let far = q.far
+    let base = Mix { rim: 0.35, wet: 0.10, run: 0.03, loose: 0.04, grain: 0.22, streak: 0.12, seed: r.seed() % 9000 }
+    let a = q.hue(v3(0.86, 0.86, 0.47))
+    let b = q.hue(v3(0.76, 0.82, 0.46))
+    e.patch(all, Mix { a: hv_paint(a.x, a.y, a.z), b: hv_paint(b.x, b.y, b.z), ..base })
+    let dim: Vec<V2> = []
+    for i in 0..n + 1 { let t = f(i) / f(n); dim.push(v2(mix(top[i].x, low[i].x, 0.5), mix(top[i].y, low[i].y, 0.62 - 0.45 * t))) }
+    for i in 0..low.len() { dim.push(low[low.len() - 1 - i]) }
+    let c = q.hue(v3(0.60, 0.76, 0.62))
+    e.patch(dim, Mix { a: hv_paint(c.x, c.y, c.z), b: hv_paint(c.x * 0.94, c.y, min(c.z * 1.06, 1.0)), seed: base.seed + 3, ..base })
+    e.draw(mut r, top, 29, 2.8, 0.60 - 0.25 * far)
+    for i in 0..n {
+        if r.roll() > 0.30 { continue }
+        let x = top[i].x
+        let y = top[i].y
+        let tall = r.span(0.03, 0.10) * q.s
+        let lean = r.sway(0.4)
+        e.stroke([v2(x, y - 0.01), v2(x + lean * tall * 0.4, y + tall * 0.6), v2(x + lean * tall, y + tall)], 29, 1.6, 1.2, 0.4, 0.55 - 0.25 * far)
+    }
+    e.block(all)
+}
+
+fn HvEasel.vine(mut e: HvEasel, mut r: Dice, q: HvSpot, x: f32, y: f32, long: f32, leaves: bool) {
+    let line: Vec<V2> = []
+    let sway_ = r.span(0.04, 0.13)
+    let way = r.roll() * 90.0
+    for i in 0..13 { let t = f(i) / 12.0; line.push(q.at(x + sway_ * noise2(t * 2.6 + way, 1.0, 90) * (0.3 + t) * 2.0, y - long * t)) }
+    e.stroke(line, if leaves { 29 } else { 30 }, 2.6, 1.7, 0.6, 0.70 - 0.3 * q.far)
+    if !leaves { return }
+    for i in 1..13 { for side in 0..2 {
+        if r.roll() < 0.25 { continue }
+        let p = line[i]
+        let way_: f32 = if side == 0 { -1.0 } else { 1.0 }
+        let size = r.span(0.035, 0.075) * q.s * (1.1 - 0.6 * f(i) / 12.0)
+        e.stroke([p, v2(p.x + way_ * size * 0.6, p.y - size * 0.35), v2(p.x + way_ * size, p.y - size * 1.1)], if r.roll() < 0.3 { 6 } else { 29 }, 1.0, size * 95.0, 0.6, 0.62 - 0.3 * q.far)
+    } }
+}
+
+fn HvEasel.crown(mut e: HvEasel, mut r: Dice, q: HvSpot, boughs: [(f32, f32, f32)], ramp: [(f32, V3, f32)]) {
+    let out: Vec<HvPuff> = []
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    let most: f32 = 0.0
+    for b in boughs { x0 = min(x0, b.0 - b.2); x1 = max(x1, b.0 + b.2); y0 = min(y0, b.1 - b.2); y1 = max(y1, b.1 + b.2); most = max(most, b.2) }
+    let body = hv_body(mut out, q.x + (x0 + x1) * 0.5 * q.s, q.y + (y0 + y1) * 0.5 * q.s, -0.2 * q.s, (x1 - x0) * 0.55 * q.s, (y1 - y0) * 0.55 * q.s)
+    for b in boughs {
+        let z = r.sway(0.5) * b.2 * q.s
+        hv_sprout(mut r, HvPuff { x: q.x + b.0 * q.s, y: q.y + b.1 * q.s, z, r: b.2 * q.s, flat: 0.82, on: body }, 9, 2, 0.028 * q.s, mut out)
+    }
+    e.model(mut r, out, HvMood { size: min(most * 1.1, 0.6) * q.s, each: 0.018, stir: 0.20, loose: 0.06, far: q.far * 0.92, air: HV_AIR, pencil: 0.10, ink: 29, planes: 0.05, gaps: true }, ramp)
+}
+
+fn HvEasel.limb(mut e: HvEasel, mut r: Dice, q: HvSpot, points: [(f32, f32)], a: f32, b: f32, c: V3) {
+    let path = wild_smooth([v3(p.0, p.1, 0.0) for p in points])
+    let left: Vec<V2> = []
+    let right: Vec<V2> = []
+    let n = path.len()
+    for i in 0..n {
+        let p = path[i]
+        let to = path[umin(i + 1, n - 1)].sub(path[i - umin(i, 1)])
+        let long = max(sqrt(to.x * to.x + to.y * to.y), 0.0001)
+        let w = mix(a, b, f(i) / f(n - 1)) * 0.5 * (1.0 + 0.22 * noise2(f(i) * 0.5, a * 50.0, 91))
+        left.push(q.at(p.x - to.y / long * w, p.y + to.x / long * w))
+        right.push(q.at(p.x + to.y / long * w, p.y - to.x / long * w))
+    }
+    let all = left.clone()
+    for i in 0..n { all.push(right[n - 1 - i]) }
+    let h = q.hue(c)
+    let m = Mix { a: hv_paint(h.x, h.y, h.z), b: hv_paint(h.x, h.y * 0.95, h.z * 0.94), rim: 0.4, wet: 0.0, run: 0.02, loose: 0.03, grain: 0.22, seed: r.seed() % 9000 }
+    e.patch(all, m)
+    let dim = [v2(mix(left[i].x, right[i].x, 0.52), mix(left[i].y, right[i].y, 0.52)) for i in 0..n]
+    for i in 0..n { dim.push(right[n - 1 - i]) }
+    let d = q.hue(v3(0.66, 0.60, 0.74))
+    e.patch(dim, Mix { a: hv_paint(d.x, d.y, d.z), b: hv_paint(d.x, d.y, d.z), rim: 0.2, wet: 0.2, run: 0.02, loose: 0.03, seed: m.seed + 5 })
+    e.draw(mut r, right, 27, 2.2, 0.60 - 0.25 * q.far)
+    if a * q.s > 0.10 { e.draw(mut r, left, 27, 1.8, 0.40 - 0.2 * q.far) }
+    e.block(all)
+}
+const HV_BARK: [(f32, V3, f32); 6] = [
+    (0.00, V3 { x: 0.950, y: 0.850, z: 0.740 }, 0.20)
+    (0.10, V3 { x: 0.850, y: 0.690, z: 0.560 }, 0.30)
+    (0.28, V3 { x: 0.690, y: 0.530, z: 0.475 }, 0.30)
+    (0.48, V3 { x: 0.520, y: 0.395, z: 0.420 }, 0.26)
+    (0.68, V3 { x: 0.380, y: 0.300, z: 0.385 }, 0.22)
+    (0.88, V3 { x: 0.265, y: 0.225, z: 0.335 }, 0.20)
+]
+
+fn hv_bough(mut out: Vec<HvPuff>, q: HvSpot, points: [(f32, f32)], a: f32, b: f32, z: f32) {
+    let path = wild_smooth([v3(p.0, p.1, 0.0) for p in points])
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in path { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let half = max(x1 - x0 + a, 0.05) * 0.5 * q.s
+    let body = hv_body(mut out, q.x + (x0 + x1) * 0.5 * q.s, q.y + (y0 + y1) * 0.5 * q.s, (z - 0.1) * q.s, half, max(y1 - y0 + a, 0.05) * 0.5 * q.s)
+    let long: f32 = 0.0
+    for i in 1..path.len() { long += v2(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y).len() }
+    let far: f32 = 0.0
+    let next: f32 = 0.0
+    for i in 1..path.len() {
+        let p = path[i - 1]
+        let o = path[i]
+        let step_ = v2(o.x - p.x, o.y - p.y).len()
+        while next <= far + step_ {
+            let u = (next - far) / max(step_, 0.0001)
+            let t = next / max(long, 0.0001)
+            let w = mix(a, b, t) * 0.5 * (1.0 + 0.24 * noise2(next * 4.0, a * 50.0 + b * 7.0, 91))
+            out.push(HvPuff { x: q.x + mix(p.x, o.x, u) * q.s, y: q.y + mix(p.y, o.y, u) * q.s, z: z * q.s, r: w * q.s, on: body })
+            next += max(w * 0.42, 0.012)
+        }
+        far += step_
+    }
+}
+
+fn HvEasel.wood(mut e: HvEasel, mut r: Dice, q: HvSpot, puffs: [HvPuff], size: f32) {
+    e.model(mut r, puffs, HvMood { size: size * q.s, each: 0.018, stir: 0.12, loose: 0.04, far: q.far * 0.92, air: HV_AIR, pencil: 0.0, planes: 0.10, gaps: true }, HV_BARK)
+}
+
+fn HvEasel.piece(mut e: HvEasel, mut r: Dice, q: HvSpot, points: [(f32, f32)], c: V3, line: f32) {
+    let all = q.line(points)
+    let h = q.hue(c)
+    e.patch(all, Mix { a: hv_paint(h.x, h.y, h.z), b: hv_paint(min(h.x * 1.02, 1.0), h.y * 0.97, h.z * 0.96), rim: 0.45, wet: 0.0, run: 0.02, loose: 0.025, grain: 0.20, streak: 0.10, seed: r.seed() % 9000 })
+    if line <= 0.0 { return }
+    all.push(all[0])
+    e.draw(mut r, all, 27, 2.0, line * (1.0 - 0.45 * q.far))
+}
+
+fn HvEasel.solid(mut e: HvEasel, mut r: Dice, q: HvSpot, points: [(f32, f32)], c: V3, line: f32) {
+    e.piece(mut r, q, points, c, line)
+    e.block(q.line(points))
+}
+
+fn HvEasel.person(mut e: HvEasel, mut r: Dice, q: HvSpot, x: f32, y: f32, high: f32, coat: V3, way: f32, arm: (f32, f32), hat: u32) {
+    let h = high
+    let sit = way * 0.02 * h
+    e.stroke(q.line([(x - 0.07 * h, y), (x - 0.05 * h, y + 0.40 * h)]), 11, h * 7.0 * q.s, h * 9.0 * q.s, h * 11.0 * q.s, 0.80 - 0.35 * q.far)
+    e.stroke(q.line([(x + 0.08 * h, y), (x + 0.04 * h, y + 0.40 * h)]), 11, h * 7.0 * q.s, h * 9.0 * q.s, h * 11.0 * q.s, 0.80 - 0.35 * q.far)
+    e.piece(mut r, q, [(x - 0.15 * h, y + 0.30 * h), (x - 0.10 * h, y + 0.70 * h), (x + sit, y + 0.78 * h), (x + 0.11 * h, y + 0.70 * h), (x + 0.16 * h, y + 0.30 * h)], coat, 0.55)
+    e.stroke(q.line([(x + way * 0.05 * h, y + 0.68 * h), (x + (way * 0.05 + arm.0 * 0.5) * h, y + (0.68 + arm.1 * 0.5 - 0.05) * h), (x + (way * 0.05 + arm.0) * h, y + (0.68 + arm.1) * h)]), 11, h * 9.0 * q.s, h * 8.0 * q.s, h * 6.0 * q.s, 0.75 - 0.35 * q.far)
+    let head = q.at(x + sit, y + 0.89 * h)
+    e.stroke([v2(head.x - 0.012 * q.s, head.y), v2(head.x + 0.012 * q.s, head.y)], 26, h * 34.0 * q.s, h * 36.0 * q.s, h * 34.0 * q.s, 0.95 - 0.3 * q.far)
+    e.stroke([v2(head.x - 0.012 * q.s, head.y), v2(head.x + 0.012 * q.s, head.y)], 30, h * 30.0 * q.s, h * 32.0 * q.s, h * 30.0 * q.s, 0.34)
+    if hat == 0 { e.stroke(q.line([(x + sit - 0.10 * h, y + 0.93 * h), (x + sit, y + 1.00 * h), (x + sit + 0.10 * h, y + 0.93 * h)]), 7, h * 10.0 * q.s, h * 16.0 * q.s, h * 8.0 * q.s, 0.85 - 0.35 * q.far) }
+    if hat == 1 { e.stroke(q.line([(x + sit - 0.22 * h, y + 0.93 * h), (x + sit, y + 1.05 * h), (x + sit + 0.22 * h, y + 0.93 * h)]), 3, h * 6.0 * q.s, h * 24.0 * q.s, h * 6.0 * q.s, 0.85 - 0.35 * q.far) }
+}
+
+fn HvEasel.fall(mut e: HvEasel, mut r: Dice, q: HvSpot, x: f32, y: f32, wide: f32, long: f32, drift: f32) {
+    let threads = 40 + (wide * 260.0).to_u64()
+    for i in 0..threads {
+        let k = r.sway(0.5)
+        let from = r.roll() * r.roll() * 0.72
+        let part = r.span(0.12, 0.34)
+        let wave = r.roll() * 9.0
+        let line: Vec<V2> = []
+        for j in 0..9 {
+            let t = from + part * f(j) / 8.0
+            line.push(q.at(x + k * wide * (0.9 + 2.8 * t * t) + drift * t * t + 0.02 * sin(t * 14.0 + wave), y - long * t))
+        }
+        let t = from + part * 0.5
+        e.stroke(line, 1, 0.6, r.span(1.4, 4.2) * (1.0 + 2.6 * t) * q.s, 0.6, max(0.74 - 0.92 * t, 0.05) * (1.0 - 0.3 * q.far))
+    }
+    for i in 0..threads / 5 {
+        let k = r.sway(0.45)
+        let from = r.span(0.0, 0.40)
+        let line = [q.at(x + k * wide * (0.9 + 2.8 * (from + 0.03 * f(j)) * (from + 0.03 * f(j))) + drift * (from + 0.03 * f(j)) * (from + 0.03 * f(j)), y - long * (from + 0.03 * f(j))) for j in 0..7]
+        e.stroke(line, 28, 0.5, 1.8 * q.s, 0.5, 0.20)
+    }
+    for i in 0..40 {
+        let t = r.span(0.55, 1.10)
+        let p = q.at(x + drift * t * t + r.sway(0.9) * wide * (1.0 + 3.0 * t), y - long * t)
+        let w = r.span(0.10, 0.42) * q.s
+        e.stroke([v2(p.x - w, p.y - 0.02), v2(p.x - 0.3 * w, p.y + 0.03), v2(p.x + 0.4 * w, p.y + 0.02), v2(p.x + w, p.y - 0.01)], 1, 2.0, w * 110.0, 2.0, r.span(0.03, 0.08))
+    }
+}
+
+fn HvEasel.terraces(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    e.person(mut r, q, 0.62, 0.62, 0.23, v3(0.86, 0.42, 0.36), -1.0, (0.10, -0.34), 1)
+    e.person(mut r, q, -0.42, 1.02, 0.22, v3(0.40, 0.52, 0.74), 1.0, (0.16, 0.05), 1)
+    e.stroke(q.line([(-0.60, 1.17), (-0.42, 1.205), (-0.24, 1.17)]), 7, 1.4, 2.2, 1.4, 0.8)
+    for x in [-0.60f32, -0.24] { e.stroke(q.line([(x, 1.17), (x, 1.11)]), 27, 0.8, 0.8, 0.8, 0.7); e.stroke(q.line([(x - 0.03, 1.08), (x + 0.03, 1.08)]), 30, 7.0, 9.0, 7.0, 0.85) }
+    e.fall(mut r, q, 2.30, 0.06, 0.20, 3.4, 0.5)
+    let wall = v3(0.97, 0.90, 0.78)
+    e.piece(mut r, q, [(-1.62, 1.62), (-1.62, 1.90), (-1.10, 1.90), (-1.10, 1.62)], wall, 0.7)
+    e.piece(mut r, q, [(-1.10, 1.62), (-1.10, 1.90), (-0.90, 1.88), (-0.90, 1.62)], v3(0.74, 0.68, 0.80), 0.6)
+    e.piece(mut r, q, [(-1.76, 1.86), (-1.50, 2.20), (-1.06, 2.20), (-0.98, 1.87)], v3(0.86, 0.66, 0.42), 0.75)
+    e.piece(mut r, q, [(-1.06, 2.20), (-0.98, 1.87), (-0.80, 1.84)], v3(0.58, 0.44, 0.48), 0.6)
+    e.piece(mut r, q, [(-1.42, 1.62), (-1.42, 1.80), (-1.30, 1.80), (-1.30, 1.62)], v3(0.46, 0.36, 0.42), 0.5)
+    for i in 0..9 { let x = -1.68 + 0.09 * f(i); e.stroke(q.line([(x, 1.89), (x + 0.20, 2.17)]), 30, 0.8, 1.1, 0.6, 0.35) }
+    e.block(q.line([(-1.62, 1.60), (-1.62, 1.88), (-1.76, 1.86), (-1.50, 2.20), (-1.06, 2.20), (-0.80, 1.84), (-0.90, 1.86), (-0.90, 1.60)]))
+    e.limb(mut r, q, [(-1.98, 0.60), (-1.99, 1.05), (-1.90, 1.62)], 0.11, 0.05, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, q, [(-1.90, 1.90, 0.38), (-2.28, 1.74, 0.30), (-1.58, 2.16, 0.32), (-2.06, 2.24, 0.30), (-1.84, 2.46, 0.24)], HV_LEAF)
+    let steps: u64 = 9
+    for k in 0..steps {
+        let low = 1.80 * f(k) / f(steps) - 0.04
+        let high: f32 = 1.80 / f(steps)
+        let (a, b) = hv_step(low)
+        let (c, d) = hv_step(low + high)
+        if b - a < 0.3 { continue }
+        let foot = [q.at(mix(a, b, f(i) / 40.0), low - 0.075 * sin(PI * f(i) / 40.0)) for i in 0..41]
+        let edge = [q.at(mix(a, b, f(i) / 40.0), low + high * 0.50 - 0.075 * sin(PI * f(i) / 40.0)) for i in 0..41]
+        let back = [q.at(mix(c, d, f(i) / 40.0), low + high + 0.01 - 0.075 * sin(PI * f(i) / 40.0)) for i in 0..41]
+        let field = [edge[i] for i in 0..41]
+        for i in 0..41 { field.push(back[40 - i]) }
+        let wall = [foot[i] for i in 0..41]
+        for i in 0..41 { wall.push(edge[40 - i]) }
+        let h = q.hue(if k % 3 == 1 { v3(0.86, 0.95, 0.95) } else if k % 3 == 0 { v3(0.86, 0.90, 0.50) } else { v3(0.96, 0.91, 0.55) })
+        let m = Mix { a: hv_paint(h.x, h.y, h.z), b: hv_paint(h.x * 0.94, h.y, h.z * 0.96), rim: 0.4, wet: 0.0, run: 0.02, loose: 0.025, grain: 0.22, streak: 0.2, seed: 40 + k.to_u32() * 7 }
+        e.patch(field, m)
+        let w = q.hue(v3(0.70, 0.68, 0.45))
+        e.patch(wall, Mix { a: hv_paint(w.x, w.y, w.z), b: hv_paint(w.x * 0.86, w.y * 0.96, w.z), seed: m.seed + 3, ..m })
+        e.draw(mut r, edge, 29, 1.8, 0.60 - 0.25 * q.far)
+        e.draw(mut r, foot, 27, 1.5, 0.40 - 0.2 * q.far)
+        for i in 0..34 {
+            let u = f(i) / 34.0 + r.span(0.0, 0.03)
+            let on = q.at(mix(a, b, u), low + high * 0.52 - 0.075 * sin(PI * u))
+            if k % 3 != 1 { e.stroke([on, v2(on.x + 0.01, on.y + 0.05 * q.s)], 29, 1.5, 1.1, 0.5, 0.50) }
+            let under = q.at(mix(a, b, u), low + high * 0.36 - 0.075 * sin(PI * u))
+            if r.roll() < 0.6 { e.stroke([under, v2(under.x + 0.012, under.y - 0.045 * q.s)], 6, 1.2, 0.9, 0.4, 0.35) }
+        }
+    }
+    let shade: Vec<V2> = []
+    for i in 0..21 { let u = -1.30 + 3.8 * f(i) / 20.0; shade.push(q.at(u, hv_hill(u) + 0.02)) }
+    for i in 0..21 { let u = 2.5 - 3.4 * f(i) / 20.0; shade.push(q.at(u, hv_hill(u) * (0.30 - 0.28 * f(i) / 20.0))) }
+    let d = q.hue(v3(0.70, 0.76, 0.84))
+    e.patch(shade, Mix { a: hv_paint(d.x, d.y, d.z), b: hv_paint(d.x, d.y * 0.98, d.z), rim: 0.0, wet: 1.0, run: 0.16, loose: 0.1, seed: 21 })
+    let all: Vec<V2> = [q.at(-2.55, -0.045)]
+    for k in 0..steps { let low = 1.80 * f(k) / f(steps) - 0.04; let (a, _) = hv_step(low); all.push(q.at(a, low)); all.push(q.at(a, low + 0.10)) }
+    for k in 0..steps { let low = 1.80 * f(steps - 1 - k) / f(steps) - 0.04; let (_, b) = hv_step(low); all.push(q.at(b, low + 0.10)); all.push(q.at(b, low)) }
+    all.push(q.at(2.42, -0.045))
+    e.block(all)
+    for v in [(-2.45f32, 1.5f32, true), (-1.9, 0.8, true), (-0.6, 1.1, false), (1.1, 0.9, false), (1.85, 1.3, true), (0.4, 2.0, false)] { e.vine(mut r, q, v.0, -0.12, v.1, v.2) }
+    e.turf(mut r, q, 2.62, 2.48, 0.20)
+    e.rock(mut r, q, 2.50, 2.36, 2.9, -0.35)
+}
+fn hv_hill(u: f32) -> f32 { (1.70 * hv_bell(u, -1.25, 0.80) + 0.98 * hv_bell(u, -0.1, 1.00) + 0.46 * hv_bell(u, 1.2, 0.95)) * step(-2.60, -2.05, u) * step(2.50, 1.90, u) }
+
+fn hv_step(h: f32) -> (f32, f32) {
+    let a: f32 = -2.6
+    let b: f32 = 2.5
+    while a < b && hv_hill(a) < h { a += 0.02 }
+    while b > a && hv_hill(b) < h { b -= 0.02 }
+    (a, b)
+}
+
+fn HvEasel.house(mut e: HvEasel, mut r: Dice, q: HvSpot, x: f32, y: f32, w: f32, h: f32, deep: f32, roof: f32, wall: V3, tile: V3) {
+    let lean = 0.10 * w
+    let door = x + w * r.span(0.14, 0.24)
+    e.piece(mut r, q, [(door, y), (door, y + 0.50 * h), (door + 0.20 * w, y + 0.50 * h), (door + 0.20 * w, y)], v3(0.50, 0.36, 0.38), 0.5)
+    for k in 0..2 {
+        let wx = x + w * (0.52 + 0.24 * f(k))
+        e.piece(mut r, q, [(wx, y + 0.42 * h), (wx, y + 0.70 * h), (wx + 0.13 * w, y + 0.70 * h), (wx + 0.13 * w, y + 0.42 * h)], v3(0.46, 0.50, 0.64), 0.5)
+    }
+    e.piece(mut r, q, [(x, y), (x, y + h), (x + w, y + h), (x + w, y)], wall, 0.7)
+    e.piece(mut r, q, [(x + w, y), (x + w, y + h), (x + w + deep, y + h * 0.98), (x + w + deep, y)], wall.per(v3(0.76, 0.72, 0.86)), 0.6)
+    e.piece(mut r, q, [(x - lean, y + h - 0.03), (x + 0.16 * w, y + h + roof), (x + 0.94 * w, y + h + roof), (x + w + 0.4 * lean, y + h - 0.03)], tile, 0.75)
+    e.piece(mut r, q, [(x + 0.94 * w, y + h + roof), (x + w + 0.4 * lean, y + h - 0.03), (x + w + deep + lean, y + h - 0.05)], tile.per(v3(0.66, 0.62, 0.80)), 0.6)
+    for i in 0..5 { let u = 0.16 + 0.15 * f(i); e.stroke(q.line([(x + u * w, y + h + roof * 0.92), (x + (u * 1.06 - 0.05) * w, y + h + 0.02)]), 30, 0.8, 1.1, 0.5, 0.34) }
+    let cx = x + 0.66 * w
+    e.piece(mut r, q, [(cx, y + h + roof * 0.7), (cx, y + h + roof * 1.45), (cx + 0.11 * w, y + h + roof * 1.45), (cx + 0.11 * w, y + h + roof * 0.7)], v3(0.86, 0.66, 0.58), 0.6)
+    e.block(q.line([(x, y - 0.01), (x, y + h - 0.02), (x - lean, y + h - 0.03), (x + 0.16 * w, y + h + roof), (cx, y + h + roof), (cx, y + h + roof * 1.45), (cx + 0.11 * w, y + h + roof * 1.45), (cx + 0.11 * w, y + h + roof), (x + 0.94 * w, y + h + roof), (x + w + deep + lean, y + h - 0.05), (x + w + deep, y + h - 0.04), (x + w + deep, y - 0.01)]))
+}
+
+fn hv_hang(q: HvSpot, a: (f32, f32), b: (f32, f32), sag: f32) -> Vec<V2> {
+    [q.at(mix(a.0, b.0, f(i) / 24.0), mix(a.1, b.1, f(i) / 24.0) - sag * 4.0 * (f(i) / 24.0) * (1.0 - f(i) / 24.0)) for i in 0..25]
+}
+
+fn HvEasel.bridge(mut e: HvEasel, mut r: Dice, q: HvSpot, a: (f32, f32), b: (f32, f32), sag: f32) {
+    let low = hv_hang(q, a, b, sag)
+    let top = hv_hang(q, (a.0, a.1 + 0.16), (b.0, b.1 + 0.16), sag * 0.82)
+    e.stroke(low, 7, 2.4 * q.s, 2.4 * q.s, 2.4 * q.s, 0.80 - 0.35 * q.far)
+    e.stroke(top, 7, 1.1 * q.s, 1.1 * q.s, 1.1 * q.s, 0.75 - 0.35 * q.far)
+    for i in 1..24 {
+        let p = low[i]
+        e.stroke([v2(p.x - 0.022 * q.s, p.y - 0.006 * q.s), v2(p.x + 0.022 * q.s, p.y - 0.004 * q.s)], 30, 3.6 * q.s, 3.6 * q.s, 3.6 * q.s, 0.85 - 0.35 * q.far)
+        if i % 3 == 0 { e.stroke([p, top[i]], 7, 0.8 * q.s, 0.8 * q.s, 0.8 * q.s, 0.65 - 0.3 * q.far) }
+    }
+    for p in [a, b] { e.stroke(q.line([(p.0, p.1 - 0.02), (p.0, p.1 + 0.21)]), 7, 3.2 * q.s, 3.0 * q.s, 2.6 * q.s, 0.85 - 0.35 * q.far) }
+}
+
+fn HvEasel.washing(mut e: HvEasel, mut r: Dice, q: HvSpot, a: (f32, f32), b: (f32, f32), sag: f32) {
+    let line = hv_hang(q, a, b, sag)
+    let colors = [v3(0.98, 0.95, 0.90), v3(0.90, 0.46, 0.42), v3(0.98, 0.84, 0.52), v3(0.56, 0.72, 0.84), v3(0.98, 0.94, 0.90), v3(0.72, 0.60, 0.80), v3(0.62, 0.78, 0.66)]
+    let i: u64 = 2
+    let k = (r.roll() * 6.9).to_u64()
+    while i + 3 < 24 {
+        let p = line[i]
+        let o = line[i + 2]
+        let long = r.span(0.13, 0.24) * q.s
+        let blow = r.span(0.03, 0.09) * q.s
+        let c = q.hue(colors[k % 7])
+        let shape = [p, v2(p.x + blow * 0.4, p.y - long * 0.5), v2(p.x + blow, p.y - long), v2((p.x + o.x) * 0.5 + blow, p.y - long * 1.06), v2(o.x + blow * 1.2, o.y - long * 0.94), v2(o.x + blow * 0.4, o.y - long * 0.45), o]
+        e.patch(shape, Mix { a: hv_paint(c.x, c.y, c.z), b: hv_paint(c.x * 0.94, c.y * 0.94, c.z), rim: 0.4, wet: 0.0, run: 0.02, loose: 0.02, grain: 0.18, seed: r.seed() % 9000 })
+        let round = [shape[j % 7] for j in 0..8]
+        e.draw(mut r, round, 27, 1.5, 0.45 - 0.2 * q.far)
+        e.block(shape)
+        k += 1 + (r.roll() * 2.0).to_u64()
+        i += if r.roll() < 0.7 { 3 } else { 4 }
+    }
+    e.stroke(line, 27, 0.9 * q.s, 0.9 * q.s, 0.9 * q.s, 0.75 - 0.3 * q.far)
+}
+
+fn HvEasel.neighbors(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    e.person(mut r, q, -1.18, 0.20, 0.22, v3(0.92, 0.52, 0.40), 1.0, (0.20, 0.10), 0)
+    e.person(mut r, q, 1.42, 0.46, 0.21, v3(0.44, 0.60, 0.62), -1.0, (0.24, 0.18), 2)
+    e.bridge(mut r, q, (-1.62, 0.02), (-0.62, 0.72), 0.17)
+    e.bridge(mut r, q, (0.82, 0.72), (1.92, 0.30), 0.20)
+    e.bridge(mut r, q, (3.05, 0.30), (3.72, 1.12), 0.12)
+    e.washing(mut r, q, (-1.72, 0.98), (-0.40, 1.52), 0.12)
+    e.washing(mut r, q, (0.66, 1.55), (2.14, 1.10), 0.15)
+    for x in [0.06f32, 0.22] { e.stroke(hv_hang(q, (x, 0.70), (x + 0.06, -1.02), 0.0), 7, 1.0, 1.0, 1.0, 0.70 - 0.3 * q.far) }
+    for i in 0..15 { let y = 0.64 - 0.11 * f(i); let x = 0.06 + 0.06 * f(i) / 15.0; e.stroke(q.line([(x, y), (x + 0.16, y - 0.01)]), 30, 1.8, 1.8, 1.8, 0.75 - 0.3 * q.far) }
+    e.person(mut r, q, -0.10, -1.04, 0.20, v3(0.86, 0.72, 0.40), 1.0, (0.16, 0.22), 1)
+    for i in 0..5 { let x = 0.38 + 0.10 * f(i); e.stroke(q.line([(x, -1.04), (x + 0.02, -0.72)]), 30, 0.9, 0.9, 0.9, 0.7); for k in 0..5 { let y = -1.0 + 0.06 * f(k); let way = r.sway(0.05); e.stroke(q.line([(x, y), (x + way, y + 0.03)]), 29, 1.0, 5.0, 1.0, 0.65) } }
+    e.turf(mut r, HvSpot { y: q.y - 1.04 * q.s, x: q.x + 0.25 * q.s, ..q }, 0.62, 0.70, 0.12)
+    e.rock(mut r, HvSpot { y: q.y - 1.04 * q.s, x: q.x + 0.25 * q.s, ..q }, 0.58, 0.66, 0.85, 0.05)
+    e.house(mut r, q, -2.62, 0.0, 0.62, 0.44, 0.20, 0.34, v3(0.99, 0.88, 0.62), v3(0.84, 0.46, 0.40))
+    e.crown(mut r, q, [(-2.92, 0.12, 0.12), (-2.92, 0.30, 0.13), (-2.92, 0.48, 0.11), (-2.91, 0.65, 0.08), (-2.90, 0.79, 0.05)], HV_LEAF)
+    e.turf(mut r, HvSpot { x: q.x - 2.38 * q.s, ..q }, 0.80, 0.80, 0.14)
+    e.rock(mut r, HvSpot { x: q.x - 2.38 * q.s, ..q }, 0.76, 0.76, 1.25, 0.10)
+    let b = HvSpot { x: q.x + 0.10 * q.s, y: q.y + 0.72 * q.s, ..q }
+    e.house(mut r, b, -0.46, 0.0, 0.50, 0.74, 0.22, 0.36, v3(0.98, 0.93, 0.88), v3(0.54, 0.62, 0.72))
+    e.limb(mut r, b, [(0.48, 0.0), (0.50, 0.30), (0.46, 0.55)], 0.07, 0.03, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, b, [(0.46, 0.66, 0.20), (0.30, 0.60, 0.14), (0.62, 0.76, 0.14)], HV_BLOOM)
+    e.turf(mut r, b, 0.76, 0.76, 0.14)
+    e.vine(mut r, b, -0.60, -0.1, 0.9, true)
+    e.rock(mut r, b, 0.72, 0.72, 1.45, -0.12)
+    let c = HvSpot { x: q.x + 2.48 * q.s, y: q.y + 0.30 * q.s, ..q }
+    e.house(mut r, c, -0.36, 0.0, 0.56, 0.40, 0.20, 0.46, v3(0.96, 0.78, 0.72), v3(0.62, 0.56, 0.70))
+    e.turf(mut r, c, 0.62, 0.64, 0.13)
+    e.vine(mut r, c, 0.46, -0.1, 1.1, true)
+    e.rock(mut r, c, 0.58, 0.60, 1.15, -0.05)
+    let d = HvSpot { x: q.x + 4.12 * q.s, y: q.y + 1.12 * q.s, ..q }
+    e.stroke(d.line([(-0.22, 0.10), (0.06, 0.10)]), 30, 3.0, 3.0, 3.0, 0.8)
+    for x in [-0.20f32, 0.04] { e.stroke(d.line([(x, 0.0), (x, 0.10)]), 30, 1.8, 1.8, 1.8, 0.8) }
+    e.limb(mut r, d, [(0.18, 0.0), (0.16, 0.34), (0.04, 0.62)], 0.08, 0.03, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, d, [(0.02, 0.74, 0.24), (-0.24, 0.66, 0.16), (0.26, 0.78, 0.18)], HV_GOLD)
+    e.turf(mut r, d, 0.44, 0.44, 0.12)
+    e.rock(mut r, d, 0.40, 0.40, 0.9, 0.04)
+}
+
+fn HvEasel.old_tree(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let seat = (3.36f32, -0.12f32)
+    for x in [-0.07f32, 0.07] { e.stroke(q.line([(2.74 + x, 1.98), (seat.0 + x, seat.1 + 0.10)]), 7, 1.1, 1.1, 1.1, 0.80) }
+    e.stroke(q.line([(seat.0 - 0.13, seat.1 + 0.10), (seat.0 + 0.13, seat.1 + 0.07)]), 7, 4.0, 4.0, 4.0, 0.85)
+    e.solid(mut r, q, [(seat.0 - 0.08, seat.1 + 0.11), (seat.0 - 0.05, seat.1 + 0.30), (seat.0 + 0.05, seat.1 + 0.32), (seat.0 + 0.10, seat.1 + 0.10)], v3(0.90, 0.46, 0.42), 0.6)
+    e.stroke(q.line([(seat.0 + 0.06, seat.1 + 0.11), (seat.0 + 0.20, seat.1 + 0.10), (seat.0 + 0.31, seat.1 + 0.02)]), 11, 3.0, 2.6, 2.0, 0.85)
+    for x in [-0.07f32, 0.07] { e.stroke(q.line([(seat.0, seat.1 + 0.27), (seat.0 + x * 1.3 - 0.03, seat.1 + 0.33), (seat.0 + x - 0.045, seat.1 + 0.42)]), 26, 2.2, 1.8, 1.8, 0.9) }
+    let head = q.at(seat.0 - 0.02, seat.1 + 0.385)
+    e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 26, 8.4, 9.0, 8.4, 0.95)
+    e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 30, 7.4, 8.0, 7.4, 0.30)
+    e.stroke([v2(head.x + 0.02, head.y + 0.03), v2(head.x - 0.05, head.y + 0.02), v2(head.x - 0.16, head.y - 0.03)], 7, 3.0, 4.6, 0.8, 0.85)
+    e.person(mut r, q, -0.96, 0.02, 0.24, v3(0.46, 0.58, 0.74), 1.0, (0.18, -0.10), 0)
+    let near = dice(9)
+    e.crown(mut near, q, [(2.86, 2.16, 0.27), (-2.08, 2.06, 0.27), (-0.58, 2.76, 0.30), (0.98, 2.78, 0.29), (2.00, 2.52, 0.24), (-1.70, 2.42, 0.23)], HV_LEAF)
+    let hollow = q.line([(-0.16, 0.36), (-0.13, 0.60), (-0.03, 0.70), (0.08, 0.58), (0.10, 0.34), (-0.02, 0.28)])
+    e.patch(hollow, Mix { a: hv_paint(0.30, 0.24, 0.34), b: hv_paint(0.24, 0.21, 0.34), rim: 0.3, wet: 0.0, run: 0.02, loose: 0.04, seed: 77 })
+    e.block(hollow)
+    let wood: Vec<HvPuff> = []
+    hv_bough(mut wood, q, [(0.02, -0.10), (-0.05, 0.50), (0.04, 1.05), (-0.04, 1.50)], 1.02, 0.52, 0.20)
+    hv_bough(mut wood, q, [(0.12, 0.80), (0.56, 1.44), (1.40, 1.74), (2.24, 1.90), (2.98, 2.12)], 0.46, 0.06, 0.12)
+    hv_bough(mut wood, q, [(-0.14, 0.80), (-0.60, 1.50), (-1.40, 1.86), (-2.16, 1.98)], 0.44, 0.06, 0.10)
+    hv_bough(mut wood, q, [(-0.05, 1.10), (-0.20, 1.86), (-0.60, 2.80)], 0.42, 0.10, 0.02)
+    hv_bough(mut wood, q, [(0.05, 1.10), (0.42, 1.96), (0.98, 2.80)], 0.38, 0.09, 0.04)
+    hv_bough(mut wood, q, [(1.30, 1.70), (1.62, 2.20), (2.02, 2.52)], 0.17, 0.05, 0.10)
+    hv_bough(mut wood, q, [(-1.16, 1.78), (-1.42, 2.20), (-1.72, 2.40)], 0.16, 0.05, 0.08)
+    hv_bough(mut wood, q, [(-0.24, 0.34), (-0.66, 0.08), (-1.12, -0.02), (-1.40, -0.36), (-1.46, -0.90)], 0.32, 0.05, 0.34)
+    hv_bough(mut wood, q, [(0.24, 0.34), (0.68, 0.07), (1.10, -0.06), (1.32, -0.52), (1.24, -1.20)], 0.30, 0.05, 0.36)
+    hv_bough(mut wood, q, [(-0.05, 0.20), (-0.30, -0.16), (-0.40, -0.92), (-0.28, -1.70)], 0.30, 0.04, 0.44)
+    hv_bough(mut wood, q, [(0.12, 0.10), (0.36, -0.20), (0.44, -0.80), (0.58, -1.30)], 0.22, 0.04, 0.42)
+    e.wood(mut r, q, wood, 0.46)
+    for i in 0..34 { let u = r.span(-0.36, 0.38); let y = r.span(0.0, 1.05); let a = r.sway(0.05); let b = r.sway(0.07); e.draw(mut r, q.line([(u, y), (u + a, y + 0.14), (u + b, y + 0.30)]), 27, 1.5, 0.42) }
+    e.crown(mut r, q, [(-0.2, 3.36, 0.62), (0.62, 3.30, 0.58), (-0.98, 2.98, 0.54), (1.30, 2.96, 0.52), (0.2, 2.86, 0.50), (-1.62, 2.46, 0.46), (-2.24, 2.12, 0.36), (1.98, 2.58, 0.46), (2.62, 2.28, 0.34), (3.02, 2.18, 0.22), (-0.62, 2.46, 0.38), (0.98, 2.44, 0.36), (0.14, 3.78, 0.40)], HV_LEAF)
+    for v in [(-1.9f32, 1.2f32), (-0.9, 0.9), (0.7, 1.4), (1.7, 1.0)] { e.vine(mut r, q, v.0, -0.1, v.1, true) }
+    for v in [(-1.3f32, 1.9f32), (0.1, 2.4), (0.9, 1.7), (0.4, 2.0)] { e.vine(mut r, q, v.0, -0.5, v.1, false) }
+    e.turf(mut r, q, 2.10, 2.00, 0.18)
+    e.rock(mut r, q, 2.02, 1.92, 2.5, 0.12)
+}
+
+fn HvEasel.aqueduct(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let stone = v3(0.95, 0.84, 0.70)
+    let dim = v3(0.70, 0.63, 0.74)
+    let top: f32 = 2.02
+    e.fall(mut r, q, 1.86, top - 0.02, 0.18, 3.6, 0.55)
+    let span: f32 = 1.02
+    let foot = [-2.18f32, -1.16, -0.14, 0.88, 1.90]
+    for k in 0..4 {
+        let a = foot[k]
+        let b = foot[k + 1]
+        let last = k == 3
+        let whole: u64 = if last { 9 } else { 13 }
+        let arc: Vec<(f32, f32)> = []
+        for i in 0..13 { let w = PI * (1.0 - f(i) / 12.0); arc.push(((a + b) * 0.5 + cos(w) * (span * 0.5 - 0.13), 1.18 + sin(w) * (span * 0.5 - 0.13))) }
+        let side = if k == 0 { a - 0.18 } else { a }
+        let line: Vec<(f32, f32)> = [(side, top - 0.16), (side, 1.18)]
+        for i in 0..whole { line.push(arc[i]) }
+        if last { line.push((b - 0.16, 1.62)); line.push((b - 0.10, top - 0.16)) } else { line.push((b, 1.18)); line.push((b, top - 0.16)) }
+        e.piece(mut r, q, line, stone, 0.0)
+        let inner: Vec<(f32, f32)> = []
+        for i in 5..whole { inner.push(arc[i]) }
+        let n = inner.len()
+        for i in 0..n { let p = inner[n - 1 - i]; inner.push((p.0 - 0.10 * f(n - 1 - i) / f(n), p.1 - 0.02)) }
+        if !last { e.piece(mut r, q, inner, dim, 0.0) }
+        e.draw(mut r, q.line(arc), 27, 2.0, 0.55 - 0.25 * q.far)
+        for i in 0..whole - 1 { let w = PI * (1.0 - (f(i) + 0.5) / 12.0); let c = (a + b) * 0.5; e.stroke(q.line([(c + cos(w) * (span * 0.5 - 0.12), 1.18 + sin(w) * (span * 0.5 - 0.12)), (c + cos(w) * (span * 0.5 - 0.02), 1.18 + sin(w) * (span * 0.5 - 0.02))]), 27, 0.9, 0.9, 0.7, 0.42) }
+    }
+    for k in 0..4 {
+        let a = foot[k]
+        let w = if k == 0 { 0.13 } else { 0.13 }
+        e.piece(mut r, q, [(a - w, -0.04), (a - w * 0.86, 1.18), (a + w * 0.20, 1.18), (a + w * 0.30, -0.04)], stone, 0.55)
+        e.piece(mut r, q, [(a + w * 0.30, -0.04), (a + w * 0.20, 1.18), (a + w * 0.86, 1.18), (a + w, -0.04)], stone.per(dim), 0.45)
+        e.piece(mut r, q, [(a - w * 1.2, 1.10), (a - w * 1.2, 1.18), (a + w * 1.2, 1.18), (a + w * 1.2, 1.10)], stone.per(v3(0.94, 0.92, 0.94)), 0.5)
+        for i in 0..7 { let y = 0.12 + 0.15 * f(i); let u = r.sway(0.07); e.stroke(q.line([(a + u - 0.05, y), (a + u + 0.05, y + 0.005)]), 27, 0.8, 0.9, 0.6, 0.34) }
+        e.block(q.line([(a - w, -0.04), (a - w, 1.18), (a + w, 1.18), (a + w, -0.04)]))
+    }
+    e.piece(mut r, q, [(-2.36, top - 0.16), (-2.36, top + 0.08), (1.62, top + 0.08), (1.70, top + 0.02), (1.82, top - 0.02), (1.80, top - 0.16)], stone, 0.6)
+    e.piece(mut r, q, [(-2.40, top - 0.18), (-2.40, top - 0.13), (1.80, top - 0.13), (1.80, top - 0.18)], stone.per(dim), 0.5)
+    for i in 0..30 { let x = r.span(-2.3, 1.7); let y = top - 0.10 + 0.15 * r.roll(); e.stroke(q.line([(x, y), (x + r.span(0.05, 0.14), y + 0.004)]), 27, 0.7, 0.9, 0.6, 0.34) }
+    for i in 0..18 { let x = r.span(-2.3, 1.6); let y = if r.roll() < 0.6 { top + 0.08 } else { top - 0.18 }; let h = r.span(0.04, 0.12); let lean = r.sway(0.05); e.stroke(q.line([(x, y), (x + lean, y + h)]), 29, 1.8, 1.4, 0.5, 0.6) }
+    let all: Vec<(f32, f32)> = [(-2.36, 1.18), (-2.40, top - 0.18), (-2.36, top + 0.08), (1.62, top + 0.08), (1.82, top - 0.02), (1.78, 1.66)]
+    for k in 0..4 { let kk = 3 - k; for i in 0..13 { if kk == 3 && i < 4 { continue }; let w = PI * f(i) / 12.0; all.push(((foot[kk] + foot[kk + 1]) * 0.5 + cos(w) * (span * 0.5 - 0.13), 1.18 + sin(w) * (span * 0.5 - 0.13))) } }
+    e.block(q.line(all))
+    e.piece(mut r, q, [(1.42, -0.02), (1.46, 0.22), (1.74, 0.26), (1.80, -0.02)], stone, 0.6)
+    e.piece(mut r, q, [(1.18, -0.02), (1.16, 0.12), (1.34, 0.15), (1.38, -0.02)], stone.per(dim), 0.6)
+    e.block(q.line([(1.18, -0.02), (1.16, 0.12), (1.34, 0.15), (1.37, 0.0), (1.42, 0.0), (1.46, 0.22), (1.74, 0.26), (1.80, -0.02)]))
+    for v in [(-2.28f32, 1.86f32, 1.0f32), (-1.10, 1.84, 0.7), (0.90, 1.84, 0.9), (1.66, 1.92, 0.8)] { e.vine(mut r, q, v.0, v.1, v.2, true) }
+    e.crown(mut r, q, [(-0.62, 0.14, 0.15), (-0.62, 0.38, 0.18), (-0.61, 0.66, 0.17), (-0.60, 0.92, 0.13), (-0.59, 1.13, 0.09), (-0.59, 1.28, 0.05)], HV_LEAF)
+    e.crown(mut r, q, [(0.40, 0.11, 0.12), (0.40, 0.29, 0.14), (0.41, 0.49, 0.12), (0.41, 0.66, 0.08), (0.42, 0.79, 0.05)], HV_LEAF)
+    for v in [(-2.2f32, 1.1f32), (0.2, 1.3), (1.7, 0.9)] { e.vine(mut r, q, v.0, -0.1, v.1, true) }
+    e.turf(mut r, q, 2.52, 2.10, 0.17)
+    e.rock(mut r, q, 2.44, 2.02, 2.4, -0.5)
+}
+
+fn HvEasel.halt(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let end: f32 = 3.72
+    e.stroke(q.line([(-2.0, 0.13), (0.6, 0.13), (2.4, 0.13), (3.3, 0.14), (end, 0.17)]), 8, 2.6, 2.6, 1.6, 0.9)
+    e.stroke(q.line([(-2.0, 0.09), (0.6, 0.09), (2.4, 0.09), (3.2, 0.095), (3.56, 0.08)]), 27, 2.0, 2.0, 1.4, 0.8)
+    for i in 0..44 { let x = -1.98 + 0.127 * f(i); if x > 3.46 { continue }; e.stroke(q.line([(x - 0.035, 0.075), (x + 0.035, 0.07)]), 7, 3.4, 3.4, 3.4, 0.8) }
+    for i in 0..5 {
+        let x = 2.16 + 0.32 * f(i)
+        let low = -0.62 + 0.30 * f(i)
+        if low > 0.02 { continue }
+        for w in [-0.05f32, 0.05] { e.stroke(q.line([(1.96 + 0.10 * f(i), low - 0.10), (x + w, 0.06)]), 7, 2.2, 2.2, 2.2, 0.75) }
+    }
+    e.stroke(q.line([(1.98, -0.34), (2.62, 0.0)]), 7, 1.6, 1.6, 1.6, 0.7)
+    e.person(mut r, q, -0.18, 0.24, 0.26, v3(0.44, 0.52, 0.72), 1.0, (0.10, -0.32), 0)
+    e.piece(mut r, q, [(-0.02, 0.24), (-0.02, 0.34), (0.13, 0.34), (0.13, 0.24)], v3(0.80, 0.52, 0.36), 0.7)
+    e.stroke(q.line([(-0.74, 0.36), (-0.40, 0.36)]), 30, 3.0, 3.0, 3.0, 0.8)
+    for x in [-0.72f32, -0.42] { e.stroke(q.line([(x, 0.24), (x, 0.36)]), 30, 1.8, 1.8, 1.8, 0.8) }
+    e.piece(mut r, q, [(-1.72, 0.0), (-1.72, 0.24), (0.52, 0.24), (0.52, 0.0)], v3(0.90, 0.80, 0.72), 0.7)
+    e.piece(mut r, q, [(-1.76, 0.21), (-1.76, 0.26), (0.56, 0.26), (0.56, 0.21)], v3(0.98, 0.93, 0.86), 0.6)
+    e.block(q.line([(-1.72, 0.0), (-1.76, 0.21), (-1.76, 0.26), (0.56, 0.26), (0.56, 0.21), (0.52, 0.0)]))
+    let round = [q.at(-0.02 + 0.085 * cos(TAU * f(i) / 16.0), 0.86 + 0.085 * sin(TAU * f(i) / 16.0)) for i in 0..16]
+    e.patch(round, Mix { a: hv_paint(0.99, 0.95, 0.86), b: hv_paint(0.99, 0.95, 0.86), rim: 0.5, wet: 0.0, run: 0.02, loose: 0.0, seed: 3 })
+    e.stroke([q.at(-0.02 + 0.085 * cos(TAU * f(i) / 20.0), 0.86 + 0.085 * sin(TAU * f(i) / 20.0)) for i in 0..21], 8, 1.7, 1.7, 1.7, 0.85)
+    e.stroke(q.line([(-0.02, 0.92), (-0.02, 0.86), (0.03, 0.83)]), 8, 1.0, 1.0, 0.8, 0.9)
+    e.block(round)
+    for x in [-1.50f32, -0.98, -0.36, 0.22] { e.stroke(q.line([(x, 0.25), (x, 1.02)]), 30, 3.0, 2.6, 3.0, 0.85); e.stroke(q.line([(x, 0.90), (x + 0.10, 1.02)]), 30, 1.8, 1.6, 1.4, 0.8); e.stroke(q.line([(x, 0.90), (x - 0.10, 1.02)]), 30, 1.8, 1.6, 1.4, 0.8) }
+    e.piece(mut r, q, [(-1.82, 1.02), (-1.62, 1.30), (0.34, 1.30), (0.54, 1.02)], v3(0.48, 0.66, 0.66), 0.75)
+    e.piece(mut r, q, [(-0.30, 1.02), (0.34, 1.30), (0.54, 1.02)], v3(0.70, 0.68, 0.82), 0.0)
+    for i in 0..27 { let x = -1.80 + 0.087 * f(i); e.stroke(q.line([(x, 1.025), (x + 0.043, 0.965), (x + 0.087, 1.025)]), 1, 1.2, 2.2, 1.2, 0.85); if i % 2 == 0 { e.stroke(q.line([(x + 0.05, 1.05), (x + 0.05 + (0.24 - 0.017 * f(i)) * 0.6, 1.27)]), 27, 0.8, 0.9, 0.7, 0.3) } }
+    e.block(q.line([(-1.82, 1.02), (-1.62, 1.30), (0.34, 1.30), (0.54, 1.02)]))
+    e.stroke(q.line([(1.14, 0.0), (1.14, 1.42)]), 8, 3.0, 2.4, 2.2, 0.85)
+    e.solid(mut r, q, [(1.12, 1.28), (1.10, 1.38), (1.52, 1.56), (1.56, 1.46)], v3(0.90, 0.38, 0.34), 0.7)
+    e.stroke(q.line([(1.40, 1.40), (1.36, 1.49)]), 1, 4.0, 4.0, 4.0, 0.95)
+    e.stroke(q.line([(1.14, 1.42), (1.14, 1.50)]), 3, 3.4, 4.4, 1.0, 0.9)
+    for i in 0..7 { let x = -2.06 + 0.07 * f(i); let h = r.span(0.28, 0.52); e.stroke(q.line([(x, 0.0), (x + r.sway(0.03), h)]), 29, 1.6, 1.3, 0.8, 0.7); for k in 0..5 { let y = h * (0.45 + 0.13 * f(k)); let way = r.sway(0.03); e.stroke(q.line([(x + way, y), (x + way + 0.012, y)]), if i % 3 == 0 { 13 } else if i % 3 == 1 { 23 } else { 1 }, 4.4 - 0.5 * f(k), 5.0 - 0.6 * f(k), 4.0 - 0.5 * f(k), 0.85) } }
+    e.limb(mut r, q, [(0.84, 0.0), (0.86, 0.40), (0.80, 0.80)], 0.07, 0.035, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, q, [(0.80, 0.96, 0.26), (0.58, 0.86, 0.18), (1.00, 1.06, 0.18), (0.76, 1.20, 0.17)], HV_BLOOM)
+    for v in [(-2.0f32, 1.3f32, true), (-0.9, 1.0, false), (0.5, 1.6, false), (1.6, 1.2, true)] { e.vine(mut r, q, v.0, -0.12, v.1, v.2) }
+    e.turf(mut r, q, 2.24, 2.06, 0.16)
+    e.rock(mut r, q, 2.16, 1.98, 2.3, 0.35)
+}
+
+fn HvEasel.stones(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let way = [(0.0f32, 0.0f32, 0.46f32), (0.98, 0.34, 0.40), (1.78, 0.82, 0.36), (2.62, 1.10, 0.34), (3.30, 1.62, 0.30), (4.06, 1.98, 0.28), (4.66, 2.50, 0.26), (5.34, 2.86, 0.24)]
+    e.person(mut r, q, 2.24, 1.28, 0.23, v3(0.94, 0.66, 0.36), 1.0, (0.26, 0.20), 2)
+    e.person(mut r, q, 1.00, 0.36, 0.24, v3(0.52, 0.64, 0.50), 1.0, (0.14, -0.22), 1)
+    e.stroke(q.line([(1.10, 0.46), (1.15, 0.44), (1.20, 0.46)]), 30, 3.0, 9.0, 3.0, 0.85)
+    for i in 0..way.len() {
+        let p = way[i]
+        let o = HvSpot { x: q.x + p.0 * q.s, y: q.y + p.1 * q.s, s: q.s, far: min(q.far + 0.045 * f(i), 0.8) }
+        let long = p.2 * r.span(1.0, 1.9)
+        let root = p.2 * r.span(1.4, 2.4)
+        let deep = p.2 * r.span(1.0, 1.6)
+        if i % 2 == 0 { e.vine(mut r, o, p.2 * 0.5, -0.05, long, true) }
+        e.vine(mut r, o, -p.2 * 0.3, -0.1, root, false)
+        e.turf(mut r, o, p.2, p.2 * 0.96, 0.09)
+        let tip = r.sway(0.3) * p.2
+        e.rock(mut r, o, p.2 * 0.92, p.2 * 0.90, deep, tip)
+    }
+    let g = HvSpot { x: q.x + 6.30 * q.s, y: q.y + 3.36 * q.s, s: q.s, far: q.far + 0.30 }
+    e.piece(mut r, g, [(-0.10, 0.0), (-0.10, 0.52), (0.02, 0.60), (0.02, -0.02)], v3(0.40, 0.58, 0.62), 0.7)
+    for i in 0..3 { let y = 0.12 + 0.16 * f(i); e.stroke(g.line([(-0.10, y), (0.02, y)]), 27, 0.8, 0.8, 0.8, 0.5) }
+    let arch: Vec<(f32, f32, f32)> = []
+    for i in 0..15 { let w = PI * f(i) / 14.0; let up = if i < 3 || i > 11 { 0.0 } else { 0.0 }; arch.push((0.25 * cos(w), 0.44 + 0.27 * sin(w) + up, 0.075)) }
+    for i in 0..5 { arch.push((0.25, 0.44 - 0.10 * f(i), 0.07)); arch.push((-0.25, 0.44 - 0.10 * f(i), 0.07)) }
+    e.crown(mut r, g, arch, HV_BLOOM)
+    e.turf(mut r, g, 0.52, 0.50, 0.10)
+    e.rock(mut r, g, 0.48, 0.46, 0.9, 0.05)
+}
+
+fn HvEasel.orchard(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    for b in [(-2.06f32, 1.30f32), (2.10, 2.55)] {
+        e.stroke(q.line([(b.0, 0.46), (b.0, -b.1 + 0.16)]), 7, 1.0, 1.0, 1.0, 0.80)
+        for w in [-0.10f32, 0.10] { e.stroke(q.line([(b.0, -b.1 + 0.18), (b.0 + w, -b.1)]), 7, 0.8, 0.8, 0.8, 0.75) }
+        for k in 0..6 { let x = b.0 - 0.08 + 0.032 * f(k); let y = -b.1 + 0.015 + 0.022 * r.roll(); e.stroke(q.line([(x, y), (x + 0.012, y)]), if k % 3 == 2 { 13 } else { 3 }, 7.0, 7.4, 7.0, 0.95) }
+        e.piece(mut r, q, [(b.0 - 0.12, -b.1), (b.0 - 0.085, -b.1 - 0.13), (b.0 + 0.085, -b.1 - 0.13), (b.0 + 0.12, -b.1)], v3(0.80, 0.60, 0.38), 0.75)
+        for k in 0..3 { let y = -b.1 - 0.035 - 0.032 * f(k); e.stroke(q.line([(b.0 - 0.11, y), (b.0 + 0.11, y)]), 7, 0.7, 0.8, 0.7, 0.5) }
+        e.block(q.line([(b.0 - 0.12, -b.1 + 0.03), (b.0 - 0.085, -b.1 - 0.13), (b.0 + 0.085, -b.1 - 0.13), (b.0 + 0.12, -b.1 + 0.03)]))
+        let in_: f32 = if b.0 < 0.0 { 0.34 } else { -0.34 }
+        e.stroke(q.line([(b.0 + in_, 0.02), (b.0 + in_ * 0.9, 0.36), (b.0, 0.47)]), 7, 3.2, 2.8, 2.2, 0.85)
+        e.stroke(q.line([(b.0 + in_ * 1.25, 0.0), (b.0 + in_ * 0.9, 0.36)]), 7, 2.0, 2.0, 2.0, 0.8)
+        let wheel = [q.at(b.0 + 0.045 * cos(TAU * f(i) / 12.0), 0.47 + 0.045 * sin(TAU * f(i) / 12.0)) for i in 0..13]
+        e.stroke(wheel, 8, 1.2, 1.2, 1.2, 0.85)
+    }
+    e.person(mut r, q, 1.52, 0.04, 0.25, v3(0.40, 0.56, 0.62), 1.0, (0.26, 0.06), 0)
+    e.person(mut r, q, -1.44, 0.04, 0.24, v3(0.88, 0.56, 0.42), -1.0, (0.22, 0.04), 1)
+    for x in [0.42f32, 0.56] { e.stroke(q.line([(x, 0.0), (x - 0.12, 0.88)]), 30, 1.8, 1.6, 1.4, 0.8) }
+    for i in 0..8 { let y = 0.08 + 0.10 * f(i); let x = 0.42 - 0.12 * y / 0.88; e.stroke(q.line([(x, y), (x + 0.14, y)]), 30, 1.3, 1.3, 1.3, 0.75) }
+    e.person(mut r, q, 0.40, 0.46, 0.24, v3(0.94, 0.80, 0.50), -1.0, (0.18, 0.30), 0)
+    for k in 0..5 {
+        let x = -1.62 + 0.80 * f(k) + r.sway(0.07)
+        let h = r.span(0.44, 0.60)
+        let lean = r.sway(0.08)
+        let w = r.span(0.30, 0.38)
+        for i in 0..11 { let a = r.sway(0.9) * w * 1.25; let b = r.sway(0.60) * w; e.stroke(q.line([(x + lean + a, h + 0.24 + b), (x + lean + a + 0.012, h + 0.24 + b)]), if r.roll() < 0.7 { 3 } else { 23 }, 5.6, 6.2, 5.6, 0.95) }
+        let wood: Vec<HvPuff> = []
+        hv_bough(mut wood, q, [(x, -0.03), (x + lean * 0.4, h * 0.5), (x + lean, h)], 0.13, 0.08, 0.1)
+        hv_bough(mut wood, q, [(x + lean * 0.5, h * 0.55), (x + lean - 0.14, h * 0.95)], 0.07, 0.04, 0.1)
+        hv_bough(mut wood, q, [(x + lean * 0.5, h * 0.60), (x + lean + 0.15, h * 1.0)], 0.07, 0.04, 0.1)
+        e.wood(mut r, q, wood, 0.16)
+        e.crown(mut r, q, [(x + lean, h + 0.26, w * 0.82), (x + lean - w * 0.72, h + 0.16, w * 0.56), (x + lean + w * 0.74, h + 0.18, w * 0.54), (x + lean + w * 0.10, h + 0.26 + w * 0.62, w * 0.52)], HV_LEAF)
+    }
+    for v in [(-1.2f32, 1.3f32, true), (0.3, 1.7, false), (1.1, 1.0, true), (-0.5, 1.5, false)] { e.vine(mut r, q, v.0, -0.12, v.1, v.2) }
+    e.turf(mut r, q, 2.02, 2.02, 0.16)
+    e.rock(mut r, q, 1.94, 1.94, 2.2, -0.4)
+}
+
+fn HvEasel.anglers(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let coats = [v3(0.90, 0.48, 0.40), v3(0.44, 0.58, 0.74), v3(0.95, 0.80, 0.46), v3(0.56, 0.68, 0.54), v3(0.72, 0.58, 0.76)]
+    let p: Vec<HvPuff> = []
+    let c = q.at(3.02, -0.86)
+    hv_layer(mut r, mut p, c.x, c.y, 0.62 * q.s, 0.17 * q.s)
+    e.model(mut r, p, HvMood { size: 0.16 * q.s, each: 0.012, loose: 0.03, far: q.far, pencil: 0.0 }, HV_CLOUD)
+    for k in 0..5 {
+        let x = -1.05 + 0.58 * f(k) + r.sway(0.06)
+        let sit = 0.10
+        for w in [0.0f32, 0.05] { e.stroke(q.line([(x + w, sit - 0.04), (x + 0.13 + w, sit - 0.05), (x + 0.15 + w, sit - 0.21)]), 11, 3.2, 3.0, 2.4, 0.85) }
+        e.piece(mut r, q, [(x - 0.07, sit - 0.06), (x - 0.06, sit + 0.12), (x + 0.02, sit + 0.16), (x + 0.08, sit + 0.09), (x + 0.07, sit - 0.06)], coats[k], 0.6)
+        let tip = (x + 0.74 + 0.05 * f(k), sit + 0.62 + r.sway(0.08))
+        e.stroke(q.line([(x + 0.02, sit + 0.10), (x + 0.10, sit + 0.05), (x + 0.17, sit + 0.10)]), 11, 2.4, 2.2, 1.8, 0.85)
+        e.stroke(q.line([(x + 0.10, sit + 0.04), (x + 0.42, sit + 0.36), tip]), 7, 1.9, 1.3, 0.6, 0.90)
+        let head = q.at(x + 0.03, sit + 0.215)
+        e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 26, 8.0, 8.4, 8.0, 0.95)
+        e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 30, 7.0, 7.4, 7.0, 0.32)
+        e.stroke(q.line([(x - 0.045, sit + 0.235), (x + 0.02, sit + 0.265), (x + 0.10, sit + 0.225)]), if k % 2 == 0 { 3 } else { 7 }, 1.6, 6.6, 1.4, 0.9)
+        let down: f32 = if k == 4 { -0.76 } else { -1.3 - 0.35 * f((k * 7) % 4) }
+        let low = (if k == 4 { 3.02 } else { tip.0 + 0.05 }, down)
+        e.stroke(hv_hang(HvSpot { x: q.x, y: q.y, s: q.s, far: 0.0 }, tip, low, 0.0), 27, 0.9, 0.9, 0.9, 0.75)
+        if k != 4 { e.stroke(q.line([(low.0, low.1 + 0.03), (low.0, low.1 - 0.02)]), 13, 2.6, 3.0, 1.6, 0.9) }
+    }
+    e.piece(mut r, q, [(-2.10, 0.02), (-1.98, 0.24), (-1.60, 0.33), (-1.26, 0.24), (-1.16, 0.02)], v3(0.50, 0.70, 0.72), 0.75)
+    for i in 0..3 { let k = 0.30 + 0.24 * f(i); e.stroke(q.line([(-2.06 + 0.10 * k, 0.02 + 0.24 * k), (-1.62, 0.10 + 0.26 * k), (-1.20 - 0.10 * k, 0.02 + 0.24 * k)]), 27, 0.8, 0.9, 0.8, 0.45) }
+    e.block(q.line([(-2.10, 0.02), (-1.98, 0.24), (-1.60, 0.33), (-1.26, 0.24), (-1.16, 0.02)]))
+    e.limb(mut r, q, [(-2.36, 0.0), (-2.40, 0.62), (-2.24, 1.20)], 0.10, 0.04, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, q, [(-2.20, 1.34, 0.30), (-2.52, 1.24, 0.24), (-1.88, 1.42, 0.24), (-2.26, 1.62, 0.20), (-1.62, 1.34, 0.15)], HV_GOLD)
+    for v in [(-2.3f32, 1.2f32, true), (-0.8, 1.5, false), (0.9, 1.1, true)] { e.vine(mut r, q, v.0, -0.12, v.1, v.2) }
+    e.turf(mut r, q, 2.70, 1.52, 0.15)
+    e.rock(mut r, q, 2.62, 1.44, 2.2, -0.9)
+}
+
+fn HvEasel.wind_harp(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    e.stroke(q.line([(-0.98, 0.07), (-0.80, 0.09), (-0.62, 0.06)]), 28, 5.0, 7.0, 4.0, 0.85)
+    e.stroke(q.line([(-0.62, 0.06), (-0.50, 0.15), (-0.40, 0.03)]), 11, 3.4, 3.0, 2.4, 0.85)
+    let head = q.at(-1.05, 0.10)
+    e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 26, 7.6, 8.0, 7.6, 0.95)
+    e.stroke([v2(head.x - 0.012, head.y + 0.015), v2(head.x + 0.004, head.y + 0.02)], 7, 5.0, 6.0, 3.0, 0.85)
+    for k in 0..4 {
+        let y = 2.96 - 0.10 * f(k)
+        let long = r.span(0.8, 1.5)
+        let wave = r.roll() * 6.0
+        let line = [q.at(0.92 + long * f(i) / 14.0, y + 0.10 * sin(f(i) * 0.55 + wave) * f(i) / 14.0 + 0.10 * f(i) / 14.0) for i in 0..15]
+        e.stroke(line, [13u32, 3, 14, 23][k], 1.6, 3.6, 0.8, 0.85)
+    }
+    for i in 0..19 {
+        let t = (f(i) + 0.7) / 19.6
+        let top = (mix(-0.50, 0.86, t), 2.60 + 0.28 * sin(t * PI * 1.65 - 0.5) + 0.20 * t)
+        let low = (mix(-0.50, 0.80, t * 0.96), mix(0.20, 2.44, std.f32.pow(t, 1.35)))
+        e.stroke(q.line([low, (mix(low.0, top.0, 0.5) + 0.006 * sin(f(i) * 2.1), mix(low.1, top.1, 0.5)), top]), if i % 4 == 1 { 3 } else { 1 }, 0.8, 1.0, 0.7, 0.85)
+    }
+    let wood: Vec<HvPuff> = []
+    hv_bough(mut wood, q, [(-0.60, -0.06), (-0.62, 1.20), (-0.60, 2.44)], 0.16, 0.12, 0.10)
+    hv_bough(mut wood, q, [(-0.66, 2.38), (-0.40, 2.64), (-0.06, 2.90), (0.36, 2.86), (0.66, 2.70), (0.96, 2.82), (1.04, 3.00)], 0.18, 0.09, 0.12)
+    hv_bough(mut wood, q, [(-0.56, 0.10), (0.02, 0.86), (0.54, 1.72), (0.92, 2.72)], 0.24, 0.13, 0.06)
+    hv_bough(mut wood, q, [(-0.82, 0.02), (-0.40, 0.06), (0.10, 0.02)], 0.16, 0.10, 0.12)
+    e.model(mut r, wood, HvMood { size: 0.30 * q.s, each: 0.015, stir: 0.05, loose: 0.03, far: q.far * 0.92, air: HV_AIR, pencil: 0.0, planes: 0.04, gaps: true }, HV_GOLD)
+    for v in [(-0.9f32, 1.4f32, true), (0.8, 1.7, true), (0.1, 2.0, false)] { e.vine(mut r, q, v.0, -0.1, v.1, v.2) }
+    e.turf(mut r, q, 1.34, 1.16, 0.14)
+    e.rock(mut r, q, 1.28, 1.10, 3.6, 0.10)
+}
+
+fn HvEasel.glider(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    let head = q.at(0.40, 0.21)
+    e.stroke([v2(head.x - 0.01, head.y), v2(head.x + 0.01, head.y)], 7, 10.0 * q.s, 10.6 * q.s, 10.0 * q.s, 0.92)
+    e.stroke([v2(head.x + 0.010 * q.s, head.y - 0.004), v2(head.x + 0.030 * q.s, head.y - 0.006)], 26, 6.0 * q.s, 6.4 * q.s, 6.0 * q.s, 0.95)
+    e.stroke(q.line([(0.38, 0.165), (0.22, 0.18), (0.06, 0.15), (-0.10, 0.19)]), 2, 3.4, 3.4, 1.0, 0.85)
+    let linen = v3(0.99, 0.94, 0.82)
+    let red = v3(0.90, 0.42, 0.36)
+    e.piece(mut r, q, [(0.46, 0.115), (0.30, 0.02), (-1.30, -0.62), (-1.62, -0.72), (-1.56, -0.62), (0.10, 0.12)], linen, 0.75)
+    e.piece(mut r, q, [(-1.10, -0.54), (-1.30, -0.62), (-1.62, -0.72), (-1.56, -0.62), (-1.24, -0.48)], red, 0.5)
+    for i in 0..9 { let t = 0.10 + 0.09 * f(i); e.stroke(q.line([(mix(0.38, -1.5, t), mix(0.06, -0.69, t)), (mix(0.12, -1.5, t), mix(0.12, -0.60, t))]), 27, 0.7, 0.8, 0.6, 0.36) }
+    e.block(q.line([(0.46, 0.115), (0.30, 0.02), (-1.62, -0.72), (-1.56, -0.62), (0.10, 0.12)]))
+    e.piece(mut r, q, [(0.92, 0.02), (0.78, 0.12), (0.46, 0.17), (0.0, 0.13), (-1.10, 0.10), (-1.10, 0.06), (-0.10, -0.06), (0.50, -0.09), (0.80, -0.06)], v3(0.88, 0.68, 0.46), 0.8)
+    e.piece(mut r, q, [(0.92, 0.02), (0.80, -0.06), (0.50, -0.09), (-0.10, -0.06), (-1.10, 0.06), (-0.20, 0.02), (0.60, -0.01)], v3(0.72, 0.62, 0.74), 0.0)
+    for i in 0..15 { let x = -0.50 + 0.085 * f(i); e.stroke(q.line([(x, -0.03), (x + 0.05, 0.11)]), 7, 0.7, 0.8, 0.6, 0.34) }
+    e.block(q.line([(0.92, 0.02), (0.78, 0.12), (0.46, 0.17), (0.0, 0.13), (-1.10, 0.10), (-1.10, 0.06), (-0.10, -0.06), (0.50, -0.09), (0.80, -0.06)]))
+    e.solid(mut r, q, [(-0.92, 0.08), (-1.24, 0.44), (-1.36, 0.42), (-1.12, 0.06)], red, 0.7)
+    e.solid(mut r, q, [(-0.94, 0.06), (-1.12, -0.10), (-1.24, -0.08), (-1.10, 0.09)], linen, 0.6)
+    e.solid(mut r, q, [(0.42, 0.15), (1.36, 0.74), (1.46, 0.76), (1.30, 0.62), (0.16, 0.14)], linen.per(v3(0.88, 0.88, 0.94)), 0.7)
+    for w in [0.10f32, 0.34] { e.stroke(q.line([(w, -0.06), (0.22, -0.24)]), 7, 0.9, 0.9, 0.9, 0.8) }
+    e.solid(mut r, q, [(0.12, -0.24), (0.08, -0.46), (0.22, -0.52), (0.37, -0.46), (0.32, -0.24)], v3(0.78, 0.60, 0.42), 0.8)
+    for c in [(-0.32f32, -0.52f32, 0.5f32), (-0.72, -0.40, -0.3), (-1.02, -0.86, 0.9), (-1.62, -0.98, 0.2), (-2.06, -0.62, -0.6)] {
+        let (x, y, a) = c
+        let ca = cos(a)
+        let sa = sin(a)
+        let box_ = [(0.075f32, 0.045f32), (-0.075, 0.045), (-0.075, -0.045), (0.075, -0.045)]
+        let pts = [(x + b.0 * ca - b.1 * sa, y + b.0 * sa + b.1 * ca) for b in box_]
+        e.piece(mut r, q, pts, v3(1.0, 0.97, 0.91), 0.7)
+        e.stroke(q.line([pts[1], (x, y), pts[0]]), 27, 0.6, 0.6, 0.6, 0.5)
+        e.block(q.line(pts))
+    }
+}
+
+fn HvEasel.lantern_house(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    e.person(mut r, q, 0.42, 0.02, 0.22, v3(0.88, 0.54, 0.40), -1.0, (0.18, 0.06), 0)
+    let h: f32 = -2.30
+    for x in [-0.30f32, 0.30] { e.stroke(q.line([(x * 0.6, -0.9), (x, h + 0.92)]), 27, 1.5, 1.5, 1.5, 0.8) }
+    for x in [0.62f32, 0.74] { e.stroke(q.line([(x, 0.0), (x - 0.02, -0.7), (x - 0.10, h + 0.20)]), 7, 1.2, 1.2, 1.2, 0.8) }
+    for i in 0..19 { let y = -0.10 - 0.105 * f(i); let x = 0.62 - 0.10 * f(i) / 19.0; e.stroke(q.line([(x, y), (x + 0.12, y)]), 30, 1.4, 1.4, 1.4, 0.75) }
+    e.piece(mut r, q, [(-0.22, h + 0.30), (-0.22, h + 0.56), (0.0, h + 0.56), (0.0, h + 0.30)], v3(1.0, 0.80, 0.42), 0.8)
+    e.stroke(q.line([(-0.11, h + 0.30), (-0.11, h + 0.56)]), 7, 1.1, 1.1, 1.1, 0.8)
+    e.stroke(q.line([(-0.22, h + 0.43), (0.0, h + 0.43)]), 7, 1.1, 1.1, 1.1, 0.8)
+    e.block(q.line([(-0.22, h + 0.30), (-0.22, h + 0.56), (0.0, h + 0.56), (0.0, h + 0.30)]))
+    e.piece(mut r, q, [(0.12, h + 0.12), (0.12, h + 0.50), (0.28, h + 0.50), (0.28, h + 0.12)], v3(0.46, 0.56, 0.60), 0.6)
+    e.piece(mut r, q, [(-0.38, h + 0.12), (-0.38, h + 0.66), (0.36, h + 0.66), (0.36, h + 0.12)], v3(0.98, 0.90, 0.78), 0.7)
+    e.piece(mut r, q, [(0.36, h + 0.12), (0.36, h + 0.66), (0.54, h + 0.64), (0.54, h + 0.12)], v3(0.74, 0.66, 0.76), 0.6)
+    e.piece(mut r, q, [(-0.50, h + 0.62), (-0.24, h + 0.98), (0.26, h + 0.98), (0.44, h + 0.62)], v3(0.80, 0.44, 0.38), 0.75)
+    e.piece(mut r, q, [(0.26, h + 0.98), (0.44, h + 0.62), (0.62, h + 0.60)], v3(0.54, 0.34, 0.42), 0.6)
+    e.piece(mut r, q, [(-0.50, h + 0.03), (-0.46, h + 0.12), (0.66, h + 0.12), (0.64, h + 0.03)], v3(0.72, 0.54, 0.44), 0.7)
+    for i in 0..12 { let x = -0.48 + 0.10 * f(i); e.stroke(q.line([(x, h + 0.12), (x, h + 0.24)]), 7, 0.9, 0.9, 0.9, 0.7) }
+    e.stroke(q.line([(-0.50, h + 0.24), (0.66, h + 0.24)]), 7, 1.3, 1.3, 1.3, 0.75)
+    e.block(q.line([(-0.50, h + 0.03), (-0.46, h + 0.12), (-0.38, h + 0.12), (-0.38, h + 0.62), (-0.50, h + 0.62), (-0.24, h + 0.98), (0.26, h + 0.98), (0.62, h + 0.60), (0.54, h + 0.60), (0.54, h + 0.12), (0.66, h + 0.12), (0.64, h + 0.03)]))
+    e.limb(mut r, q, [(-0.42, 0.0), (-0.44, 0.34), (-0.34, 0.66)], 0.08, 0.035, v3(0.62, 0.50, 0.46))
+    e.crown(mut r, q, [(-0.34, 0.80, 0.24), (-0.60, 0.72, 0.18), (-0.10, 0.86, 0.18)], HV_LEAF)
+    for v in [(-0.8f32, 1.5f32, true), (-0.1, 0.9, false)] { e.vine(mut r, q, v.0, -0.1, v.1, v.2) }
+    e.turf(mut r, q, 0.98, 0.94, 0.13)
+    e.rock(mut r, q, 0.92, 0.88, 1.15, -0.05)
+}
+
+fn HvEasel.mist_nets(mut e: HvEasel, mut r: Dice, q: HvSpot) {
+    e.person(mut r, q, 0.72, 0.04, 0.24, v3(0.52, 0.62, 0.78), -1.0, (0.24, -0.12), 1)
+    e.stroke(q.line([(0.44, 0.17), (0.52, 0.19)]), 9, 6.0, 8.0, 6.0, 0.85)
+    for k in 0..6 { let x = -0.18 + 0.12 * f(k); e.stroke(q.line([(x, 0.05), (x + 0.02, 0.055)]), 29, 9.0, 11.0, 9.0, 0.75); e.stroke(q.line([(x + 0.005, 0.065), (x + 0.015, 0.065)]), 14, 4.0, 5.0, 4.0, 0.75) }
+    for n in [(-1.10f32, -0.22f32, 1.62f32), (0.10, 1.06, 1.92)] {
+        let (a, b, h) = n
+        for x in [a, b] { e.stroke(q.line([(x, 0.0), (x + 0.01, h + 0.08)]), 7, 3.0, 2.6, 2.2, 0.85); e.stroke(q.line([(x, h * 0.96), (x + (if x == a { -0.30 } else { 0.30 }), 0.0)]), 7, 0.8, 0.8, 0.8, 0.6) }
+        for i in 0..12 { let t = f(i) / 11.0; e.stroke(q.line([(mix(a, b, t), 0.36), (mix(a, b, t) + 0.07 * sin(PI * t) + 0.05, h * 0.62), (mix(a, b, t), h)]), 28, 0.6, 0.7, 0.6, 0.60) }
+        for i in 0..14 { let y = mix(0.36, h, f(i) / 13.0); let bow = 0.05 * sin(PI * f(i) / 13.0); e.stroke(q.line([(a, y), ((a + b) * 0.5 + bow, y - 0.03), (b, y)]), 28, 0.6, 0.7, 0.6, 0.55) }
+        e.stroke(q.line([(a - 0.02, 0.33), ((a + b) * 0.5, 0.29), (b + 0.02, 0.31)]), 9, 2.4, 2.4, 2.4, 0.8)
+        for i in 0..16 { let x = r.span(a, b); let y = r.span(0.4, h * 0.95); e.stroke(q.line([(x, y), (x, y - 0.02)]), 1, 1.4, 1.8, 1.4, 0.9) }
+        for i in 0..14 { let y = mix(0.5, h * 0.9, r.roll()); let x = mix(a, b, r.span(0.2, 0.9)); let w = r.span(0.10, 0.30); e.stroke(q.line([(x - w * 1.3, y + 0.02), (x - w * 0.3, y + 0.04), (x + w, y)]), 1, 2.0, w * 90.0, 2.0, r.span(0.08, 0.16)) }
+    }
+    e.piece(mut r, q, [(-0.40, 0.0), (-0.42, 0.24), (-0.18, 0.24), (-0.20, 0.0)], v3(0.80, 0.60, 0.44), 0.75)
+    for y in [0.06f32, 0.18] { e.stroke(q.line([(-0.41, y), (-0.19, y)]), 27, 1.1, 1.1, 1.1, 0.6) }
+    e.stroke(q.line([(-0.40, 0.245), (-0.20, 0.245)]), 14, 2.4, 3.4, 2.4, 0.9)
+    for v in [(-1.0f32, 1.0f32, true), (0.7, 1.4, true), (0.0, 1.5, false)] { e.vine(mut r, q, v.0, -0.1, v.1, v.2) }
+    e.turf(mut r, q, 1.36, 1.38, 0.14)
+    e.rock(mut r, q, 1.30, 1.32, 1.9, 0.20)
+}
+
+fn HvEasel.far_isle(mut e: HvEasel, mut r: Dice, q: HvSpot, wide: f32, deep: f32, kind: u32) {
+    if kind == 0 { e.crown(mut r, q, [(-0.3 * wide, 0.16, 0.20), (0.0, 0.24, 0.26), (0.32 * wide, 0.15, 0.18), (0.16 * wide, 0.20, 0.20)], HV_LEAF) }
+    if kind == 1 { e.piece(mut r, q, [(-0.10, 0.0), (-0.09, 0.62), (0.0, 0.84), (0.09, 0.62), (0.10, 0.0)], v3(0.96, 0.86, 0.78), 0.5); e.crown(mut r, q, [(-0.30, 0.10, 0.14), (0.28, 0.12, 0.16)], HV_LEAF) }
+    if kind == 2 { for k in 0..3 { let x = -0.30 + 0.26 * f(k); e.piece(mut r, q, [(x, 0.0), (x, 0.20), (x + 0.10, 0.32), (x + 0.20, 0.20), (x + 0.20, 0.0)], v3(0.96, 0.86, 0.80), 0.5) } }
+    e.turf(mut r, q, wide, wide, 0.12)
+    e.rock(mut r, q, wide * 0.96, wide * 0.94, deep, 0.1 * wide)
+}
+
+fn hv_river(x: f32, z: f32, way: f32) -> f32 {
+    let mid = 1.75 * sin(z * 0.46 + way) + 0.80 * sin(z * 1.07 + 2.0 * way)
+    let slope = 0.805 * cos(z * 0.46 + way) + 0.856 * cos(z * 1.07 + 2.0 * way)
+    abs(x - mid) / sqrt(1.0 + slope * slope)
+}
+fn hv_river_mid(z: f32, way: f32) -> f32 { 1.75 * sin(z * 0.46 + way) + 0.80 * sin(z * 1.07 + 2.0 * way) }
+
+fn HvEasel.land_below(mut e: HvEasel, x: f32, y: f32, wide: f32, high: f32) {
+    let r = e.dice()
+    let seed = r.seed() % 9000 + 40
+    let way = r.roll() * TAU
+    let each: f32 = 0.022
+    let w = (2.0 * wide / each).to_u64()
+    let h = (2.0 * high / each).to_u64()
+    let n = w * h
+    let q = HvForm { x0: x - wide, y0: y - high, each, w, h, inn: Vec.filled<f32>(n, -9.0), deep: Vec.filled<f32>(n, 0.0), own: Vec.filled<u32>(n, 0), ax: Vec.filled<f32>(n, 0.0), ay: Vec.filled<f32>(n, 0.0), light: Vec.filled<f32>(n, 1.0) }
+    let river = Vec.filled<f32>(n, 0.0)
+    let wood = Vec.filled<f32>(n, 0.0)
+    let shade = Vec.filled<f32>(n, 0.0)
+    let reach = (2.0 * high + 2.0) * 1.30
+    for j in 0..h { for i in 0..w {
+        let at = j * w + i
+        let px = q.px(i)
+        let py = q.py(j)
+        let dx = (px - x) / wide
+        let dy = (py - y) / high
+        q.inn[at] = min((1.0 - sqrt(dx * dx + dy * dy)) * min(wide, high) + 0.20 * noise2(px * 1.1, py * 1.6, seed), 0.03 - e.near(px, py))
+        let k = reach / (y + high + 2.0 - py)
+        let mx = (px - x) * k
+        let mz = 8.0 * k
+        q.light[at] = k
+        q.ax[at] = mx
+        q.ay[at] = mz
+        river[at] = (0.20 + 0.07 * noise2(mz * 0.8, 1.0, seed + 2) - hv_river(mx, mz, way)) / k
+        wood[at] = (noise2(mx * 0.34, mz * 0.34, seed + 3) - 0.10 + 0.22 * noise2(mx * 1.7, mz * 1.7, seed + 4)) * 1.3 / k
+        shade[at] = (noise2(mx * 0.17 + 4.0, mz * 0.17, seed + 5) - 0.08 + 0.12 * noise2(mx * 0.7, mz * 0.7, seed + 6)) * 2.5 / k
+        let c = cells2((mx * 0.83 + mz * 0.56) * 0.95, (mz * 0.83 - mx * 0.56) * 1.45, seed + 7, 0.80)
+        q.own[at] = c.id % 97
+        q.deep[at] = (c.edge - 0.045) * 0.8 / k
+    } }
+    let flat = Mix { rim: 0.28, wet: 0.25, run: 0.03, loose: 0.03, grain: 0.16, streak: 0.06, heeds: false, seed }
+    e.s.lay(q.rings(q.inn, 0.02, 0.008), Mix { loose: 0.0, run: 0.0, seed }, true)
+    e.s.lay(q.rings([min(q.inn[i], -river[i]) for i in 0..n], 0.004, 0.006), Mix { a: hv_paint(0.80, 0.88, 0.94), b: hv_paint(0.85, 0.89, 0.93), ..flat }, false)
+    e.s.lay(q.rings([min(q.inn[i], river[i]) for i in 0..n], 0.001, 0.004), Mix { a: hv_paint(1.0, 0.975, 0.925), b: hv_paint(0.98, 0.965, 0.95), ..flat }, false)
+    let tones = [v3(0.955, 0.995, 0.895), v3(0.885, 0.965, 0.920), v3(0.800, 0.915, 0.950), v3(0.950, 0.920, 0.965), v3(1.0, 0.945, 0.870), v3(0.860, 0.935, 0.900)]
+    for band in 0..3u32 { for k in 0..6u32 {
+        let c = tones[k].lerp(v3(0.98, 0.98, 1.0), 0.34 * band.to_f32())
+        let z0: f32 = if band == 0 { -10.0 } else if band == 1 { 15.0 } else { 21.0 }
+        let z1: f32 = if band == 0 { 15.0 } else if band == 1 { 21.0 } else { 99.0 }
+        let part = [if q.own[i] % 7 == k { min(min(min(q.inn[i], q.deep[i]), min(-river[i] - 0.02, -wood[i] + 0.01)), min(q.ay[i] - z0, z1 - q.ay[i]) * 0.1) } else { -0.01 } for i in 0..n]
+        e.s.lay(q.rings(part, 0.0008, 0.005), Mix { a: hv_paint(c.x, c.y, c.z), b: hv_paint(c.x * 0.97, c.y, c.z * 0.99), ..flat }, false)
+    } }
+    e.s.lay(q.rings([min(min(q.inn[i], wood[i]), -river[i] - 0.015) for i in 0..n], 0.001, 0.005), Mix { a: hv_paint(0.62, 0.77, 0.85), b: hv_paint(0.68, 0.78, 0.82), ..flat }, false)
+    e.s.lay(q.rings([min(min(q.inn[i], wood[i] - 0.05), -river[i] - 0.015) for i in 0..n], 0.001, 0.005), Mix { a: hv_paint(0.84, 0.88, 0.93), b: hv_paint(0.86, 0.90, 0.92), ..flat }, false)
+    e.s.lay(q.rings([min(q.inn[i], shade[i]) for i in 0..n], 0.01, 0.008), Mix { a: hv_paint(0.84, 0.85, 0.95), b: hv_paint(0.86, 0.86, 0.94), rim: 0.1, wet: 0.7, run: 0.10, ..flat }, false)
+    for k in 0..15 {
+        let mz = 9.6 + 0.16 * f(k) + r.sway(0.12)
+        let mx = hv_river_mid(mz, way) + (if k % 4 == 0 { -1.0 } else { 1.0 }) * r.span(0.36, 0.95)
+        let s = mz / 8.0
+        let px = x + mx / s
+        let py = y + high + 2.0 - reach / s
+        let big = r.span(0.8, 1.25) / s
+        if k == 6 { e.stroke([v2(px, py), v2(px, py + 0.10 / s)], 1, 5.0 / s, 4.4 / s, 3.6 / s, 0.95); e.stroke([v2(px, py + 0.10 / s), v2(px, py + 0.17 / s)], 31, 4.4 / s, 2.6 / s, 0.6 / s, 0.75) }
+        e.stroke([v2(px - 0.030 * big, py), v2(px + 0.030 * big, py)], 1, 5.0 * big, 5.4 * big, 5.0 * big, 0.90)
+        e.stroke([v2(px - 0.040 * big, py + 0.024 * big), v2(px + 0.034 * big, py + 0.024 * big)], if k % 3 == 0 { 31 } else { 30 }, 2.0 * big, 4.6 * big, 2.0 * big, 0.62)
+    }
+    for mz in [9.3f32, 13.2] {
+        let s = mz / 8.0
+        let py = y + high + 2.0 - reach / s
+        let px = x + hv_river_mid(mz, way) / s
+        e.stroke([v2(px - 0.42 / s, py - 0.004), v2(px, py + 0.030 / s), v2(px + 0.42 / s, py - 0.004)], 31, 1.8 / s, 2.4 / s, 1.8 / s, 0.60)
+    }
+    for k in 0..5 {
+        let mz = 8.4 + 1.5 * f(k) + r.sway(0.3)
+        let s = mz / 8.0
+        let py = y + high + 2.0 - reach / s
+        let px = x + (hv_river_mid(mz, way) + r.sway(0.08)) / s
+        e.stroke([v2(px, py), v2(px + 0.012 / s, py + 0.05 / s)], if k % 2 == 0 { 30 } else { 1 }, 3.6 / s, 2.8 / s, 0.6 / s, 0.8)
+    }
+    e.stand(q)
+}
+fn hv_above(low: f32) -> Rod { Rod { a: v2(WILD_LEFT - 60.0, low + 40.0), b: v2(WILD_RIGHT + 60.0, low + 40.0), r: 40.0 } }
+fn hv_below(top: f32) -> Rod { Rod { a: v2(WILD_LEFT - 60.0, top - 40.0), b: v2(WILD_RIGHT + 60.0, top - 40.0), r: 40.0 } }
+
+fn HvEasel.sky(mut e: HvEasel) {
+    let thin = Mix { wet: 1.4, rim: 0.0, grain: 0.18, streak: 0.22, loose: 0.0 }
+    for q in [(25.0f32, 8.0f32, v3(0.70, 0.80, 0.95), v3(0.76, 0.84, 0.96)), (18.0, 8.0, v3(0.70, 0.84, 0.97), v3(0.76, 0.86, 0.97)), (13.5, 6.0, v3(0.76, 0.89, 0.98), v3(0.80, 0.90, 0.97)), (10.5, 4.5, v3(0.76, 0.92, 0.97), v3(0.82, 0.92, 0.98)), (8.6, 3.2, v3(0.80, 0.95, 0.96), v3(0.86, 0.94, 0.96))] {
+        for i in 0..2u32 {
+            let k = i.to_f32()
+            let c = Mix { a: hv_paint(q.2.x, q.2.y, q.2.z), b: hv_paint(q.3.x, q.3.y, q.3.z), strong: 0.75, run: q.1, tilt: 0.12 - 0.09 * k, seed: 614 + 17 * i + (q.0 * 10.0).to_u32(), ..thin }
+            e.s.wash([hv_above(q.0 - 0.6 * k)], c)
+        }
+    }
+    for q in [(9.5f32, 4.0f32, v3(1.0, 0.94, 0.86), v3(1.0, 0.92, 0.88)), (7.0, 2.6, v3(1.0, 0.92, 0.80), v3(1.0, 0.90, 0.84)), (5.6, 1.6, v3(1.0, 0.89, 0.78), v3(1.0, 0.87, 0.82))] {
+        let c = Mix { a: hv_paint(q.2.x, q.2.y, q.2.z), b: hv_paint(q.3.x, q.3.y, q.3.z), strong: 0.9, run: q.1, seed: 900 + (q.0 * 10.0).to_u32(), ..thin }
+        e.s.wash([hv_below(q.0)], c)
+    }
+}
+
+fn hv_crest(x: f32, y: f32, size: f32, seed: u32) -> f32 {
+    let u = x / (size * 4.4) + 0.55 * noise2(x * 0.16 / size, 1.0, seed)
+    let t = 2.0 * std.f32.fract(u) - 1.0
+    let v = 2.0 * std.f32.fract(u * 2.7 + 0.3) - 1.0
+    y + size * (0.95 * sqrt(max(1.0 - 0.96 * t * t, 0.0)) + 0.26 * sqrt(max(1.0 - 0.96 * v * v, 0.0)) + 1.1 * noise2(x * 0.07 / size, 2.0, seed + 1))
+}
+
+fn HvEasel.depth(mut e: HvEasel) {
+    let rows = [(4.30f32, 0.09f32), (3.85, 0.13), (3.30, 0.19), (2.60, 0.27), (1.75, 0.37), (0.75, 0.48), (-0.45, 0.60), (-1.90, 0.76), (-3.60, 0.95), (-5.60, 1.15), (-7.90, 1.40), (-10.6, 1.70)]
+    for k in 0..28 {
+        let x0 = HV_LEFT + 12.0 * f(k)
+        let w: u64 = 272
+        let h: u64 = 356
+        let q = HvForm { x0: x0 - 0.8, y0: HV_LOW, each: 0.05, w, h, inn: [], deep: [], own: [], ax: [], ay: [], light: [] }
+        let open = [min(0.03 - e.near(q.px(i % w), q.py(i / w)), 4.60 + 0.12 * noise2(q.px(i % w) * 0.5, 3.0, 702) - q.py(i / w)) for i in 0..w * h]
+        let base = Mix { rim: 0.0, wet: 0.3, run: 0.05, loose: 0.0, grain: 0.18, streak: 0.10, heeds: false, seed: 700 }
+        e.s.lay_between(q.rings(open, 0.008, 0.014), base, true, x0, x0 + 12.0)
+        for c in [(9.0f32, v3(0.97, 0.88, 0.87), v3(0.98, 0.87, 0.89)), (4.0, v3(0.92, 0.88, 0.95), v3(0.94, 0.88, 0.94)), (2.4, v3(0.90, 0.90, 0.97), v3(0.92, 0.90, 0.96)), (0.2, v3(0.88, 0.92, 0.98), v3(0.90, 0.92, 0.98)), (-3.0, v3(0.88, 0.93, 0.98), v3(0.90, 0.93, 0.98)), (-6.5, v3(0.90, 0.95, 0.98), v3(0.90, 0.95, 0.98))] {
+            let part = [min(open[i], (c.0 + 0.5 * noise2(q.px(i % w) * 0.13, q.py(i / w) * 0.3, 701) - q.py(i / w)) * 0.8) for i in 0..w * h]
+            e.s.lay_between(q.rings(part, 0.008, 0.014), Mix { a: hv_paint(c.1.x, c.1.y, c.1.z), b: hv_paint(c.2.x, c.2.y, c.2.z), wet: 0.9, run: 0.35, ..base }, false, x0, x0 + 12.0)
+        }
+        for m in 0..rows.len() {
+            let (y, size) = rows[m]
+            let crest = [hv_crest(q.px(i), y, size, 710 + 3 * m.to_u32()) for i in 0..w]
+            for step_ in 0..3u32 {
+                let up = size * (2.1 - 0.62 * step_.to_f32())
+                let part = [min(open[i], min(q.py(i / w) - crest[i % w], (crest[i % w] + up - q.py(i / w)) * 0.7)) for i in 0..w * h]
+                let c = v3(0.915, 0.915, 0.965).lerp(v3(0.96, 0.925, 0.95), step(1.0, 4.2, y))
+                e.s.lay_between(q.rings(part, 0.006, 0.012), Mix { a: hv_paint(c.x, c.y, c.z), b: hv_paint(c.x + 0.015, c.y - 0.01, c.z), wet: 0.5, run: 0.10 * size + 0.02, ..base }, false, x0, x0 + 12.0)
+            }
+        }
+    }
+}
+
+fn HvEasel.veil(mut e: HvEasel, x: f32, y: f32, long: f32, rise: f32, wide: f32, many: u64) {
+    let r = e.dice()
+    let way = r.roll() * 90.0
+    for i in 0..many {
+        let k = r.sway(0.5) * r.span(0.3, 1.0)
+        let from = r.span(-0.05, 0.62)
+        let part = r.span(0.10, 0.42)
+        let dabs: Vec<Dab> = []
+        let thick = r.span(5.0, 26.0)
+        for q in 0..17 {
+            let t = from + part * f(q) / 16.0
+            let u = f(q) / 16.0
+            let px = x + long * t
+            let py = y + rise * t * t * 1.2 + k * wide * (0.45 + 0.9 * t) + 0.30 * wide * noise2(t * 2.2 + way, k * 1.5, 84)
+            dabs.push(Dab { x: px, y: py, w: thick * sin(PI * min(0.06 + 0.92 * u, 1.0)) * (1.15 - 0.5 * u) })
+        }
+        if e.near(dabs[8].x, dabs[8].y) > -0.4 { continue }
+        e.s.lines.stroke(dabs, 1, r.span(0.03, 0.10), 0.6)
+    }
+}
+
+@derive(Copy)
+struct HvSite { kind: u32, x: f32, top: f32, half: f32, a: f32 = 0.0, b: f32 = 0.0 }
+
+fn HvEasel.heap(mut e: HvEasel, sites: [HvSite], low: f32, size: f32, far: f32) {
+    let r = e.dice()
+    let p: Vec<HvPuff> = []
+    let top: f32 = -100.0
+    for q in sites {
+        top = max(top, q.top)
+        match q.kind {
+            0 => hv_tower(mut r, mut p, q.x, low, q.top - low, q.half, q.a, q.b)
+            1 => hv_bank(mut r, mut p, q.x, low, q.half * 2.0, q.top - low, size)
+            2 => hv_anvil(mut r, mut p, q.x, low, q.top - low, q.half, q.a, q.b, q.half * 0.62)
+            4 => hv_massif(mut r, mut p, q.x, low, q.top - low, q.half, q.a)
+            5 => hv_layer(mut r, mut p, q.x, q.top, q.half * 2.0, size)
+            _ => hv_scrap(mut r, mut p, q.x, q.top, q.half * 2.0, size)
+        }
+    }
+    let mid: f32 = 0.0
+    for q in sites { mid += q.x / f(sites.len()) }
+    e.model(mut r, p, HvMood { size, far, foot: if low > -1.0 && top - low > 3.0 { 6.4 } else { -100.0 }, over: 4.4, low: 0.47, sun: hv_sun(mid) }, HV_CLOUD)
+}
+fn hv_bk(x: f32, top: f32, half: f32) -> HvSite { HvSite { kind: 1, x, top, half } }
+fn hv_mt(x: f32, top: f32, half: f32, peak: f32) -> HvSite { HvSite { kind: 4, x, top, half, a: peak } }
+fn hv_ly(x: f32, y: f32, half: f32) -> HvSite { HvSite { kind: 5, x, top: y, half } }
+fn hv_sc(x: f32, y: f32, half: f32) -> HvSite { HvSite { kind: 3, x, top: y, half } }
+fn hv_av(x: f32, top: f32, half: f32, left: f32, right: f32) -> HvSite { HvSite { kind: 2, x, top, half, a: left, b: right } }
+
+pub fn heaven() -> Scenery {
+    let s = Scenery.new()
+    s.whole = true
+    let e = HvEasel { s, front: Vec.filled<f32>(HV_W * HV_H, -9.0) }
+    e.swells(-168.0, 168.0, -11.0, 2.5, 0.0)
+    e.swells(-168.0, 168.0, -8.2, 2.1, 0.0)
+    e.swells(-168.0, 168.0, -5.6, 1.7, 0.0)
+    for side in [(-168.0f32, -139.0f32), (139.0, 168.0)] {
+        e.swells(side.0, side.1, -3.2, 1.4, 0.02)
+        e.swells(side.0, side.1, -1.2, 1.1, 0.06)
+    }
+    e.swells(-168.0, 168.0, 0.5, 0.86, 0.12)
+    e.swells(-168.0, 168.0, 1.9, 0.64, 0.22)
+    for q in [(-150.4f32, 9.7f32, 1.9f32, 0.30f32), (-109.3, 10.6, 1.8, 0.26), (-53.2, 8.9, 1.9, 0.30), (-9.8, 6.0, 4.4, 0.42), (9.2, 8.5, 1.7, 0.26), (103.0, 9.7, 1.6, 0.26), (149.6, 7.6, 2.4, 0.34), (160.8, 9.2, 4.6, 0.50)] { e.heap([hv_ly(q.0, q.1, q.2)], 0.0, q.3, 0.08) }
+    let r = dice(77)
+    e.halt(mut r, HvSpot { x: -148.6, y: 11.6, far: 0.08 })
+    e.neighbors(mut r, HvSpot { x: -127.7, y: 14.2, s: 0.92, far: 0.14 })
+    e.stones(mut r, HvSpot { x: -71.8, y: 11.1, far: 0.06 })
+    e.aqueduct(mut r, HvSpot { x: -51.2, y: 10.9, far: 0.14 })
+    e.glider(mut r, HvSpot { x: -30.6, y: 15.8, s: 1.25, far: 0.06 })
+    e.lantern_house(mut r, HvSpot { x: 24.4, y: 17.4, far: 0.14 })
+    e.mist_nets(mut r, HvSpot { x: 38.5, y: 11.8, far: 0.12 })
+    e.terraces(mut r, HvSpot { x: 57.2, y: 14.6, far: 0.12 })
+    e.anglers(mut r, HvSpot { x: 133.5, y: 8.9, far: 0.12 })
+    e.old_tree(mut r, HvSpot { x: 147.0, y: 9.4, far: 0.05 })
+    e.wind_harp(mut r, HvSpot { x: 152.2, y: 15.6, s: 0.95, far: 0.14 })
+    e.orchard(mut r, HvSpot { x: 161.4, y: 10.3, far: 0.10 })
+    e.heap([hv_mt(-158.5, 16.8, 8.5, -0.10)], 0.6, 2.3, 0.05)
+    e.heap([hv_mt(-54.5, 15.8, 6.5, -0.05)], 0.8, 2.0, 0.08)
+    e.heap([hv_mt(-12.4, 12.9, 6.4, -0.06)], 0.8, 2.0, 0.08)
+    e.heap([hv_mt(75.6, 14.6, 7.0, -0.08)], 0.8, 2.1, 0.06)
+    e.heap([hv_mt(157.0, 19.0, 10.5, 0.10)], 0.6, 2.5, 0.05)
+    e.swells(-168.0, 168.0, 3.0, 0.46, 0.36)
+    e.heap([hv_ly(-127.0, 13.4, 4.5)], 0.0, 0.5, 0.16)
+    e.heap([hv_mt(-130.0, 17.6, 7.5, -0.25)], 1.8, 1.8, 0.20)
+    e.heap([hv_bk(-101.0, 8.6, 7.5)], 1.8, 1.6, 0.22)
+    e.heap([hv_mt(-77.0, 14.6, 7.0, -0.2)], 1.8, 1.7, 0.20)
+    e.heap([hv_mt(4.0, 9.4, 5.5, -0.2)], 1.8, 1.4, 0.20)
+    e.heap([hv_mt(44.5, 18.6, 6.5, 0.1)], 1.8, 1.9, 0.18)
+    e.heap([hv_mt(99.6, 15.8, 7.0, -0.15)], 1.8, 1.7, 0.20)
+    e.heap([hv_mt(120.0, 19.6, 8.0, 0.2)], 1.8, 2.0, 0.16)
+    e.swells(-168.0, 168.0, 3.8, 0.32, 0.52)
+    for q in [(-139.4f32, 18.6f32, 0.9f32, 1u32), (-62.0, 19.4, 0.7, 0), (31.6, 20.4, 0.8, 2), (50.4, 20.8, 0.8, 0), (129.6, 17.6, 0.8, 1), (112.6, 20.6, 0.6, 2)] { e.far_isle(mut r, HvSpot { x: q.0, y: q.1, s: q.2, far: 0.62 }, 0.9, 1.0, q.3) }
+    e.heap([hv_av(-119.5, 17.4, 2.1, 5.0, 13.5)], 3.0, 1.2, 0.40)
+    e.heap([hv_mt(-29.0, 11.6, 8.0, 0.2)], 3.0, 1.3, 0.38)
+    e.heap([hv_av(62.0, 16.8, 2.2, 6.0, 14.0)], 3.0, 1.2, 0.42)
+    e.heap([hv_mt(131.0, 9.4, 6.0, -0.3)], 3.0, 1.1, 0.42)
+    e.heap([hv_mt(14.0, 8.8, 5.0, -0.1)], 3.0, 1.0, 0.44)
+    e.heap([hv_mt(-140.0, 9.0, 6.0, 0.1)], 3.0, 1.1, 0.44)
+    e.swells(-168.0, 168.0, 4.35, 0.22, 0.68)
+    for q in [(-164.0f32, 6.01416f32, 3.04550f32, 0.46313f32), (-120.0, 6.04215, 3.15868, -0.46726), (-96.0, 7.84501, 3.37247, 0.24428), (-68.0, 6.49686, 2.90431, 0.39555), (-61.0, 6.45818, 3.69926, 0.10377), (-39.0, 6.17709, 3.44811, 0.42702), (-19.0, 7.25654, 3.71177, -0.24978), (8.0, 7.28384, 2.85122, -0.37052), (24.0, 7.75381, 4.25732, -0.18649), (33.0, 8.06729, 2.85213, -0.19514), (52.0, 6.02387, 4.14330, -0.28133), (57.0, 7.02100, 2.90985, -0.20348), (72.0, 6.14559, 3.88880, -0.47789), (90.0, 6.49369, 3.74453, -0.42585), (108.0, 7.46765, 4.36110, 0.35514), (126.0, 6.46821, 3.56298, 0.12383), (137.5, 6.21587, 2.20503, 0.34307), (144.0, 6.53128, 3.45844, 0.12817), (165.0, 7.72742, 2.32580, 0.41374)] { e.heap([hv_mt(q.0, q.1, q.2, q.3)], 3.8, 0.62, 0.66) }
+    e.swells(-168.0, 168.0, 4.7, 0.15, 0.84)
+    for q in [(-88.0f32, 21.5f32, 3.0f32), (-44.0, 20.0, 4.0), (12.0, 19.5, 3.0), (30.0, 22.0, 4.5), (92.0, 20.0, 3.0), (138.0, 16.0, 2.4)] { e.heap([hv_sc(q.0, q.1, q.2)], 0.0, 0.8, 0.12) }
+    for q in [(-162.0f32, 20.0f32, 26.0f32), (-104.0, 22.0, 30.0), (-22.0, 22.5, 34.0), (54.0, 21.0, 30.0), (128.0, 22.0, 28.0)] { e.veil(q.0, q.1, q.2, 2.6, 3.4, 150) }
+    for g in HV_GAPS { e.land_below(g.0, g.1, g.2 + 3.0, g.3 + 1.1) }
+    e.depth()
+    e.sky()
+    let HvEasel { s: done, .. } = move e
+    done
+}

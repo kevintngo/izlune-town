@@ -1,0 +1,1807 @@
+namespace town
+
+fn north_dye(r: f32, g: f32, b: f32) -> V3 { v3(-std.f32.ln(max(r, 0.0004)), -std.f32.ln(max(g, 0.0004)), -std.f32.ln(max(b, 0.0004))) }
+struct NorthMap { x0: f32, y0: f32, each: f32, w: u64, h: u64, v: Vec<f32> }
+
+fn NorthMap.new(x0: f32, y0: f32, x1: f32, y1: f32, each: f32) -> NorthMap {
+    let w = ((x1 - x0) / each).to_u64() + 2
+    let h = ((y1 - y0) / each).to_u64() + 2
+    NorthMap { x0, y0, each, w, h, v: Vec.filled<f32>(w * h, 0.0) }
+}
+
+fn NorthMap.calm(mut m: NorthMap, times: u64) {
+    for turn in 0..times {
+        let old = m.v.clone()
+        for j in 0..m.h { for i in 0..m.w {
+            let sum: f32 = 0.0
+            let n: f32 = 0.0
+            for b in 0..3u64 { for a in 0..3u64 {
+                let x = i + a
+                let y = j + b
+                if x < 1 || y < 1 || x > m.w || y > m.h { continue }
+                let k: f32 = if a == 1 && b == 1 { 4.0 } else if a == 1 || b == 1 { 2.0 } else { 1.0 }
+                sum += old[(y - 1) * m.w + x - 1] * k
+                n += k
+            } }
+            m.v[j * m.w + i] = sum / n
+        } }
+    }
+}
+
+fn NorthMap.crossing(m: NorthMap, e: u64, level: f32) -> V2 {
+    let at = e / 2
+    let i = at % m.w
+    let j = at / m.w
+    let a = m.v[at]
+    let b = if e % 2 == 0 { m.v[min_u(at + 1, m.v.len() - 1)] } else { m.v[min_u(at + m.w, m.v.len() - 1)] }
+    let t = if abs(b - a) < 0.000001 { 0.5 } else { min(max((level - a) / (b - a), 0.03), 0.97) }
+    if e % 2 == 0 { v2(m.x0 + (f(i) + t) * m.each, m.y0 + f(j) * m.each) } else { v2(m.x0 + f(i) * m.each, m.y0 + (f(j) + t) * m.each) }
+}
+fn min_u(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+
+fn NorthMap.loops(m: NorthMap, level: f32) -> Vec<Vec<V2>> {
+    let n = m.w * m.h
+    let none: u32 = 4294967295
+    let next = Vec.filled<u32>(n * 2, none)
+    for j in 0..m.h - 1 { for i in 0..m.w - 1 {
+        let at = j * m.w + i
+        let edge_l = i == 0
+        let edge_r = i + 2 == m.w
+        let edge_b = j == 0
+        let edge_t = j + 2 == m.h
+        let k: u64 = 0
+        if m.v[at] > level && !edge_l && !edge_b { k += 1 }
+        if m.v[at + 1] > level && !edge_r && !edge_b { k += 2 }
+        if m.v[at + m.w + 1] > level && !edge_r && !edge_t { k += 4 }
+        if m.v[at + m.w] > level && !edge_l && !edge_t { k += 8 }
+        if k == 0 || k == 15 { continue }
+        let low = at * 2
+        let left = low + 1
+        let right = low + 3
+        let top = (at + m.w) * 2
+        let ways: [(u64, u64); 2] = match k {
+            1 => [(low, left), (0, 0)]
+            2 => [(right, low), (0, 0)]
+            3 => [(right, left), (0, 0)]
+            4 => [(top, right), (0, 0)]
+            5 => [(low, left), (top, right)]
+            6 => [(top, low), (0, 0)]
+            7 => [(top, left), (0, 0)]
+            8 => [(left, top), (0, 0)]
+            9 => [(low, top), (0, 0)]
+            10 => [(right, low), (left, top)]
+            11 => [(right, top), (0, 0)]
+            12 => [(left, right), (0, 0)]
+            13 => [(low, right), (0, 0)]
+            _ => [(left, low), (0, 0)]
+        }
+        next[ways[0].0] = ways[0].1.to_u32()
+        if ways[1].0 != ways[1].1 { next[ways[1].0] = ways[1].1.to_u32() }
+    } }
+    let out: Vec<Vec<V2>> = []
+    for s in 0..n * 2 {
+        if next[s] == none { continue }
+        let line: Vec<V2> = []
+        let e = s
+        while next[e] != none {
+            line.push(m.crossing(e, level))
+            let q = next[e].to_u64()
+            next[e] = none
+            e = q
+        }
+        if line.len() > 3 { out.push(line) }
+    }
+    out
+}
+
+fn north_area(l: [V2]) -> f32 {
+    let sum: f32 = 0.0
+    let q = l[l.len() - 1]
+    for p in l { sum += (q.x - l[0].x) * (p.y - l[0].y) - (p.x - l[0].x) * (q.y - l[0].y); q = p }
+    sum * 0.5
+}
+
+fn NorthMap.outlines(m: NorthMap, level: f32, least: f32) -> Vec<Vec<V2>> {
+    let c = NorthMap { x0: m.x0, y0: m.y0, each: m.each, w: m.w, h: m.h, v: m.v.clone() }
+    for turn in 0..3 {
+        let cut = false
+        for l in c.loops(level) {
+            if north_area(l) > -least * 2.0 { continue }
+            let p = l[0]
+            for q in l { if q.y < p.y { p = q } }
+            let i = ((p.x - c.x0) / c.each + 0.5).to_u64()
+            let j = ((p.y - c.y0) / c.each).to_u64()
+            for k in 0..j + 1 {
+                let at = (j - k) * c.w + i
+                if c.v[at] <= level && k > 1 { break }
+                if c.v[at] > level { c.v[at] = level - 0.0001 }
+            }
+            cut = true
+        }
+        if !cut { break }
+    }
+    let out: Vec<Vec<V2>> = []
+    for l in c.loops(level) { if north_area(l) > least { let q = north_fewer(l, m.each * 0.45); if q.len() > 3 { out.push(q) } } }
+    out
+}
+
+fn north_fewer(l: [V2], off: f32) -> Vec<V2> {
+    let n = l.len()
+    let keep = Vec.filled<bool>(n, false)
+    let far: u64 = 0
+    let most: f32 = 0.0
+    for i in 0..n { let d = v2(l[i].x - l[0].x, l[i].y - l[0].y).len(); if d > most { most = d; far = i } }
+    keep[0] = true
+    keep[far] = true
+    let work: Vec<(u64, u64)> = [(0u64, far), (far, n)]
+    while work.len() > 0 {
+        let q = work[work.len() - 1]
+        work.truncate(work.len() - 1)
+        if q.1 < q.0 + 2 { continue }
+        let a = l[q.0]
+        let b = l[q.1 % n]
+        let d = v2(b.x - a.x, b.y - a.y)
+        let k = 1.0 / max(d.x * d.x + d.y * d.y, 0.0000001)
+        let worst: f32 = 0.0
+        let at: u64 = q.0
+        for i in q.0 + 1..q.1 {
+            let t = sat(((l[i].x - a.x) * d.x + (l[i].y - a.y) * d.y) * k)
+            let e = v2(l[i].x - a.x - d.x * t, l[i].y - a.y - d.y * t).len()
+            if e > worst { worst = e; at = i }
+        }
+        if worst > off { keep[at] = true; work.push((q.0, at)); work.push((at, q.1)) }
+    }
+    let out: Vec<V2> = []
+    for i in 0..n { if keep[i] { out.push(l[i]) } }
+    out
+}
+struct North { on: Scenery, r: Dice, held: NorthMap }
+
+fn North.new(seed: u32) -> North {
+    let on = Scenery.new()
+    on.whole = true
+    North { on, r: dice(seed), held: NorthMap.new(WILD_LEFT - 1.0, -6.0, WILD_RIGHT + 1.0, 21.0, 0.04) }
+}
+
+fn North.hidden(s: North, p: V2, more: f32) -> bool {
+    if s.on.behind > 0 && p.y < s.on.edge_at(s.on.behind, p.x) + more { return true }
+    let u = (p.x - s.held.x0) / s.held.each + 0.5
+    let v = (p.y - s.held.y0) / s.held.each + 0.5
+    if u < 0.0 || v < 0.0 { return false }
+    let i = u.to_u64()
+    let j = v.to_u64()
+    i < s.held.w && j < s.held.h && s.held.v[j * s.held.w + i] > 0.0
+}
+
+fn north_within(l: [V2], x: f32, y: f32) -> bool {
+    let inn = false
+    let q = l[l.len() - 1]
+    for p in l { if (p.y > y) != (q.y > y) && x < q.x + (y - q.y) / (p.y - q.y) * (p.x - q.x) { inn = !inn }; q = p }
+    inn
+}
+
+fn North.hold(mut s: North, l: [V2]) {
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in l { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let m = s.held.each
+    for j in (max(y0 - s.held.y0, 0.0) / m).to_u64()..min_u((max(y1 - s.held.y0, 0.0) / m).to_u64() + 2, s.held.h) { for i in (max(x0 - s.held.x0, 0.0) / m).to_u64()..min_u((max(x1 - s.held.x0, 0.0) / m).to_u64() + 2, s.held.w) {
+        if north_within(l, s.held.x0 + f(i) * m, s.held.y0 + f(j) * m) { s.held.v[j * s.held.w + i] = 1.0 }
+    } }
+}
+
+fn North.cut(s: North, l: [V2], each: f32, more: f32) -> Vec<Vec<V2>> {
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for p in l { x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y) }
+    let m = NorthMap.new(x0 - each * 2.5, y0 - each * 2.5, x1 + each * 2.5, y1 + each * 2.5, each)
+    let some = false
+    for i in 0..m.w { for j in 0..m.h { if s.hidden(v2(m.x0 + f(i) * each, m.y0 + f(j) * each), more) { some = true; break } }; if some { break } }
+    let out: Vec<Vec<V2>> = []
+    if !some { out.push([p for p in l]); return out }
+    for j in 0..m.h { for i in 0..m.w {
+        let x = m.x0 + f(i) * each
+        let y = m.y0 + f(j) * each
+        m.v[j * m.w + i] = if north_within(l, x, y) && !s.hidden(v2(x, y), more) { 1.0 } else { -1.0 }
+    } }
+    for q in m.loops(0.0) { if north_area(q) > each * each * 6.0 { let e = north_fewer(q, each * 0.7); if e.len() > 3 { out.push(e) } } }
+    out
+}
+struct NorthRelief { lit: NorthMap, flat: NorthMap, gx: NorthMap, gz: NorthMap, lean: f32, top: Vec<f32> }
+const NORTH_NONE: f32 = -9.0
+const NORTH_MOON: V3 = V3 { x: -0.660, y: 0.500, z: -0.560 }
+
+fn north_relief(x0: f32, x1: f32, y0: f32, y1: f32, each: f32, z0: f32, z1: f32, lean: f32, high: (f32, f32) -> f32) -> NorthRelief {
+    let lit = NorthMap.new(x0, y0, x1, y1, each)
+    let w = lit.w
+    let nz = ((z1 - z0) / each).to_u64() + 1
+    let tall = Vec.filled<f32>(w * nz, 0.0)
+    for k in 0..nz { for i in 0..w { tall[k * w + i] = high(x0 + f(i) * each, z0 + f(k) * each) } }
+    for i in 0..lit.v.len() { lit.v[i] = NORTH_NONE }
+    let flat = NorthMap.new(x0, y0, x1, y1, each)
+    let gx = NorthMap.new(x0, y0, x1, y1, each)
+    let gz = NorthMap.new(x0, y0, x1, y1, each)
+    let top = Vec.filled<f32>(w, y0)
+    for i in 0..w {
+        let done: u64 = 0
+        for k in 0..nz {
+            let z = z0 + f(k) * each
+            let y = tall[k * w + i] + z * lean
+            if y <= top[i] { continue }
+            top[i] = y
+            let to = min_u((max(y - y0, 0.0) / each).to_u64() + 1, lit.h)
+            if to <= done { continue }
+            let a = if i > 0 { i - 1 } else { i }
+            let b = min_u(i + 1, w - 1)
+            let c = if k > 0 { k - 1 } else { k }
+            let d = min_u(k + 1, nz - 1)
+            let hx = (tall[k * w + b] - tall[k * w + a]) / (f(b - a) * each)
+            let hz = (tall[d * w + i] - tall[c * w + i]) / (f(d - c) * each)
+            let long = 1.0 / sqrt(hx * hx + hz * hz + 1.0)
+            let l = (-hx * NORTH_MOON.x + NORTH_MOON.y - hz * NORTH_MOON.z) * long
+            for j in done..to { let at = j * w + i; lit.v[at] = if k == 0 { 0.9 } else { l }; flat.v[at] = if k == 0 { 1.0 } else { long }; gx.v[at] = hx; gz.v[at] = hz }
+            done = to
+        }
+        if done > 0 { for j in done..min_u(done + 3, lit.h) { let at = j * w + i; let of = (done - 1) * w + i; lit.v[at] = lit.v[of]; flat.v[at] = flat.v[of]; gx.v[at] = gx.v[of]; gz.v[at] = gz.v[of] } }
+    }
+    NorthRelief { lit, flat, gx, gz, lean, top }
+}
+
+fn NorthRelief.shade(q: NorthRelief, level: f32, loose: f32, seed: u32) -> NorthMap {
+    let m = NorthMap { x0: q.lit.x0, y0: q.lit.y0, each: q.lit.each, w: q.lit.w, h: q.lit.h, v: q.lit.v.clone() }
+    for j in 0..m.h { for i in 0..m.w {
+        let v = m.v[j * m.w + i]
+        let x = m.x0 + f(i) * m.each
+        let y = m.y0 + f(j) * m.each
+        m.v[j * m.w + i] = if v <= NORTH_NONE { -0.5 } else { level - v + loose * noise2(x * 1.3, y * 1.3, seed) }
+    } }
+    m.calm(1)
+    m
+}
+
+fn NorthRelief.cliffs(q: NorthRelief, level: f32, seed: u32) -> NorthMap {
+    let m = NorthMap { x0: q.flat.x0, y0: q.flat.y0, each: q.flat.each, w: q.flat.w, h: q.flat.h, v: q.flat.v.clone() }
+    for j in 0..m.h { for i in 0..m.w {
+        let at = j * m.w + i
+        let x = m.x0 + f(i) * m.each
+        let y = m.y0 + f(j) * m.each
+        let dark = step(0.7, 0.1, q.lit.v[at])
+        m.v[at] = if q.lit.v[at] <= NORTH_NONE { -0.5 } else { level - m.v[at] + 0.08 * (dark - 0.5) + 0.10 * noise2(x * 2.3 + y * 0.8, y * 1.5, seed) + 0.07 * noise2(x * 6.0 + y * 2.0, y * 3.4, seed + 1) }
+    } }
+    m.calm(1)
+    m
+}
+
+@derive(Copy)
+struct NorthRidge { a: V3, b: V3 }
+
+fn north_spur(mut r: Dice, mut out: Vec<NorthRidge>, from: V3, way: f32, long: f32, low: f32, turns: u64) {
+    let n = 3 + (if long > 3.0 { 1 } else { 0 })
+    let p = from
+    let a = way
+    let left = f(n)
+    let first: f32 = if r.roll() < 0.5 { 1.0 } else { -1.0 }
+    for i in 0..n {
+        a += r.sway(0.30)
+        let l = long / f(n) * r.span(0.7, 1.3)
+        let drop = (p.y - low) / left * (if i == 0 { r.span(1.0, 1.4) } else { r.span(0.5, 1.5) })
+        let q = v3(p.x + cos(a) * l, p.y - drop, p.z + sin(a) * l)
+        out.push(NorthRidge { a: p, b: q })
+        left -= 1.0
+        p = q
+        if turns > 0 && i + 1 < n {
+            let side = if i % 2 == 0 { first } else { -first }
+            north_spur(mut r, mut out, p, a + side * r.span(0.60, 0.95), long * r.span(0.40, 0.62), low, turns - 1)
+        }
+    }
+}
+
+fn north_rock(ridges: [NorthRidge], fall: f32, rough: f32, seed: u32, x: f32, z: f32) -> f32 {
+    let best: f32 = -100.0
+    let xx = x + 0.22 * noise2(x * 0.7, z * 0.7, seed + 7) + 0.07 * noise2(x * 2.2, z * 2.2, seed + 8)
+    let zz = z + 0.22 * noise2(x * 0.7, z * 0.7, seed + 9)
+    for q in ridges {
+        let dx = q.b.x - q.a.x
+        let dz = q.b.z - q.a.z
+        let t = sat(((xx - q.a.x) * dx + (zz - q.a.z) * dz) / max(dx * dx + dz * dz, 0.000001))
+        let ex = xx - q.a.x - dx * t
+        let ez = zz - q.a.z - dz * t
+        let d = sqrt(ex * ex + ez * ez)
+        best = max(best, mix(q.a.y, q.b.y, t) - fall * (0.76 * d + 0.50 * (1.0 - std.f32.exp(-d * 1.5))))
+    }
+    best + rough * ((0.40 - abs(noise2(x * 0.8, z * 0.8, seed))) + noise2(x * 3.0, z * 3.0, seed + 2) * 0.16)
+}
+
+@derive(Copy)
+struct NorthTone {
+    pub snow: V3
+    pub half: V3
+    pub deep: V3
+    pub rock: V3
+    pub haze: f32 = 6.0
+    pub pen: f32 = 0.5
+}
+
+fn North.ground(mut s: North, q: NorthRelief, tone: NorthTone, least: f32, foot: f32) {
+    let seed = s.r.seed() % 6000 + 60
+    let m = q.lit
+    let t = [q.top[i] + 0.06 for i in 0..m.w]
+    let l = [m.y0 for _ in 0..m.w]
+    for i in 0..4u32 { s.on.land(m.x0, m.each, t, l, Mix { a: tone.snow, b: tone.snow.per(v3(1.08, 0.98, 0.93)), strong: 0.25, rim: 0.12, wet: 0.0, run: 0.05, loose: 0.10, grain: 0.10, streak: 0.10, tilt: 0.3, seed: seed + i }) }
+    let low: Vec<Rod> = []
+    let x = m.x0 - 2.0
+    while x < m.x0 + f(m.w) * m.each + 2.0 { let to = x + s.r.span(2.0, 5.0); low.push(Rod { a: v2(x, foot - 1.2 + s.r.sway(0.3)), b: v2(to, foot - 1.2 + s.r.sway(0.3)), r: 1.4 }); x = to }
+    s.on.wash(low, Mix { a: north_dye(0.56, 0.70, 0.76), b: north_dye(0.52, 0.64, 0.80), strong: 0.8, rim: 0.0, wet: 1.4, run: 1.3, loose: 0.6, grain: 0.08, streak: 0.12, seed: seed + 9 })
+    let base = Mix { rim: 0.36, wet: 0.26, run: 0.22, loose: 0.26, grain: 0.12, streak: 0.18, tilt: 0.8, fade: tone.haze, seed }
+    for l in q.shade(0.74, 0.16, seed + 1).outlines(0.0, least * 2.0) { s.on.patch(l, Mix { a: north_dye(0.80, 0.86, 0.90), b: north_dye(0.76, 0.80, 0.90), wet: 0.6, run: 0.3, seed: seed + 10, ..base }) }
+    for l in q.shade(0.54, 0.12, seed + 1).outlines(0.0, least) { s.on.patch(l, Mix { a: tone.half, b: tone.half.per(v3(0.80, 1.10, 1.20)), seed: seed + 11, ..base }) }
+    for l in q.shade(0.25, 0.10, seed + 2).outlines(0.0, least) { s.on.patch(l, Mix { a: tone.deep, b: tone.deep.per(v3(0.86, 1.06, 1.16)), seed: seed + 12, ..base }) }
+    for l in q.shade(-0.08, 0.12, seed + 3).outlines(0.0, least) { s.on.patch(l, Mix { a: tone.deep, b: tone.half, strong: 0.7, seed: seed + 13, ..base }) }
+    for l in q.cliffs(0.40, seed + 4).outlines(0.0, least * 0.25) { s.on.patch(l, Mix { a: tone.rock, b: tone.rock.per(v3(1.0, 0.92, 0.86)), wet: 0.12, run: 0.10, loose: 0.14, fade: tone.haze * 1.5, seed: seed + 14, ..base }) }
+    if tone.pen > 0.0 { s.strokes(q, tone.pen, foot) }
+    for i in 0..m.w { let x = m.x0 + f(i) * m.each; for c in wild_cell(x)..wild_cell(x + m.each) + 1 { s.on.next[c] = max(s.on.next[c], q.top[i]) } }
+}
+
+fn North.strokes(mut s: North, q: NorthRelief, strong: f32, foot: f32) {
+    let m = q.lit
+    let seed = s.r.seed() % 9000
+    let many = (f(m.w * m.h) * m.each * m.each * 26.0).to_u64()
+    for k in 0..many {
+        let u = s.r.roll()
+        let v = s.r.roll()
+        let x = m.x0 + u * f(m.w - 2) * m.each
+        let y = m.y0 + v * f(m.h - 2) * m.each
+        let i = ((x - m.x0) / m.each).to_u64()
+        let j = ((y - m.y0) / m.each).to_u64()
+        let at = j * m.w + i
+        let l = m.v[at]
+        let go = s.r.roll()
+        let long = s.r.span(0.14, 0.42)
+        let w = s.r.span(1.4, 2.8)
+        let k_ = s.r.span(0.55, 1.0)
+        if l <= NORTH_NONE || y < foot + 0.25 { continue }
+        let dark = step(0.62, 0.05, l)
+        let steep = step(0.72, 0.40, q.flat.v[at])
+        let group = step(-0.25, 0.35, noise2(x * 1.1, y * 1.1, seed))
+        if go > (0.02 + 0.75 * dark) * (0.25 + 0.75 * steep) * group { continue }
+        let line: Vec<V2> = [v2(x, y)]
+        let p = v2(x, y)
+        for t in 0..6 {
+            let a = ((p.x - m.x0) / m.each).to_u64()
+            let b = ((p.y - m.y0) / m.each).to_u64()
+            if p.x <= m.x0 || p.y <= m.y0 || a + 1 >= m.w || b + 1 >= m.h || m.v[b * m.w + a] <= NORTH_NONE { break }
+            let gx = q.gx.v[b * m.w + a]
+            let gz = q.gz.v[b * m.w + a]
+            let d = v2(-gx, -(gx * gx + gz * gz) - gz * q.lean).norm()
+            p = v2(p.x + d.x * long / 6.0, p.y + d.y * long / 6.0)
+            line.push(p)
+        }
+        if line.len() > 3 { s.nib(line, 8, w / 180.0, w * 0.45 / 180.0, strong * k_) }
+    }
+}
+
+fn North.range(mut s: North, seed: u32, foot: f32, fall: f32, crest: [V2], tone: NorthTone, least: f32) {
+    let r = dice(seed)
+    let ridges: Vec<NorthRidge> = []
+    let n = crest.len()
+    let deep: Vec<f32> = []
+    let most: f32 = 0.0
+    for i in 0..n { deep.push(r.sway(0.45)); most = max(most, crest[i].y - foot) }
+    let at = [v3(crest[i].x, crest[i].y - foot, deep[i]) for i in 0..n]
+    for i in 0..n - 1 { ridges.push(NorthRidge { a: at[i], b: at[i + 1] }) }
+    for i in 1..n - 1 {
+        let p = at[i]
+        let left = p.y - at[i - 1].y
+        let right = p.y - at[i + 1].y
+        if left > 0.0 && right > 0.0 {
+            north_spur(mut r, mut ridges, p, -PI * 0.5 + r.span(0.05, 0.50), p.y * r.span(1.15, 1.45), 0.0, 1)
+        } else if left < 0.0 && right < 0.0 {
+            if r.roll() < 0.25 { north_spur(mut r, mut ridges, p, -PI * 0.5 + r.sway(0.3), p.y * r.span(0.8, 1.1), 0.0, 0) }
+        } else if r.roll() < 0.85 {
+            let side: f32 = if left > 0.0 { 1.0 } else { -1.0 }
+            north_spur(mut r, mut ridges, p, -PI * 0.5 + side * r.span(0.0, 0.35), p.y * r.span(1.0, 1.4), 0.0, 1)
+        }
+    }
+    let x0 = crest[0].x - 0.5
+    let x1 = crest[n - 1].x + 0.5
+    let far = most / fall / 0.76 + 0.6
+    let bins: Vec<Vec<NorthRidge>> = []
+    for b in 0..((x1 - x0) / 1.0).to_u64() + 2 {
+        let list: Vec<NorthRidge> = []
+        for q in ridges { if min(q.a.x, q.b.x) - far < x0 + f(b + 1) && max(q.a.x, q.b.x) + far > x0 + f(b) { list.push(q) } }
+        if list.len() == 0 { list.push(ridges[0]) }
+        bins.push(list)
+    }
+    let rough = 0.05 * most
+    let q = north_relief(x0, x1, foot - 0.7, foot + most + 0.6, 0.05, -most * 1.45, 1.0, 0.12, { x, z => north_rock(bins[(max(x - x0, 0.0) / 1.0).to_u64()], fall, rough, seed + 5, x, z) + foot })
+    s.ground(q, tone, least, foot)
+}
+
+fn North.nib(mut s: North, line: [V2], ink: u32, w0: f32, w1: f32, strong: f32) {
+    let dabs: Vec<Dab> = []
+    let n = line.len()
+    if n < 2 { return }
+    for i in 0..n {
+        let p = line[i]
+        let q = line[if i > 0 { i - 1 } else { 0 }]
+        let hops = if i == 0 { 1 } else { (v2(p.x - q.x, p.y - q.y).len() / 0.05).to_u64() + 1 }
+        let clear = true
+        for k in 1..hops + 1 { let u = f(k) / f(hops); if s.hidden(v2(mix(q.x, p.x, u), mix(q.y, p.y, u)), 0.01) { clear = false; break } }
+        for k in 1..hops + 1 {
+            if clear && k < hops { continue }
+            let u = f(k) / f(hops)
+            let e = v2(mix(q.x, p.x, u), mix(q.y, p.y, u))
+            if !clear && s.hidden(e, 0.01) { if dabs.len() > 1 { s.on.lines.stroke(dabs, ink, strong, 0.6) }; dabs.clear(); continue }
+            let t = max(f(i) - 1.0 + u, 0.0) / f(n - 1)
+            dabs.push(Dab { x: e.x, y: e.y, w: mix(w0, w1, t) * 180.0 * (0.75 + 0.5 * sin(PI * min(t + 0.15, 1.0))) })
+        }
+    }
+    if dabs.len() > 1 { s.on.lines.stroke(dabs, ink, strong, 0.6) }
+}
+
+fn North.pen(mut s: North, line: [V2], ink: u32, wide: f32, strong: f32) {
+    let l: Vec<V2> = []
+    let n = line.len()
+    for i in 0..n - 1 {
+        let a = line[if i > 0 { i - 1 } else { 0 }]
+        let b = line[i]
+        let c = line[i + 1]
+        let d = line[min_u(i + 2, n - 1)]
+        for k in 0..5 {
+            let t = f(k) / 5.0
+            let t2 = t * t
+            let t3 = t2 * t
+            let u = -0.5 * t3 + t2 - 0.5 * t
+            let v = 1.5 * t3 - 2.5 * t2 + 1.0
+            let w = -1.5 * t3 + 2.0 * t2 + 0.5 * t
+            let q = 0.5 * t3 - 0.5 * t2
+            l.push(v2(a.x * u + b.x * v + c.x * w + d.x * q, a.y * u + b.y * v + c.y * w + d.y * q))
+        }
+    }
+    l.push(line[n - 1])
+    s.nib(l, ink, wide, wide * 0.8, strong)
+}
+
+@derive(Copy)
+struct NorthLump { c: V3, long: f32, high: f32, way: V2, bare: f32 }
+
+fn north_trunk(p: V2, high: f32, bend: f32, u: f32) -> V2 {
+    let q = p
+    for i in 0..10 { let t = (f(i) + 0.5) * 0.1 * u; let a = bend * t * sqrt(t) + 0.02 * sin(t * 9.0 + p.x); q = v2(q.x + sin(a) * high * 0.1 * u, q.y + cos(a) * high * 0.1 * u) }
+    q
+}
+
+fn north_fir_lumps(mut r: Dice, p: V2, high: f32, wide: f32, load: f32, bend: f32) -> Vec<NorthLump> {
+    let out: Vec<NorthLump> = []
+    let n = 7 + (high * 1.5).to_u64()
+    let side = r.sway(0.16)
+    for i in 0..n {
+        let t = (f(i) + 0.62 + r.sway(0.20)) / f(n)
+        let up = min(1.0 - t * 0.95, 0.97)
+        let m = north_trunk(p, high, bend, up)
+        let reach = (wide * std.f32.pow(t, 0.78) * r.span(0.76, 1.16) + 0.014 * high) * (if r.roll() < 0.10 { 0.70 } else { 1.0 })
+        let many = 5 + (t * 4.0).to_u64()
+        let turn = r.span(0.0, 0.5)
+        for k in 0..many {
+            let a = -PI - 0.20 + (PI + 0.4) * (f(k) + turn + r.sway(0.25)) / f(many)
+            let l = reach * r.span(0.74, 1.20) * (1.0 + side * cos(a))
+            let droop = l * (0.36 + 0.42 * load) * r.span(0.72, 1.3)
+            let big = reach * 0.17 + 0.018 * high
+            let parts: u64 = if t > 0.5 { 4 } else { 3 }
+            for q in 0..parts {
+                let u = mix(0.40, 1.0, f(q) / f(parts - 1))
+                let g = big * (1.16 - 0.44 * u) * r.span(0.80, 1.22)
+                let way = v2(cos(a) * l * 0.8, -2.0 * droop * u * 0.8).norm()
+                let off = r.sway(0.55) * big * u
+                out.push(NorthLump { c: v3(m.x + cos(a) * l * u - way.y * off * 0.5, m.y - droop * u * u - 0.04 * l + way.x * off * 0.4, sin(a) * l * u), long: g * (1.15 + 0.45 * u), high: g * (0.66 + 0.24 * load), way, bare: load + r.sway(0.12) })
+            }
+        }
+        out.push(NorthLump { c: v3(m.x, m.y - 0.12 * reach, 0.30 * reach), long: reach * 0.44 + 0.006 * high, high: high / f(n) * mix(0.45, 0.85, t), way: v2(1.0, 0.0), bare: -0.6 })
+    }
+    for k in 0..6u64 {
+        let m = north_trunk(p, high, bend, 0.925 + 0.024 * f(k))
+        let g = high * (0.020 - 0.0026 * f(k)) * r.span(0.8, 1.2)
+        out.push(NorthLump { c: v3(m.x + r.sway(0.004) * high, m.y, -0.02), long: g, high: g * 1.2, way: v2(1.0, 0.0), bare: 0.72 })
+    }
+    out
+}
+
+fn North.tree(mut s: North, lumps: [NorthLump], each: f32, snow: V3, dark: V3, shade: f32, twigs: f32) {
+    let x0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    for q in lumps { let g = max(q.long, q.high) * 1.3; x0 = min(x0, q.c.x - g); x1 = max(x1, q.c.x + g); y0 = min(y0, q.c.y - g); y1 = max(y1, q.c.y + g) }
+    let white = NorthMap.new(x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, each)
+    let green = NorthMap.new(x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, each)
+    let light = NorthMap.new(x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, each)
+    let near = Vec.filled<f32>(white.w * white.h, 1000.0)
+    let seed = s.r.seed() % 9000 + 20
+    for i in 0..near.len() { white.v[i] = -1.0; green.v[i] = -1.0; light.v[i] = 1.0 }
+    for k in 0..lumps.len() {
+        let q = lumps[k]
+        let g = max(q.long, q.high) * 1.3
+        let a = (max(q.c.x - g - white.x0, 0.0) / each).to_u64()
+        let b = min_u(((q.c.x + g - white.x0) / each).to_u64() + 2, white.w)
+        let c = (max(q.c.y - g - white.y0, 0.0) / each).to_u64()
+        let d = min_u(((q.c.y + g - white.y0) / each).to_u64() + 2, white.h)
+        for j in c..d { for i in a..b {
+            let x = white.x0 + f(i) * each
+            let y = white.y0 + f(j) * each
+            let ex = x - q.c.x
+            let ey = y - q.c.y
+            let dx = (ex * q.way.x + ey * q.way.y) / q.long
+            let up: f32 = if q.way.x < 0.0 { -1.0 } else { 1.0 }
+            let dy = (ey * q.way.x - ex * q.way.y) * up / q.high
+            let low = if dy < 0.0 { dy / 1.30 } else { dy }
+            let rough = 0.15 * noise2(x * 8.0, y * 8.0, seed + k.to_u32() % 17)
+            let full = 1.0 - dx * dx - low * low + rough
+            if full <= 0.0 { continue }
+            let z = q.c.z - q.high * sqrt(full)
+            let at = j * white.w + i
+            if z >= near[at] { continue }
+            near[at] = z
+            let nx = dx * q.way.x / q.long - dy * up * q.way.y / q.high
+            let ny = dx * q.way.y / q.long + dy * up * q.way.x / q.high
+            let n = v3(nx, ny, -sqrt(max(full, 0.0)) / q.high).norm()
+            let k_ = dy * 0.55 + n.y * 0.62 + 0.16 + 0.85 * (q.bare - 0.5) + rough
+            white.v[at] = if q.bare < 0.0 { -1.0 } else { k_ }
+            green.v[at] = if q.bare < 0.0 { 1.0 } else { -k_ + 0.10 }
+            light.v[at] = n.dot(v3(-0.60, 0.62, -0.50))
+        } }
+    }
+    for j in 0..white.h { for i in 0..white.w { let at = j * white.w + i; if (white.v[at] > -1.0 || green.v[at] > -1.0) && s.hidden(v2(white.x0 + f(i) * each, white.y0 + f(j) * each), 0.0) { white.v[at] = -1.0; green.v[at] = -1.0 } } }
+    let body = [max(white.v[i], green.v[i]) for i in 0..near.len()]
+    white.calm(1)
+    let base = Mix { rim: 0.30, wet: 0.10, run: 0.04, loose: 0.10, grain: 0.12, streak: 0.10, seed }
+    let deep = Mix { a: dark, b: dark.per(v3(1.05, 0.90, 0.96)), strong: 1.0, seed: seed + 5, ..base }
+    let tiny = each * each * 2.2
+    for l in white.loops(0.0) {
+        let much = north_area(l)
+        let line = north_fewer(l, each * 0.35)
+        if line.len() < 4 { continue }
+        if much > tiny { s.on.leave_patch(line, 0.10, seed); s.on.patch(line, Mix { a: snow, b: snow.per(v3(1.10, 1.0, 0.92)), strong: 1.0, heeds: false, ..base }) }
+        if much < -tiny { s.on.patch(line, Mix { heeds: false, ..deep }) }
+    }
+    let half = NorthMap.new(white.x0, white.y0, x1 + 0.1, y1 + 0.1, each)
+    for i in 0..near.len() { half.v[i] = if white.v[i] > -0.10 { 0.58 - light.v[i] } else { -0.4 } }
+    half.calm(1)
+    for l in half.loops(0.0) { if north_area(l) > tiny * 1.5 { s.on.patch(north_fewer(l, each * 0.35), Mix { a: north_dye(0.42, 0.50, 0.68), b: north_dye(0.38, 0.42, 0.66), strong: shade, wet: 0.2, run: 0.05, heeds: false, seed: seed + 3, ..base }) } }
+    for i in 0..near.len() { half.v[i] = if white.v[i] > -0.10 { 0.12 - light.v[i] } else { -0.4 } }
+    half.calm(1)
+    for l in half.loops(0.0) { if north_area(l) > tiny * 1.5 { s.on.patch(north_fewer(l, each * 0.35), Mix { a: north_dye(0.40, 0.50, 0.64), b: north_dye(0.44, 0.44, 0.62), strong: shade, wet: 0.2, run: 0.05, heeds: false, seed: seed + 4, ..base }) } }
+    for l in green.loops(0.0) { if north_area(l) > tiny { s.on.patch(north_fewer(l, each * 0.35), deep) } }
+    for i in 1..white.w - 1 { for j in 1..white.h - 1 {
+        let at = j * white.w + i
+        let x = white.x0 + f(i) * each
+        let y = white.y0 + f(j) * each
+        if green.v[at] > 0.0 && green.v[at - white.w] <= 0.0 && white.v[at - white.w] <= 0.0 && s.r.roll() < each * 22.0 * twigs {
+            let l = s.r.span(0.03, 0.10)
+            let mid = (x0 + x1) * 0.5
+            let way = v2((x - mid) / max(x1 - x0, 0.1) * 1.1 + s.r.sway(0.3), -1.0).norm()
+            s.nib([v2(x, y + 0.02), v2(x + way.x * l, y + way.y * l)], 8, 0.018, 0.006, 0.80)
+        }
+        if white.v[at] > 0.0 && white.v[at + white.w] <= 0.0 && light.v[at] > 0.80 && s.r.roll() < each * 5.0 {
+            let line: Vec<V2> = [v2(x, y - 0.014)]
+            let u = i
+            let v = j
+            for hop in 0..(s.r.span(0.05, 0.14) / each).to_u64() + 2 {
+                if u + 2 >= white.w || v < 3 || v + 3 >= white.h { break }
+                u += 1
+                if white.v[(v + 1) * white.w + u] > 0.0 { v += 1 } else if white.v[v * white.w + u] <= 0.0 { v -= 1 }
+                if white.v[v * white.w + u] <= 0.0 { break }
+                if hop % 2 == 1 { line.push(v2(white.x0 + f(u) * each, white.y0 + f(v) * each - 0.014)) }
+            }
+            if line.len() > 2 { s.pen(line, 1, 0.014, s.r.span(0.12, 0.34)) }
+        }
+    } }
+    for j in 0..white.h { for i in 0..white.w {
+        if body[j * white.w + i] <= 0.0 { continue }
+        let u = ((white.x0 + f(i) * each - s.held.x0) / s.held.each + 0.5).to_u64()
+        let v = ((white.y0 + f(j) * each - s.held.y0) / s.held.each + 0.5).to_u64()
+        if u < s.held.w && v < s.held.h { s.held.v[v * s.held.w + u] = 1.0 }
+    } }
+}
+
+fn North.woods(mut s: North, x0: f32, x1: f32, foot: (f32) -> f32, high: f32, dense: f32, dark: V3, white: f32) {
+    let each: f32 = 0.02
+    let n = ((x1 - x0) / each).to_u64() + 1
+    let seed = s.r.seed() % 9000
+    let low = [foot(x0 + f(i) * each) - 0.04 - 0.05 * noise2((x0 + f(i) * each) * 1.7, 1.0, seed) for i in 0..n]
+    let top = [q for q in low]
+    let x = x0 + s.r.span(0.05, 0.3)
+    while x < x1 {
+        let u = (x - x0) / (x1 - x0)
+        let edge = step(0.0, 0.14, u) * (1.0 - step(0.86, 1.0, u))
+        let k = 0.70 + 0.55 * noise2(x * 0.33, 3.0, seed) + 0.25 * noise2(x * 1.3, 4.0, seed)
+        let h = high * s.r.span(0.42, 1.12) * max(k, 0.0) * mix(0.30, 1.0, edge)
+        let w = h * s.r.span(0.26, 0.42) + 0.02
+        let turn = s.r.roll()
+        let go = w * s.r.span(0.32, 0.95) / dense
+        let lean = s.r.sway(0.06)
+        if h > high * 0.17 {
+            let m = foot(x)
+            for i in (max(x - w * 0.5 - x0, 0.0) / each).to_u64()..min_u(((x + w * 0.5 - x0) / each).to_u64() + 2, n) {
+                let q = (x0 + f(i) * each - x) / (w * 0.5) - lean * 0.5
+                let v = abs(q)
+                if v >= 1.0 { continue }
+                let t = v * 4.6 + turn
+                top[i] = max(top[i], m + h * (1.0 - v) + 0.13 * h * (t - std.f32.floor(t) - 0.5) * step(0.0, 0.25, v))
+            }
+            if white > 0.0 && h > 0.16 {
+                for b in 0..2 + (h * 5.0).to_u64() {
+                    let v = s.r.span(0.10, 0.80)
+                    let side: f32 = if s.r.roll() < 0.72 { -1.0 } else { 1.0 }
+                    let l = w * s.r.span(0.10, 0.22)
+                    let px = x + side * v * w * 0.42
+                    let py = m + h * (1.0 - v) - 0.02 * h
+                    let kk = s.r.span(0.4, 1.0)
+                    s.nib([v2(px - side * l * 0.3, py + l * 0.30), v2(px + side * l * 0.3, py), v2(px + side * l * 0.8, py - l * 0.42)], 28, 0.010 + 0.022 * h, 0.006, white * kk)
+                }
+            }
+        }
+        x += go
+    }
+    s.on.land(x0, each, top, low, Mix { a: dark, b: dark.per(v3(1.12, 0.92, 0.90)), strong: 1.0, rim: 0.20, wet: 0.04, run: 0.03, loose: 0.05, grain: 0.14, streak: 0.10, seed: seed + 9 })
+    for i in 0..n - 1 {
+        let a = x0 + f(i) * each
+        let y = top[i]
+        for k in 0..15 { if i + k >= 7 && i + k - 7 < n { y = min(y, top[i + k - 7]) } }
+        if y > low[i] + 0.04 { for c in wild_cell(a)..wild_cell(a + each) + 1 { s.on.next[c] = max(s.on.next[c], y - 0.03) } }
+    }
+}
+
+fn North.rime(mut s: North, p: V2, way: f32, long: f32, wide: f32, left: u64, hang: f32, strong: f32) {
+    let line: Vec<V2> = [p]
+    let a = way
+    let q = p
+    let n: u64 = 7
+    let bow = s.r.sway(0.45)
+    let side: f32 = if s.r.roll() < 0.5 { 1.0 } else { -1.0 }
+    for i in 0..n {
+        a += bow / f(n) - hang * cos(a) / f(n)
+        q = v2(q.x + cos(a) * long / f(n), q.y + sin(a) * long / f(n))
+        line.push(q)
+        if left > 0 && i > 1 && s.r.roll() < 0.86 {
+            let turn = side * s.r.span(0.35, 0.80)
+            let l = long * s.r.span(0.40, 0.66) * (1.0 - 0.45 * f(i) / f(n))
+            s.rime(q, a + turn, l, wide * 0.58, left - 1, hang * 1.25 + 0.06, strong * 0.92)
+            side = -side
+        }
+    }
+    s.nib(line, 1, wide, wide * 0.55, strong)
+}
+
+fn North.birch(mut s: North, p: V2, high: f32, bend: f32, strong: f32) {
+    let line: Vec<V2> = []
+    for i in 0..15 { line.push(north_trunk(p, high, bend, f(i) / 14.0)) }
+    let w = 0.022 + 0.014 * high
+    s.nib([v2(q.x + w * 0.45, q.y) for q in line], 8, w * 1.5, w * 0.4, 0.75)
+    s.nib(line, 1, w * 1.1, w * 0.3, strong * 0.9)
+    for k in 0..(high * 4.0).to_u64() { let u = s.r.span(0.03, 0.55); let q = north_trunk(p, high, bend, u); let l = w * s.r.span(0.2, 0.6); s.nib([v2(q.x - l, q.y), v2(q.x + l, q.y + s.r.sway(0.01))], 8, 0.014, 0.010, 0.7) }
+    let side: f32 = 1.0
+    let u: f32 = 0.30
+    while u < 0.98 {
+        let q = north_trunk(p, high, bend, u)
+        let e = north_trunk(p, high, bend, min(u + 0.03, 1.0))
+        let a = std.f32.atan2(e.y - q.y, e.x - q.x)
+        let l = high * 0.42 * (1.0 - 0.75 * u) * s.r.span(0.7, 1.2)
+        let turn = side * s.r.span(0.45, 0.85)
+        s.rime(q, a + turn, l, w * 0.42 * (1.2 - u), 2, 0.55, strong * 0.8)
+        side = -side
+        u += s.r.span(0.035, 0.075)
+    }
+}
+
+fn North.reeds(mut s: North, x0: f32, x1: f32, foot: (f32) -> f32, high: f32, each: f32) {
+    let x = x0
+    while x < x1 {
+        let u = (x - x0) / (x1 - x0)
+        let h = high * s.r.span(0.55, 1.10) * (0.55 + 0.45 * sin(PI * u))
+        let y = foot(x) - s.r.span(0.0, 0.28)
+        let bend = s.r.span(-0.3, 0.9)
+        let ink: u32 = if s.r.roll() < 0.45 { 26 } else { 8 }
+        let line: Vec<V2> = []
+        for i in 0..8 { line.push(north_trunk(v2(x, y), h, bend, f(i) / 7.0)) }
+        s.nib(line, ink, s.r.span(0.012, 0.020), 0.008, if ink == 26 { s.r.span(0.28, 0.5) } else { 0.75 })
+        for k in 0..2 { let q = line[2 + (s.r.roll() * 3.0).to_u64()]; let way: f32 = if s.r.roll() < 0.5 { -1.0 } else { 1.0 }; let l = s.r.span(0.2, 0.45) * h * 0.6; s.pen([q, v2(q.x + way * l * 0.4, q.y + l * 0.45), v2(q.x + way * l * 0.95, q.y + l * s.r.span(-0.1, 0.35))], ink, 0.010, if ink == 26 { 0.34 } else { 0.62 }) }
+        if s.r.roll() < 0.7 {
+            let t = line[7]
+            let v = line[6]
+            let d = v2(t.x - v.x, t.y - v.y).norm()
+            let l = s.r.span(0.14, 0.26)
+            let e = v2(t.x + (d.x + 0.35 * (if bend > 0.0 { 1.0 } else { -1.0 })) * l, t.y + (d.y - 0.75) * l)
+            s.pen([t, v2((t.x + e.x) * 0.5 + d.x * 0.05, (t.y + e.y) * 0.5 + 0.05), e], 7, 0.045, 0.85)
+            s.pen([v2(t.x, t.y + 0.022), v2((t.x + e.x) * 0.5 + d.x * 0.05, (t.y + e.y) * 0.5 + 0.075), v2(e.x, e.y + 0.02)], 1, 0.026, s.r.span(0.45, 0.75))
+        }
+        x += each * s.r.span(0.3, 1.8)
+    }
+}
+
+fn North.fence(mut s: North, line: [V3]) {
+    let l = wild_smooth(line)
+    let far: f32 = 0.0
+    let left: f32 = 0.0
+    for i in 0..l.len() - 1 {
+        let a = l[i]
+        let b = l[i + 1]
+        let d = v2(b.x - a.x, b.y - a.y).len()
+        left += d
+        if left < 0.17 * a.z { continue }
+        left = 0.0
+        let k = a.z
+        far += 1.0
+        let long = s.r.span(1.15, 1.5) * k
+        let up = s.r.span(0.52, 0.66) * k
+        let slope = (b.y - a.y) / max(b.x - a.x, 0.01)
+        let q0 = v2(a.x - long * 0.5, a.y - long * 0.5 * slope + 0.10 * k)
+        let q1 = v2(a.x + long * 0.5, a.y + long * 0.5 * slope + up)
+        s.nib([q0, v2((q0.x + q1.x) * 0.5, (q0.y + q1.y) * 0.5 - 0.02 * k), q1], 8, 0.034 * k, 0.026 * k, 0.88)
+        s.nib([v2(mix(q0.x, q1.x, 0.45), mix(q0.y, q1.y, 0.45) + 0.012 * k), v2(q1.x, q1.y + 0.030 * k)], 1, 0.016 * k, 0.034 * k, s.r.span(0.5, 0.72))
+        if far.to_u64() % 4 == 0 {
+            for q in 0..2 {
+                let x = a.x + (f(q) - 0.5) * 0.10 * k
+                let h = s.r.span(0.72, 0.92) * k
+                let e = v2(x + s.r.sway(0.05) * k, a.y + h)
+                s.nib([v2(x, a.y - 0.05 * k), e], 8, 0.036 * k, 0.030 * k, 0.92)
+                s.nib([v2(e.x - 0.012 * k, e.y + 0.005 * k), v2(e.x + 0.012 * k, e.y + 0.028 * k)], 1, 0.050 * k, 0.038 * k, 0.78)
+            }
+        }
+    }
+}
+
+fn North.steps(mut s: North, line: [V3], strong: f32) {
+    let l = wild_smooth(line)
+    let left: f32 = 0.0
+    let side: f32 = 1.0
+    for i in 0..l.len() - 1 {
+        let a = l[i]
+        let b = l[i + 1]
+        let d = v2(b.x - a.x, (b.y - a.y) * 2.2)
+        left += d.len()
+        if left < 0.20 * a.z { continue }
+        left = 0.0
+        let e = d.norm()
+        let p = v2(a.x - e.y * 0.055 * a.z * side + s.r.sway(0.01), a.y + e.x * 0.028 * a.z * side)
+        s.nib([v2(p.x - e.x * 0.05 * a.z, p.y - e.y * 0.024 * a.z), v2(p.x + e.x * 0.05 * a.z, p.y + e.y * 0.024 * a.z)], 8, 0.050 * a.z, 0.040 * a.z, strong * 0.62 * s.r.span(0.7, 1.1))
+        side = -side
+    }
+}
+
+fn North.drift(mut s: North, p: V2, q: V2, bow: f32, deep: f32, a: V3, b: V3, strong: f32) {
+    let seed = s.r.seed() % 9000 + 10
+    let turn = s.r.roll() * TAU
+    let peak = s.r.span(0.7, 1.5)
+    for turn_ in 0..3u64 {
+        let u0 = 0.17 * f(turn_)
+        let u1 = 1.0 - 0.15 * f(turn_)
+        let n = umax(((q.x - p.x) * (u1 - u0) / 0.15).to_u64(), 12)
+        let each = (q.x - p.x) * (u1 - u0) / f(n - 1)
+        let top: Vec<f32> = []
+        let low: Vec<f32> = []
+        for i in 0..n {
+            let v = f(i) / f(n - 1)
+            let t = mix(u0, u1, v)
+            let y = mix(p.y, q.y, t) + bow * sin(PI * std.f32.pow(t, peak)) + 0.22 * bow * sin(t * 8.0 + turn) + 0.12 * deep * noise2(t * 7.0, 1.0, seed)
+            top.push(y)
+            low.push(y - 2.8 * deep * step(0.0, 0.30, v) * (1.0 - step(0.62, 1.0, v)) - 0.004)
+        }
+        s.on.land(p.x + (q.x - p.x) * u0, each, top, low, Mix { a, b, strong: strong * 0.40, rim: 0.10, wet: 0.16, run: 0.10, loose: 0.10, grain: 0.10, streak: 0.14, fade: deep, seed: seed + turn_.to_u32() })
+    }
+}
+
+fn North.cast(mut s: North, p: V2, high: f32, wide: f32) {
+    let up: Vec<V2> = []
+    let low: Vec<V2> = []
+    let n: u64 = 17
+    for i in 0..n {
+        let t = f(i) / f(n - 1)
+        let x = p.x + high * 1.25 * t
+        let y = p.y + high * 0.05 * t
+        let w = wide * 0.62 * std.f32.pow(1.0 - t, 0.85) * (if i % 2 == 0 { 1.12 } else { 0.62 }) * s.r.span(0.8, 1.15) + 0.008
+        let lim = north_near(x) - 0.03
+        up.push(v2(x, min(y + w * 0.30, lim)))
+        low.push(v2(x + 0.05, min(y - w * 0.36, lim - 0.02)))
+    }
+    let line = [q for q in up]
+    for i in 0..n { line.push(low[n - 1 - i]) }
+    let blue = Mix { a: north_dye(0.46, 0.54, 0.74), b: north_dye(0.40, 0.46, 0.72), strong: 0.62, rim: 0.10, wet: 0.30, run: 0.12, loose: 0.30, grain: 0.10, streak: 0.16, seed: s.r.seed() % 9000 }
+    s.on.patch(line, blue)
+    s.on.patch(line, Mix { seed: blue.seed + 1, ..blue })
+    s.on.wash([Rod { a: v2(p.x - wide * 0.55, p.y - 0.03 * high), b: v2(p.x + wide * 0.75, p.y - 0.02 * high), r: 0.035 * high }], Mix { strong: 1.1, rim: 0.0, wet: 1.2, run: 0.07 * high, seed: blue.seed + 2, ..blue })
+}
+
+@derive(Copy)
+struct NorthFloe { p: V2, w: f32, h: f32 }
+
+fn north_lead(x: f32, away: f32) -> f32 {
+    let a = 1.0 - step(0.02, 0.15, abs(noise2(x * 0.045 + 0.9 * noise2(x * 0.02, away * 0.4, 885), away * 0.62, 882)))
+    let b = step(0.30, 0.8, noise2(x * 0.09, away * 0.6, 884) + 0.9 * step(136.0, 146.0, x) * step(1.9, 3.2, away))
+    max(a, 0.75 * b) * (1.0 - north_fast(x, away))
+}
+
+fn north_fast(x: f32, away: f32) -> f32 {
+    let ship = north_bump(146.0, 148.6, 156.2, 159.0, x) * north_bump(0.9, 1.5, 2.6, 3.1, away)
+    let lake = north_bump(-19.0, -16.0, -7.0, -4.0, x) * (1.0 - step(0.9, 1.8, away))
+    max(ship, lake)
+}
+
+fn North.ice(mut s: North, x0: f32, x1: f32) {
+    let all: Vec<NorthFloe> = []
+    let away: f32 = 0.05
+    while away < 5.2 {
+        let h = 0.030 + 0.076 * away + 0.030 * away * away
+        let w = 0.62 + 0.60 * away
+        let x = x0 + s.r.span(0.0, w)
+        while x < x1 {
+            let y = north_shore(x) - away - h * 0.5 + s.r.sway(0.40) * h
+            let go = w * s.r.span(0.62, 1.30)
+            let k = s.r.roll()
+            if y > north_near(x) - 1.4 * h {
+                let calm = max(step(-0.40, 0.30, noise2(x * 0.045, away * 0.5, 881)), north_fast(x, away))
+                if k < 1.0 - 0.84 * calm { all.push(NorthFloe { p: v2(x, y), w, h }) }
+            }
+            x += go
+        }
+        away += h * 0.90
+    }
+    let bins: Vec<Vec<u32>> = []
+    for i in 0..(x1 - x0).to_u64() + 2 { bins.push([]) }
+    for i in 0..all.len() { bins[(max(all[i].p.x - x0, 0.0)).to_u64()].push(i.to_u32()) }
+    for i in 0..all.len() {
+        let q = all[i]
+        let away_ = north_shore(q.p.x) - q.p.y
+        let lead = north_lead(q.p.x, away_)
+        let gap = 0.018 + 0.36 * lead * lead + 0.05 * max(noise2(q.p.x * 0.4, away_ * 1.9, 883), 0.0)
+        let line: Vec<V2> = [v2(-3.0, -3.0), v2(3.0, -3.0), v2(3.0, 3.0), v2(-3.0, 3.0)]
+        let reach = q.w * 6.0
+        for b in (max(q.p.x - reach - x0, 0.0)).to_u64()..min_u((max(q.p.x + reach - x0, 0.0)).to_u64() + 1, bins.len()) {
+            for j_ in bins[b] {
+                let j = j_.to_u64()
+                if j == i { continue }
+                let d = v2((all[j].p.x - q.p.x) / q.w, (all[j].p.y - q.p.y) / q.h)
+                let l = d.len()
+                if l > 6.0 || l < 0.05 { continue }
+                let lim = l * 0.5 - gap
+                let e = v2(d.x / l, d.y / l)
+                let cut: Vec<V2> = []
+                let n = line.len()
+                if n < 3 { break }
+                let was = line[n - 1]
+                let wd = was.x * e.x + was.y * e.y - lim
+                for p in line {
+                    let pd = p.x * e.x + p.y * e.y - lim
+                    if (pd <= 0.0) != (wd <= 0.0) { let t = wd / (wd - pd); cut.push(v2(mix(was.x, p.x, t), mix(was.y, p.y, t))) }
+                    if pd <= 0.0 { cut.push(p) }
+                    was = p
+                    wd = pd
+                }
+                line = cut
+            }
+        }
+        if line.len() < 3 || north_area(line) < 0.05 { continue }
+        let soft: Vec<V2> = []
+        for k in 0..line.len() {
+            let a = line[k]
+            let b = line[(k + 1) % line.len()]
+            let c = s.r.span(0.10, 0.26)
+            let d = s.r.span(0.10, 0.26)
+            soft.push(v2(q.p.x + mix(a.x, b.x, c) * q.w, q.p.y + mix(a.y, b.y, c) * q.h))
+            soft.push(v2(q.p.x + mix(a.x, b.x, 1.0 - d) * q.w, q.p.y + mix(a.y, b.y, 1.0 - d) * q.h))
+        }
+        let far = step(2.6, 0.2, away_)
+        let c = s.r.span(0.86, 1.10)
+        let snow = north_dye(mix(0.135, 0.080, far) * c, mix(0.215, 0.150, far) * c, mix(0.385, 0.265, far) * c)
+        let seed = s.r.seed() % 9000 + 3
+        for part in s.cut(soft, 0.02, 0.08) {
+            s.on.leave_patch(part, 0.06, seed)
+            s.on.patch(part, Mix { a: snow, b: snow.per(v3(1.10, 0.97, 0.94)), strong: 1.0, rim: 0.10, wet: 0.05, run: 0.03, loose: 0.06, grain: 0.10, streak: 0.12, heeds: false, seed })
+        }
+        let first: u64 = 0
+        for k in 0..soft.len() { if soft[k].x < soft[first].x { first = k } }
+        let low: Vec<V2> = []
+        let thick = 0.010 + 0.016 * away_
+        for k in 0..soft.len() { let p = soft[(first + k) % soft.len()]; if low.len() > 0 && p.x < low[low.len() - 1].x { break }; low.push(v2(p.x, p.y - thick * 0.25)) }
+        if low.len() > 2 && away_ > 0.45 { s.nib(low, 9, thick, thick * 0.7, 0.50); if s.r.roll() < 0.35 { s.nib(low, 22, thick * 0.6, thick * 0.3, 0.30) } }
+        let wide = q.w
+        if away_ > 0.5 { for k in 0..(north_area(line) * 0.6).to_u64() + 1 { let u = s.r.span(-0.5, 0.35); let v = s.r.span(-0.30, 0.42); let l = s.r.span(0.15, 0.55) * wide; let p = v2(q.p.x + u * q.w, q.p.y + v * q.h); s.pen([p, v2(p.x + l * 0.5, p.y + s.r.sway(0.05) * q.h), v2(p.x + l, p.y - 0.06 * q.h)], 28, 0.012 + 0.012 * away_, s.r.span(0.10, 0.26)) } }
+    }
+    let each: f32 = 0.25
+    let n = ((x1 - x0) / each).to_u64() + 1
+    let top = [north_shore(x0 + f(i) * each) + 0.07 for i in 0..n]
+    let low = [north_near(x0 + f(i) * each) - 0.3 for i in 0..n]
+    for i in 0..5u32 { s.on.land(x0, each, top, low, Mix { a: north_dye(0.030, 0.075, 0.130), b: north_dye(0.022, 0.050, 0.110), strong: 0.2, rim: 0.0, wet: 0.0, run: 0.03, loose: 0.06, grain: 0.08, streak: 0.22, tilt: 0.0, seed: 890 + i }) }
+    for k in 0..3u64 {
+        let rods: Vec<Rod> = []
+        let x = x0 - 3.0
+        while x < x1 + 3.0 { let to = x + s.r.span(2.0, 6.0); rods.push(Rod { a: v2(x, 0.6 - 0.5 * f(k)), b: v2(to, 0.6 - 0.5 * f(k)), r: 2.4 }); x = to }
+        s.on.wash(rods, Mix { a: north_dye(0.46, 0.50, 0.58), b: north_dye(0.52, 0.48, 0.60), strong: 0.6, rim: 0.0, wet: 1.4, run: 1.1, loose: 0.4, grain: 0.06, streak: 0.24, seed: 896 + k.to_u32() })
+    }
+    for i in 0..n { let x = x0 + f(i) * each; let q = top[i] - 0.07; for c in wild_cell(x)..wild_cell(x + each) + 1 { s.on.next[c] = max(s.on.next[c], q) } }
+}
+
+fn North.sky(mut s: North) {
+    let all = [Rod { a: v2(WILD_LEFT - 6.0, 12.0), b: v2(WILD_RIGHT + 6.0, 12.0), r: 28.0 }]
+    for i in 0..7u64 {
+        let t = f(i) / 6.0
+        s.on.wash(all, Mix { a: v3(mix(0.95, 0.80, t), mix(0.54, 0.62, t), mix(0.50, 0.44, t)), b: v3(mix(0.80, 0.94, t), mix(0.63, 0.53, t), mix(0.44, 0.50, t)), strong: 0.48, rim: 0.0, wet: 1.4, run: 0.1, grain: 0.07, streak: 0.22, tilt: s.r.sway(0.35), seed: s.r.seed() % 9000 })
+    }
+    for i in 0..13u64 {
+        let y = 5.4 + 1.66 * f(i)
+        let rods: Vec<Rod> = []
+        let seed = s.r.seed() % 9000
+        for k in 0..45 { let x = WILD_LEFT - 8.0 + 8.0 * f(k); rods.push(Rod { a: v2(x, y + 14.0 + 1.8 * noise2(x * 0.045, 1.0, seed) + s.r.sway(0.6)), b: v2(x + 8.0, y + 14.0 + 1.8 * noise2((x + 8.0) * 0.045, 1.0, seed) + s.r.sway(0.6)), r: 14.0 }) }
+        s.on.wash(rods, Mix { a: v3(1.05, 1.22, 0.78), b: v3(1.24, 1.08, 0.62), strong: mix(0.15, 0.22, f(i) / 12.0), rim: 0.0, wet: 1.4, run: s.r.span(2.2, 4.2), grain: 0.07, streak: 0.24, tilt: s.r.sway(0.5), seed })
+    }
+    for i in 0..150 {
+        let x = s.r.span(WILD_LEFT - 4.0, WILD_RIGHT + 4.0)
+        let y = 7.0 + 21.0 * s.r.roll()
+        let lean = 0.34 * noise2(x * 0.018, y * 0.05, 771)
+        let long = s.r.span(4.0, 13.0)
+        let bow = s.r.sway(0.9)
+        let a = v2(x - long * 0.5, y - long * 0.5 * lean)
+        let c = v2(x, y + bow * 0.5)
+        let b = v2(x + long * 0.5, y + long * 0.5 * lean)
+        let wide = s.r.span(0.10, 0.9)
+        let hue = s.r.roll()
+        let q = if hue < 0.45 { v3(0.60, 0.62, 0.30) } else if hue < 0.72 { v3(0.36, 0.72, 0.24) } else { v3(0.74, 0.34, 0.36) }
+        let deep = s.r.span(0.12, 0.34) * mix(0.55, 1.0, step(7.0, 15.0, y))
+        s.on.wash([Rod { a, b: c, r: wide }, Rod { a: c, b, r: wide * 0.8 }], Mix { a: q, b: q.per(v3(1.2, 0.9, 1.0)), strong: deep, rim: 0.0, wet: 1.2, run: s.r.span(0.5, 1.5), loose: 1.0, grain: 0.08, streak: 0.30, tilt: -lean, seed: s.r.seed() % 9000 })
+    }
+    for q in [(-150.0f32, 20.0f32, 6.5f32), (-117.0, 15.5, 5.0), (-88.0, 22.0, 7.0), (-61.0, 17.8, 5.5), (-25.0, 20.6, 7.5), (6.0, 16.4, 5.2), (43.0, 20.0, 6.6), (74.0, 16.0, 5.0), (103.0, 21.5, 7.0), (128.0, 15.0, 4.6), (150.0, 19.0, 7.0)] {
+        let line: Vec<V2> = []
+        let seed = s.r.seed() % 9000
+        for k in 0..40 { let a = TAU * f(k) / 40.0; let k_ = 1.0 + 0.30 * noise2(cos(a) * 1.3, sin(a) * 1.3, seed) + 0.10 * noise2(cos(a) * 4.0, sin(a) * 4.0, seed + 1); line.push(v2(q.0 + cos(a) * q.2 * k_, q.1 + sin(a) * q.2 * 0.48 * k_)) }
+        s.on.patch(line, Mix { a: v3(0.62, 0.70, 0.26), b: v3(0.80, 0.50, 0.34), strong: 0.20, rim: 0.55, wet: 0.45, run: 1.6, loose: 1.6, leafy: 0.8, grain: 0.06, streak: 0.10, fade: 5.0, seed })
+    }
+}
+
+fn North.stars(mut s: North) {
+    for i in 0..26000 {
+        let p = v2(s.r.span(WILD_LEFT, WILD_RIGHT), s.r.span(5.0, 28.0))
+        let thick = 0.26 + 0.95 * cloud2(p.x * 0.05 + p.y * 0.05, p.y * 0.11 - p.x * 0.02, 701, 3) + 0.25 * noise2(p.x * 0.4, p.y * 0.4, 702) + 0.012 * (p.y - 12.0)
+        let k = s.r.roll()
+        let size = s.r.roll()
+        let hue = s.r.roll()
+        let glint = s.r.roll() * s.r.roll()
+        if k > thick * 0.8 { continue }
+        if s.hidden(p, 0.12) { continue }
+        let low = step(5.5, 11.0, p.y)
+        let big = std.f32.pow(size, 7.0)
+        let c: u32 = if hue < 0.70 { 1 } else if hue < 0.90 { 14 } else { 26 }
+        s.star(p, 1.7 + 4.6 * big, c, (0.24 + 0.66 * glint + 0.45 * big) * (0.35 + 0.65 * low))
+    }
+}
+fn North.star(mut s: North, p: V2, w: f32, ink: u32, strong: f32) { s.on.lines.stroke([Dab { x: p.x, y: p.y, w }, Dab { x: p.x + 0.003, y: p.y + 0.001, w }], ink, min(strong, 1.0), 0.6) }
+
+fn North.figures(mut s: North) {
+    for q in [
+        v3(-161.0, 17.6, 1.0), v3(-158.4, 16.9, 0.7), v3(-155.7, 16.8, 0.8), v3(-153.2, 17.5, 1.1), v3(-152.1, 19.0, 0.7), v3(-156.4, 18.7, 0.5),
+        v3(-99.0, 21.4, 0.8), v3(-96.3, 22.5, 1.0), v3(-93.8, 21.7, 0.6), v3(-95.2, 20.2, 0.9), v3(-97.6, 19.6, 0.6),
+        v3(-71.6, 17.2, 1.1), v3(-69.8, 19.0, 0.8), v3(-68.0, 17.4, 0.9), v3(-69.8, 15.3, 0.8), v3(-69.2, 13.9, 0.5), v3(-70.1, 12.7, 0.6),
+        v3(-12.4, 18.4, 1.0), v3(-9.6, 17.7, 0.7), v3(-6.8, 17.9, 0.8), v3(-5.0, 19.2, 0.6), v3(-2.3, 19.4, 1.2), v3(-1.9, 17.3, 0.8), v3(-4.6, 16.6, 0.7),
+        v3(25.4, 21.9, 1.1), v3(26.9, 20.3, 0.7), v3(26.4, 18.6, 0.8), v3(28.7, 17.5, 0.9), v3(31.3, 18.2, 0.6), v3(28.2, 15.9, 0.6),
+        v3(76.0, 14.2, 0.9), v3(76.4, 17.0, 1.1), v3(80.2, 17.6, 0.7), v3(80.9, 14.6, 0.9),
+        v3(107.0, 20.9, 0.8), v3(109.7, 21.5, 0.7), v3(107.9, 17.9, 0.9), v3(109.9, 18.2, 1.1),
+        v3(143.6, 22.8, 1.0), v3(143.9, 20.6, 0.7), v3(144.1, 18.4, 0.9), v3(141.7, 19.5, 0.7), v3(146.6, 19.7, 0.8), v3(142.2, 21.7, 0.6), v3(145.4, 21.8, 0.6)
+    ] {
+        let p = v2(q.x, q.y)
+        if s.hidden(p, 0.3) { continue }
+        for i in 0..5 { s.star(p, (30.0 - 5.0 * f(i)) * (0.6 + 0.4 * q.z), 14, 0.030 * q.z) }
+        s.star(p, 5.0 + 4.0 * q.z, 1, 0.55)
+        s.star(p, 3.0 + 3.4 * q.z, 1, 1.0)
+    }
+}
+
+fn North.body(mut s: North, line: [V2], a: V3, b: V3) {
+    let seed = s.r.seed() % 9000 + 5
+    let many: u32 = if a.x > 2.2 { 4 } else { 1 }
+    for part in s.cut(line, 0.012, 0.0) {
+        s.on.leave_patch(part, 0.02, seed)
+        for k in 0..many { s.on.patch(part, Mix { a, b, strong: 1.0 / many.to_f32(), rim: 0.16, wet: 0.0, run: 0.014, loose: 0.02, grain: 0.08, streak: 0.16, heeds: false, seed: seed + k * 7 }) }
+    }
+    s.hold(line)
+}
+fn North.tint(mut s: North, line: [V2], a: V3, strong: f32) { s.on.patch(line, Mix { a, b: a, strong, rim: 0.10, wet: 0.2, run: 0.03, loose: 0.02, grain: 0.06, streak: 0.10, heeds: false, seed: s.r.seed() % 9000 + 5 }) }
+
+@derive(Copy)
+struct NorthPlace { p: V2, across: f32, up: f32, turn: f32 }
+fn NorthPlace.at(q: NorthPlace, u: f32, v: f32) -> V2 { let c = cos(q.turn); let d = sin(q.turn); v2(q.p.x + (u * c - v * d) * q.across, q.p.y + (u * d + v * c) * q.up) }
+fn NorthPlace.mast(q: NorthPlace, u: f32, v: f32) -> V2 { q.at(u - 0.045 * (v - 1.0), v) }
+fn north_at(p: V2, k: f32, turn: f32, u: f32, v: f32) -> V2 { NorthPlace { p, across: k, up: k, turn }.at(u, v) }
+
+fn North.halo(mut s: North, p: V2, wide: f32, strong: f32) {
+    if s.hidden(p, 0.0) { return }
+    for i in 0..12 { let t = f(i) / 11.0; s.star(p, wide * 360.0 * (1.0 - 0.92 * t) * (1.0 - 0.3 * t), if i < 5 { 19 } else { 3 }, strong * (0.050 + 0.045 * t)) }
+}
+
+fn North.flame(mut s: North, p: V2, wide: f32, strong: f32) {
+    if s.hidden(p, 0.0) { return }
+    s.halo(p, wide, strong)
+    s.star(p, wide * 26.0, 3, 0.9)
+    s.star(p, wide * 15.0, 26, 1.0)
+    s.star(v2(p.x - wide * 0.004, p.y + wide * 0.004), wide * 8.0, 1, 1.0)
+}
+
+fn North.pane(mut s: North, l: [V2], glow: f32) {
+    let c = v2((l[0].x + l[2].x) * 0.5, (l[0].y + l[2].y) * 0.5)
+    let w = max(v2(l[2].x - l[0].x, l[2].y - l[0].y).len(), 0.05)
+    if !s.hidden(c, 0.0) {
+        for i in 0..12 { let t = f(i) / 11.0; s.star(c, w * 360.0 * mix(glow, 0.40, sqrt(t)), if i < 7 { 19 } else { 3 }, 0.020 + 0.022 * t) }
+        let n = (v2(l[1].x - l[0].x, l[1].y - l[0].y).len() / 0.016).to_u64() + 1
+        for i in 0..n + 1 { let t = f(i) / f(n); s.nib([v2(mix(l[0].x, l[1].x, t), mix(l[0].y, l[1].y, t)), v2(mix(l[3].x, l[2].x, t), mix(l[3].y, l[2].y, t))], 3, 0.022, 0.022, 0.92) }
+        for i in 1..n { let t = f(i) / f(n); s.nib([v2(mix(l[0].x, l[1].x, t), mix(l[0].y, l[1].y, t)), v2(mix(l[3].x, l[2].x, t), mix(l[3].y, l[2].y, t))], 26, 0.018, 0.018, 0.62) }
+    }
+    s.body(l, north_dye(1.0, 0.66, 0.24), north_dye(1.0, 0.80, 0.42))
+}
+
+fn North.spill(mut s: North, p: V2, wide: f32, high: f32, strong: f32) {
+    for i in 0..26 {
+        let t = std.f32.pow(s.r.roll(), 0.8)
+        let y = p.y - t * high
+        let w = wide * (0.25 + 0.75 * t) * s.r.span(0.15, 0.55)
+        let x = p.x + s.r.sway(0.5) * wide * (0.3 + 0.7 * t)
+        s.nib([v2(x - w, y), v2(x, y + s.r.sway(0.008)), v2(x + w, y)], if t < 0.4 { 3 } else { 19 }, 0.014, 0.010, strong * (1.0 - 0.85 * t) * s.r.span(0.4, 1.0))
+    }
+}
+
+fn North.smoke(mut s: North, p: V2, high: f32, way: f32) {
+    for k in 0..7 {
+        let line: Vec<V2> = []
+        let a = s.r.roll() * TAU
+        let o = s.r.sway(0.02) * high
+        for i in 0..14 { let t = f(i) / 13.0; line.push(v2(p.x + o * t + way * high * t * t * t * 0.55 + 0.030 * high * t * sin(t * 7.0 + a), p.y + high * t * (1.0 - 0.18 * t * t))) }
+        s.nib(line, 21, 0.020, 0.050 + 0.03 * high, 0.10)
+        s.nib([line[i] for i in 0..9], 14, 0.010, 0.030, 0.09)
+    }
+}
+
+fn North.walker(mut s: North, p: V2, h: f32, way: f32, coat: u32, lantern: bool) {
+    let lean = 0.06 * way * h
+    let f0 = s.r.span(0.08, 0.16) * h
+    for l in [-1.0f32, 1.0] { s.nib([v2(p.x + lean * 0.3, p.y + 0.42 * h), v2(p.x + l * f0 * 0.7 + way * 0.03 * h, p.y + 0.22 * h), v2(p.x + l * f0, p.y)], 8, 0.085 * h, 0.060 * h, 0.95) }
+    s.nib([v2(p.x, p.y + 0.36 * h), v2(p.x + lean * 0.6, p.y + 0.55 * h), v2(p.x + lean, p.y + 0.76 * h)], coat, 0.30 * h, 0.19 * h, 1.0)
+    s.star(v2(p.x + lean * 1.35, p.y + 0.90 * h), 0.155 * h * 180.0, 25, 1.0)
+    s.star(v2(p.x + lean * 1.25, p.y + 0.945 * h), 0.150 * h * 180.0, coat, 1.0)
+    s.hold([v2(p.x - 0.09 * h, p.y + 0.34 * h), v2(p.x - 0.07 * h, p.y + 0.92 * h), v2(p.x + 0.07 * h + lean, p.y + 0.92 * h), v2(p.x + 0.09 * h, p.y + 0.34 * h)])
+    if lantern {
+        let q = v2(p.x + way * 0.30 * h, p.y + 0.46 * h)
+        s.nib([v2(p.x + lean, p.y + 0.68 * h), v2(p.x + way * 0.18 * h, p.y + 0.60 * h), v2(q.x, q.y + 0.07 * h)], coat, 0.075 * h, 0.05 * h, 1.0)
+        s.flame(q, 0.42 * h, 1.0)
+    }
+}
+
+fn North.deer(mut s: North, p: V2, h: f32, way: f32, step_: f32, crown: f32) {
+    let q = NorthPlace { p, across: way * h, up: h, turn: 0.0 }
+    if crown > 0.0 {
+        for k in 0..2u64 {
+            let o = 0.05 * f(k)
+            let c = crown
+            let beam = [q.at(0.80 - o, 1.16), q.at(0.66 - o, 1.16 + 0.20 * c), q.at(0.56 - o, 1.16 + 0.42 * c), q.at(0.66 - o, 1.16 + 0.68 * c), q.at(0.80 - o, 1.16 + 0.80 * c)]
+            s.pen(beam, 0, 0.045 * h, 0.95)
+            s.pen([beam[1], q.at(0.84 - o, 1.18 + 0.28 * c), q.at(0.92 - o, 1.18 + 0.40 * c)], 0, 0.034 * h, 0.9)
+            s.pen([beam[3], q.at(0.56 - o, 1.16 + 0.86 * c)], 0, 0.030 * h, 0.9)
+            s.pen([beam[2], q.at(0.46 - o, 1.16 + 0.60 * c)], 0, 0.028 * h, 0.9)
+        }
+    }
+    for k in 0..4u64 {
+        let front = k % 2 == 0
+        let phase = step_ + f(k) * 1.65
+        let sw = 0.17 * sin(phase)
+        let hip: f32 = if front { 0.36 } else { -0.40 }
+        let lift = max(cos(phase), 0.0) * 0.07
+        let dark = k < 2
+        let knee = if front { q.at(hip + sw * 0.35 + 0.03, 0.30 + lift) } else { q.at(hip + sw * 0.25 - 0.07, 0.32 + lift) }
+        s.nib([q.at(hip, 0.60), knee, q.at(hip + sw, 0.02 + lift)], if dark { 0 } else { 25 }, (if front { 0.11 } else { 0.15 }) * h, 0.055 * h, 1.0)
+    }
+    s.nib([q.at(-0.52, 0.80), q.at(-0.30, 0.80), q.at(0.0, 0.76), q.at(0.30, 0.79), q.at(0.44, 0.82)], 11, 0.40 * h, 0.42 * h, 1.0)
+    s.nib([q.at(-0.40, 0.66), q.at(0.0, 0.60), q.at(0.36, 0.66)], 21, 0.10 * h, 0.10 * h, 0.35)
+    s.nib([q.at(0.42, 0.84), q.at(0.60, 0.96), q.at(0.76, 1.08)], 11, 0.30 * h, 0.19 * h, 1.0)
+    s.nib([q.at(0.46, 0.78), q.at(0.60, 0.88), q.at(0.70, 0.98)], 26, 0.17 * h, 0.09 * h, 0.42)
+    s.nib([q.at(0.74, 1.09), q.at(0.90, 1.03), q.at(1.02, 0.93)], 7, 0.16 * h, 0.095 * h, 1.0)
+    s.nib([q.at(0.72, 1.17), q.at(0.63, 1.20)], 11, 0.05 * h, 0.03 * h, 1.0)
+    s.nib([q.at(-0.56, 0.86), q.at(-0.61, 0.76)], 26, 0.08 * h, 0.05 * h, 0.7)
+    s.nib([q.at(-0.45, 0.97), q.at(-0.1, 0.94), q.at(0.3, 0.98)], 1, 0.035 * h, 0.03 * h, 0.45)
+    s.nib([v2(p.x - 0.35 * h, p.y - 0.02 * h), v2(p.x + 0.5 * h, p.y + 0.04 * h), v2(p.x + 1.5 * h, p.y + 0.10 * h)], 17, 0.09 * h, 0.05 * h, 0.30)
+}
+
+fn North.herd(mut s: North, line: [V2], h: f32) {
+    let n = line.len()
+    s.walker(line[0], h * 1.42, -1.0, 24, true)
+    s.nib([v2(line[0].x - 0.55 * h, line[0].y - 0.03 * h), v2(line[0].x + 0.55 * h, line[0].y - 0.03 * h), v2(line[0].x + 0.62 * h, line[0].y - 0.02 * h)], 0, 0.05 * h, 0.04 * h, 0.9)
+    s.nib([v2(line[0].x - 0.16 * h, line[0].y + 0.95 * h), v2(line[0].x - 0.10 * h, line[0].y)], 0, 0.03 * h, 0.025 * h, 0.9)
+    s.spill(v2(line[0].x - 0.4 * h, line[0].y), 0.9 * h, 0.5 * h, 0.35)
+    for i in 1..n - 1 {
+        let k = h * s.r.span(0.80, 1.10)
+        let c = s.r.roll()
+        s.deer(line[i], k, -1.0, s.r.span(0.0, TAU), if c < 0.25 { 0.0 } else { mix(0.65, 1.15, c) })
+    }
+    let p = line[n - 1]
+    let q = NorthPlace { p, across: h, up: h, turn: 0.0 }
+    s.nib([q.at(-0.95, 0.42), q.at(-0.80, 0.16), q.at(-0.4, 0.06), q.at(0.4, 0.06), q.at(0.72, 0.16)], 7, 0.12 * h, 0.12 * h, 1.0)
+    s.nib([q.at(-0.60, 0.22), q.at(0.0, 0.24), q.at(0.55, 0.24)], 25, 0.26 * h, 0.26 * h, 1.0)
+    s.nib([q.at(0.05, 0.42), q.at(0.3, 0.46), q.at(0.55, 0.38)], 24, 0.26 * h, 0.22 * h, 0.95)
+    s.nib([q.at(0.02, 0.56), q.at(0.3, 0.60), q.at(0.58, 0.50)], 1, 0.06 * h, 0.05 * h, 0.6)
+    s.nib([q.at(-0.28, 0.34), q.at(-0.24, 0.62), q.at(-0.22, 0.78)], 9, 0.32 * h, 0.20 * h, 1.0)
+    s.star(q.at(-0.23, 0.92), 0.19 * h * 180.0, 25, 1.0)
+    s.star(q.at(-0.21, 0.98), 0.20 * h * 180.0, 24, 1.0)
+    let last = line[n - 2]
+    s.pen([q.at(-0.40, 0.58), v2((p.x + last.x) * 0.5, p.y + 0.52 * h), v2(last.x + 0.35 * h, last.y + 0.72 * h)], 0, 0.022 * h, 0.8)
+    s.nib([q.at(-0.9, 0.02), q.at(0.3, 0.0), q.at(2.2, 0.02)], 17, 0.05 * h, 0.04 * h, 0.35)
+    for i in 0..n - 1 { let a = line[i]; let b = line[i + 1]; for k in 0..8 { let t = f(k) / 8.0; let e = v2(mix(a.x, b.x, t) + s.r.sway(0.05), mix(a.y, b.y, t) + s.r.sway(0.018)); s.nib([v2(e.x - 0.035, e.y), v2(e.x + 0.035, e.y + 0.004)], 17, 0.022, 0.016, s.r.span(0.2, 0.42)) } }
+}
+
+fn North.church(mut s: North, p: V2, k: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn: 0.0 }
+    let wood = north_dye(0.022, 0.018, 0.026)
+    let warm = north_dye(0.045, 0.026, 0.024)
+    let white = north_dye(0.23, 0.33, 0.55)
+    let low = north_dye(0.15, 0.22, 0.42)
+    s.pane([q.at(-0.20, 0.02), q.at(-0.20, 0.40), q.at(0.04, 0.40), q.at(0.04, 0.02)], 2.6)
+    s.nib([q.at(-0.08, 0.03), q.at(-0.08, 0.20)], 8, 0.05 * k, 0.05 * k, 0.8)
+    s.body([q.at(-0.40, 0.56), q.at(-0.08, 1.04), q.at(0.24, 0.56), q.at(0.32, 0.56), q.at(-0.08, 1.18), q.at(-0.48, 0.56)], white, low)
+    s.body([q.at(-0.36, 0.0), q.at(-0.36, 0.56), q.at(-0.08, 1.00), q.at(0.20, 0.56), q.at(0.20, 0.0)], warm, wood)
+    s.nib([q.at(-0.08, 1.14), q.at(-0.08, 1.30)], 8, 0.030 * k, 0.020 * k, 0.95)
+    let arch: f32 = -1.42
+    while arch < 1.2 { if arch < -0.50 || arch > 0.24 { s.nib([q.at(arch, 0.14), q.at(arch, 0.36)], 0, 0.085 * k, 0.085 * k, 0.9); s.nib([q.at(arch - 0.10, 0.10), q.at(arch - 0.10, 0.46)], 16, 0.020 * k, 0.020 * k, 0.6) }; arch += 0.20 }
+    s.body([q.at(-1.62, 0.52), q.at(-1.36, 0.90), q.at(1.26, 0.90), q.at(1.44, 0.52), q.at(1.40, 0.47), q.at(-1.58, 0.47)], white, low)
+    s.body([q.at(-1.52, 0.0), q.at(-1.52, 0.54), q.at(1.34, 0.54), q.at(1.34, 0.0)], wood, warm)
+    s.body([q.at(-1.24, 1.06), q.at(-1.00, 1.46), q.at(0.98, 1.46), q.at(1.20, 1.06), q.at(1.16, 1.01), q.at(-1.20, 1.01)], white, low)
+    s.body([q.at(-1.16, 0.86), q.at(-1.16, 1.06), q.at(1.12, 1.06), q.at(1.12, 0.86)], wood, warm)
+    for i in 0..5 { let u = -0.72 + 0.36 * f(i); s.pane([q.at(u - 0.030, 1.55), q.at(u - 0.030, 1.63), q.at(u + 0.030, 1.63), q.at(u + 0.030, 1.55)], 2.0) }
+    s.body([q.at(-1.10, 1.74), q.at(-0.90, 2.84), q.at(-0.70, 2.86), q.at(0.70, 2.86), q.at(0.90, 2.84), q.at(1.10, 1.74), q.at(1.06, 1.69), q.at(-1.06, 1.69)], white, low)
+    s.body([q.at(-0.94, 1.42), q.at(-0.94, 1.76), q.at(0.94, 1.76), q.at(0.94, 1.42)], wood, warm)
+    s.tint([q.at(0.10, 1.72), q.at(0.28, 2.10), q.at(0.24, 2.32), q.at(0.62, 2.40), q.at(0.92, 2.60), q.at(1.08, 1.76)], north_dye(0.20, 0.16, 0.18), 1.0)
+    s.tint([q.at(-0.98, 1.72), q.at(-0.86, 1.98), q.at(-0.52, 1.88), q.at(-0.30, 1.72)], north_dye(0.22, 0.18, 0.20), 1.0)
+    for i in 0..5 { let v = 1.80 + 0.15 * f(i); s.nib([q.at(0.22 + 0.05 * f(i), v), q.at(1.06 - 0.05 * f(i), v)], 0, 0.014 * k, 0.014 * k, 0.5) }
+    s.tint([q.at(0.30, 0.55), q.at(0.60, 0.80), q.at(1.18, 0.76), q.at(1.40, 0.52)], north_dye(0.46, 0.50, 0.68), 0.9)
+    s.tint([q.at(0.20, 1.06), q.at(0.50, 1.32), q.at(1.00, 1.30), q.at(1.16, 1.06)], north_dye(0.46, 0.50, 0.68), 0.9)
+    s.body([q.at(-0.30, 3.22), q.at(0.0, 4.02), q.at(0.30, 3.22), q.at(0.26, 3.17), q.at(-0.26, 3.17)], white, low)
+    s.body([q.at(-0.20, 2.80), q.at(-0.20, 3.22), q.at(0.20, 3.22), q.at(0.20, 2.80)], wood, warm)
+    s.tint([q.at(0.02, 3.92), q.at(0.02, 3.20), q.at(0.28, 3.20)], north_dye(0.30, 0.30, 0.42), 1.0)
+    s.nib([q.at(0.0, 3.94), q.at(0.0, 4.30), q.at(0.0, 4.66)], 8, 0.050 * k, 0.018 * k, 1.0)
+    s.star(q.at(0.0, 4.34), 0.075 * k * 180.0, 8, 1.0)
+    s.body([q.at(1.24, 1.10), q.at(1.48, 1.62), q.at(1.60, 2.10), q.at(1.72, 1.62), q.at(1.98, 1.10), q.at(1.94, 1.05), q.at(1.28, 1.05)], white, low)
+    s.tint([q.at(1.60, 2.06), q.at(1.62, 1.08), q.at(1.94, 1.08), q.at(1.70, 1.62)], north_dye(0.40, 0.44, 0.60), 0.9)
+    s.nib([q.at(1.60, 2.06), q.at(1.60, 2.34)], 8, 0.034 * k, 0.018 * k, 1.0)
+    s.pane([q.at(1.56, 0.72), q.at(1.56, 0.92), q.at(1.65, 0.92), q.at(1.65, 0.72)], 2.0)
+    s.body([q.at(1.20, 0.56), q.at(1.34, 0.80), q.at(1.90, 0.80), q.at(2.10, 0.56), q.at(2.06, 0.51), q.at(1.24, 0.51)], white, low)
+    s.body([q.at(1.30, 0.0), q.at(1.30, 1.10), q.at(1.92, 1.10), q.at(1.92, 0.0)], wood, warm)
+    for i in 0..30 { let u = -1.46 + 0.112 * f(i); let o = s.r.sway(0.02); if u > 1.9 { break }; s.nib([q.at(u + o, 0.02), q.at(u + o, 0.48)], 0, 0.012 * k, 0.012 * k, 0.4) }
+    s.spill(q.at(-0.08, 0.0), 0.50 * k, 0.42 * k, 0.65)
+}
+
+fn North.cabin(mut s: North, p: V2, w: f32, way: f32, panes: u64, smoke: f32) {
+    let q = NorthPlace { p, across: way * w, up: w, turn: 0.0 }
+    let wood = north_dye(0.030, 0.022, 0.026)
+    let warm = north_dye(0.052, 0.030, 0.026)
+    let white = north_dye(0.22, 0.32, 0.54)
+    let low = north_dye(0.15, 0.225, 0.42)
+    if panes > 0 { s.pane([q.at(0.12, 0.14), q.at(0.12, 0.27), q.at(0.24, 0.27), q.at(0.24, 0.14)], 2.6) }
+    if panes > 1 { s.pane([q.at(0.40, 0.14), q.at(0.40, 0.27), q.at(0.51, 0.27), q.at(0.51, 0.14)], 2.2) }
+    if panes > 2 { s.pane([q.at(-0.34, 0.15), q.at(-0.34, 0.26), q.at(-0.25, 0.26), q.at(-0.25, 0.15)], 2.0) }
+    s.body([q.at(0.34, 0.66), q.at(0.34, 0.86), q.at(0.46, 0.86), q.at(0.46, 0.66)], wood, wood)
+    s.nib([q.at(0.33, 0.88), q.at(0.47, 0.88)], 1, 0.05 * w, 0.05 * w, 0.75)
+    s.body([q.at(-0.30, 0.80), q.at(-0.34, 0.74), q.at(-0.02, 0.33), q.at(0.74, 0.33), q.at(0.78, 0.40), q.at(0.52, 0.78), q.at(0.44, 0.82)], white, low)
+    s.body([q.at(-0.36, 0.78), q.at(-0.30, 0.82), q.at(-0.24, 0.76), q.at(-0.60, 0.30), q.at(-0.68, 0.36)], white, low)
+    s.body([q.at(0.0, 0.0), q.at(0.0, 0.36), q.at(0.66, 0.36), q.at(0.66, 0.0)], warm, wood)
+    s.body([q.at(-0.56, 0.0), q.at(-0.56, 0.36), q.at(-0.28, 0.72), q.at(0.0, 0.34), q.at(0.0, 0.0)], wood, warm)
+    for i in 0..4 { let v = 0.06 + 0.08 * f(i); s.nib([q.at(-0.54, v), q.at(-0.02, v)], 0, 0.012 * w, 0.012 * w, 0.5); s.nib([q.at(0.02, v), q.at(0.64, v)], 16, 0.010 * w, 0.010 * w, 0.4) }
+    if smoke > 0.0 { s.smoke(q.at(0.40, 0.90), smoke, 0.5) }
+    if panes > 0 { s.spill(q.at(0.18, 0.0), 0.30 * w, 0.22 * w, 0.5) }
+}
+
+fn North.fisher(mut s: North, p: V2, w: f32) {
+    let q = NorthPlace { p, across: w, up: w, turn: 0.0 }
+    s.pane([q.at(0.10, 0.36), q.at(0.10, 0.58), q.at(0.32, 0.58), q.at(0.32, 0.36)], 1.2)
+    s.nib([q.at(0.21, 0.36), q.at(0.21, 0.58)], 0, 0.022 * w, 0.022 * w, 0.9)
+    s.body([q.at(-0.62, 0.86), q.at(-0.52, 0.98), q.at(0.60, 0.90), q.at(0.66, 0.78), q.at(0.56, 0.75), q.at(-0.56, 0.80)], north_dye(0.23, 0.33, 0.55), north_dye(0.16, 0.24, 0.44))
+    s.body([q.at(-0.50, 0.06), q.at(-0.50, 0.82), q.at(0.52, 0.78), q.at(0.52, 0.06)], north_dye(0.070, 0.026, 0.026), north_dye(0.045, 0.022, 0.028))
+    s.nib([q.at(-0.36, 0.08), q.at(-0.36, 0.64), q.at(-0.12, 0.64), q.at(-0.12, 0.08)], 0, 0.020 * w, 0.020 * w, 0.8)
+    for l in [-0.42f32, 0.44] { s.nib([q.at(l - 0.16, 0.0), q.at(l + 0.16, 0.0), q.at(l + 0.22, 0.05)], 0, 0.035 * w, 0.030 * w, 0.95) }
+    s.nib([q.at(-0.40, 0.92), q.at(-0.40, 1.22)], 0, 0.060 * w, 0.060 * w, 1.0)
+    s.nib([q.at(-0.44, 1.24), q.at(-0.36, 1.24)], 1, 0.035 * w, 0.035 * w, 0.8)
+    s.smoke(q.at(-0.40, 1.26), 2.6 * w, 0.4)
+    s.nib([q.at(1.52, -0.05), q.at(1.68, -0.05), q.at(1.84, -0.05)], 0, 0.10 * w, 0.09 * w, 1.0)
+    s.pen([q.at(1.22, 0.42), q.at(1.48, 0.60), q.at(1.68, 0.54)], 0, 0.018 * w, 0.95)
+    s.nib([q.at(1.68, 0.54), q.at(1.68, -0.04)], 26, 0.008 * w, 0.008 * w, 0.6)
+    s.nib([q.at(1.02, 0.02), q.at(1.02, 0.14)], 7, 0.24 * w, 0.24 * w, 1.0)
+    s.nib([q.at(1.04, 0.18), q.at(1.24, 0.20), q.at(1.27, 0.0)], 8, 0.11 * w, 0.09 * w, 1.0)
+    s.nib([q.at(1.00, 0.16), q.at(1.02, 0.36), q.at(1.06, 0.48)], 24, 0.24 * w, 0.18 * w, 1.0)
+    s.nib([q.at(1.05, 0.44), q.at(1.16, 0.36), q.at(1.24, 0.42)], 24, 0.07 * w, 0.06 * w, 1.0)
+    s.star(q.at(1.08, 0.60), 0.150 * w * 180.0, 25, 1.0)
+    s.star(q.at(1.07, 0.65), 0.155 * w * 180.0, 9, 1.0)
+    s.spill(q.at(0.21, 0.0), 0.40 * w, 0.42 * w, 0.6)
+    s.nib([q.at(-0.5, -0.06), q.at(0.6, -0.04), q.at(2.2, 0.0)], 17, 0.07 * w, 0.04 * w, 0.25)
+}
+
+fn North.ship(mut s: North, p: V2, k: f32, turn: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn }
+    let hull = north_dye(0.012, 0.013, 0.022)
+    let hull2 = north_dye(0.020, 0.018, 0.030)
+    let white = north_dye(0.21, 0.31, 0.53)
+    let low = north_dye(0.12, 0.20, 0.36)
+    for i in 0..30 {
+        let near = i < 11
+        let u = if near { s.r.span(-3.9, 3.9) } else { -3.2 + 0.35 * f(i - 11) + s.r.sway(0.12) }
+        let w = s.r.span(0.22, 0.60) * (if near { 1.15 } else { 1.0 })
+        let h = s.r.span(0.10, 0.34)
+        let a = s.r.sway(0.50)
+        let b = v2(p.x + u * k, p.y + (if near { -0.30 } else { -0.06 }) * k + s.r.sway(0.07) * k)
+        let c = s.r.sway(0.14)
+        let top = [north_at(b, k, a, -w, 0.0), north_at(b, k, a, -w * 0.72, h), north_at(b, k, a, w * 0.10 + c, h * 1.12), north_at(b, k, a, w * 0.88, h * 0.80), north_at(b, k, a, w, 0.02)]
+        s.body(top, north_dye(0.17, 0.27, 0.45), north_dye(0.13, 0.22, 0.39))
+        s.tint([top[2], top[3], top[4], north_at(b, k, a, w * 0.3 + c, 0.0)], north_dye(0.50, 0.66, 0.78), 1.0)
+        s.body([top[0], top[4], north_at(b, k, a, w * 0.94, -0.10), north_at(b, k, a, w * 0.2, -0.13), north_at(b, k, a, -w * 0.90, -0.10)], north_dye(0.045, 0.13, 0.20), north_dye(0.030, 0.085, 0.150))
+        s.nib([top[1], top[2], top[3]], 1, 0.014 * k, 0.012 * k, 0.35)
+    }
+    for i in 0..3 { let u = -2.62 + 0.46 * f(i); s.pane([q.at(u - 0.05, 0.66), q.at(u - 0.05, 0.76), q.at(u + 0.05, 0.76), q.at(u + 0.05, 0.66)], 2.4) }
+    s.pane([q.at(-1.52, 1.28), q.at(-1.52, 1.44), q.at(-1.36, 1.44), q.at(-1.36, 1.28)], 2.4)
+    s.nib([q.at(-3.02, 1.31), q.at(-2.1, 1.15), q.at(-1.0, 1.03), q.at(0.3, 1.01), q.at(1.6, 1.09), q.at(2.55, 1.27), q.at(3.20, 1.48)], 1, 0.050 * k, 0.050 * k, 0.72)
+    s.body([q.at(-3.02, 1.30), q.at(-3.16, 1.06), q.at(-2.96, 0.62), q.at(-2.60, 0.22), q.at(-2.50, 0.0), q.at(2.45, 0.0), q.at(2.70, 0.25), q.at(2.98, 0.80), q.at(3.22, 1.46), q.at(3.02, 1.42), q.at(2.55, 1.25), q.at(1.6, 1.07), q.at(0.3, 0.99), q.at(-1.0, 1.01), q.at(-2.1, 1.13)], hull, hull2)
+    s.nib([q.at(-3.08, 1.08), q.at(-2.0, 0.92), q.at(-0.4, 0.80), q.at(1.4, 0.88), q.at(3.04, 1.24)], 21, 0.030 * k, 0.030 * k, 0.50)
+    for i in 0..4 { let v = 0.66 - 0.17 * f(i); s.nib([q.at(-2.9 + 0.10 * f(i), v + 0.20), q.at(-1.0, v + 0.02), q.at(1.0, v + 0.03), q.at(2.84 - 0.10 * f(i), v + 0.30)], 21, 0.010 * k, 0.010 * k, 0.22) }
+    for i in 0..46 { let u = -2.9 + 0.128 * f(i); let v = 1.0 + 0.030 * u * u + (if u < 0.0 { 0.01 * u } else { 0.012 * u }); let l = s.r.span(0.05, 0.22); s.nib([q.at(u, v), q.at(u + 0.01, v - l)], 1, 0.018 * k, 0.005 * k, s.r.span(0.25, 0.6)) }
+    s.body([q.at(-1.98, 1.58), q.at(-1.94, 1.68), q.at(-0.96, 1.62), q.at(-0.92, 1.52)], white, low)
+    s.body([q.at(-1.90, 1.0), q.at(-1.90, 1.60), q.at(-1.0, 1.56), q.at(-1.0, 0.96)], north_dye(0.060, 0.034, 0.030), north_dye(0.040, 0.026, 0.030))
+    s.nib([q.at(0.55, 1.12), q.at(0.9, 1.20), q.at(1.25, 1.14)], 16, 0.16 * k, 0.14 * k, 0.85)
+    s.nib([q.at(0.52, 1.20), q.at(0.9, 1.29), q.at(1.28, 1.21)], 1, 0.06 * k, 0.05 * k, 0.75)
+    s.smoke(q.at(-1.10, 1.70), 2.0 * k, 0.8)
+    s.nib([q.at(-1.10, 1.56), q.at(-1.10, 1.74)], 0, 0.06 * k, 0.06 * k, 1.0)
+    let masts = [(1.55f32, 5.55f32), (-0.15, 6.15), (-1.95, 4.75)]
+    for m in masts {
+        s.nib([q.mast(m.0, 1.0), q.mast(m.0, 2.4), q.mast(m.0, m.1 * 0.68), q.mast(m.0, m.1)], 0, 0.095 * k, 0.028 * k, 1.0)
+        s.nib([v2(q.mast(m.0, 1.2).x - 0.030 * k, q.mast(m.0, 1.2).y), v2(q.mast(m.0, m.1 * 0.6).x - 0.024 * k, q.mast(m.0, m.1 * 0.6).y), v2(q.mast(m.0, m.1).x - 0.008 * k, q.mast(m.0, m.1).y)], 1, 0.022 * k, 0.012 * k, 0.55)
+        let main = m.1 > 5.0
+        if main {
+            for y in [(0.44f32, 0.98f32), (0.64, 0.80), (0.82, 0.58)] {
+                let c = q.mast(m.0, m.1 * y.0)
+                let e = y.1 * k
+                let up = 0.10 * e
+                let a = v2(c.x - e, c.y - up * 0.6)
+                let b = v2(c.x + e, c.y + up)
+                s.nib([a, c, b], 0, 0.030 * k, 0.030 * k, 1.0)
+                s.pen([v2(a.x + 0.06 * k, a.y + 0.030 * k), v2(mix(a.x, c.x, 0.5), mix(a.y, c.y, 0.5) + 0.050 * k), v2(c.x, c.y + 0.034 * k), v2(mix(c.x, b.x, 0.5), mix(c.y, b.y, 0.5) + 0.052 * k), v2(b.x - 0.06 * k, b.y + 0.030 * k)], 21, 0.078 * k, 0.85)
+                s.pen([v2(a.x + 0.04 * k, a.y + 0.068 * k), v2(mix(a.x, c.x, 0.5), mix(a.y, c.y, 0.5) + 0.088 * k), v2(c.x, c.y + 0.070 * k), v2(mix(c.x, b.x, 0.5), mix(c.y, b.y, 0.5) + 0.090 * k), v2(b.x - 0.04 * k, b.y + 0.066 * k)], 1, 0.030 * k, 0.75)
+                for t in [0.25f32, 0.5, 0.75] { s.nib([v2(mix(a.x, b.x, t), mix(a.y, b.y, t) + 0.08 * k), v2(mix(a.x, b.x, t), mix(a.y, b.y, t) - 0.02 * k)], 0, 0.014 * k, 0.012 * k, 0.8) }
+                s.nib([a, q.mast(m.0, m.1 * min(y.0 + 0.16, 0.99))], 8, 0.010 * k, 0.010 * k, 0.7)
+                s.nib([b, q.mast(m.0, m.1 * min(y.0 + 0.16, 0.99))], 1, 0.010 * k, 0.010 * k, 0.42)
+            }
+        } else {
+            s.nib([q.mast(m.0, 3.15), q.at(m.0 - 1.02, 3.86)], 0, 0.032 * k, 0.024 * k, 1.0)
+            s.nib([q.mast(m.0, 1.78), q.at(m.0 - 1.22, 1.88)], 0, 0.034 * k, 0.028 * k, 1.0)
+            s.nib([q.mast(m.0, 1.86), q.at(m.0 - 0.6, 1.95), q.at(m.0 - 1.14, 1.96)], 21, 0.10 * k, 0.07 * k, 0.85)
+            s.nib([q.mast(m.0, 1.93), q.at(m.0 - 0.6, 2.02), q.at(m.0 - 1.12, 2.02)], 1, 0.036 * k, 0.03 * k, 0.75)
+            s.nib([q.at(m.0 - 1.02, 3.86), q.at(m.0 - 1.22, 1.90)], 1, 0.009 * k, 0.009 * k, 0.4)
+        }
+        let top = m.1 * 0.62
+        for way in [-1.0f32, 1.0] {
+            for i in 0..4 { let u = 0.16 + 0.15 * f(i); s.nib([q.mast(m.0, top), q.at(m.0 + way * u - 0.02, 1.06)], if i % 2 == 0 { 8 } else { 1 }, 0.011 * k, 0.012 * k, if i % 2 == 0 { 0.8 } else { 0.42 }) }
+            for i in 0..9 { let v = 1.25 + (top - 1.35) * f(i) / 9.0; let t = 1.0 - (v - 1.06) / (top - 1.06); s.nib([q.at(m.0 + way * 0.14 * t - 0.03, v), q.at(m.0 + way * 0.62 * t - 0.03, v + 0.01)], if i % 3 == 1 { 1 } else { 8 }, 0.008 * k, 0.008 * k, 0.45) }
+            s.nib([q.mast(m.0, m.1 * 0.97), q.at(m.0 + way * 0.72, 1.06)], 1, 0.008 * k, 0.010 * k, 0.32)
+        }
+    }
+    s.nib([q.at(3.05, 1.42), q.at(3.9, 1.80), q.at(4.85, 2.16)], 0, 0.070 * k, 0.030 * k, 1.0)
+    s.nib([q.at(3.10, 1.47), q.at(3.9, 1.85), q.at(4.80, 2.20)], 1, 0.026 * k, 0.016 * k, 0.6)
+    for e in [(q.at(4.80, 2.16), q.at(1.35, 5.45), 0.40f32), (q.at(4.20, 1.94), q.at(1.42, 4.3), 0.36), (q.at(3.60, 1.70), q.at(1.46, 3.4), 0.36), (q.at(1.42, 3.3), q.at(-0.34, 5.9), 0.34), (q.at(1.50, 1.3), q.at(-0.28, 3.9), 0.34), (q.at(-0.20, 1.2), q.at(-2.08, 4.6), 0.34), (q.at(-3.02, 1.34), q.at(-2.12, 4.7), 0.36)] {
+        let a = e.0
+        let b = e.1
+        s.pen([a, v2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 0.05 * k), b], 1, 0.012 * k, e.2 + 0.12)
+        s.pen([v2(a.x + 0.02 * k, a.y - 0.015 * k), v2((a.x + b.x) * 0.5 + 0.016 * k, (a.y + b.y) * 0.5 - 0.068 * k), v2(b.x + 0.01 * k, b.y - 0.01 * k)], 8, 0.009 * k, 0.6)
+    }
+    for i in 0..70 { let t = s.r.roll(); let e = if s.r.roll() < 0.5 { (q.at(4.80, 2.16), q.at(1.35, 5.45)) } else { (q.at(1.42, 3.3), q.at(-0.34, 5.9)) }; let c = v2(mix(e.0.x, e.1.x, t), mix(e.0.y, e.1.y, t) - 0.10 * k * sin(PI * t) * 0.5); let l = s.r.span(0.03, 0.10) * k; s.nib([c, v2(c.x, c.y - l)], 1, 0.012 * k, 0.004 * k, s.r.span(0.2, 0.5)) }
+    s.nib([q.at(-0.24, 4.92), q.at(-0.24, 5.14)], 7, 0.17 * k, 0.17 * k, 1.0)
+    s.nib([q.at(-0.32, 5.17), q.at(-0.16, 5.17)], 1, 0.04 * k, 0.04 * k, 0.8)
+    s.flame(q.at(0.42, 1.92), 0.62 * k, 1.0)
+    s.nib([q.at(0.42, 1.98), q.at(0.40, 2.30)], 0, 0.012 * k, 0.012 * k, 0.8)
+    s.walker(q.at(0.10, 1.02), 0.46 * k, 1.0, 10, false)
+    s.nib([q.at(1.95, 1.08), v2(p.x + 3.05 * k, p.y - 0.18 * k)], 16, 0.050 * k, 0.060 * k, 0.95)
+    s.nib([q.at(1.97, 1.13), v2(p.x + 3.06 * k, p.y - 0.13 * k)], 1, 0.016 * k, 0.018 * k, 0.6)
+}
+
+fn North.harvest(mut s: North, p: V2, k: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn: 0.0 }
+    let top = north_dye(0.27, 0.40, 0.60)
+    let side = north_dye(0.11, 0.26, 0.38)
+    let dim = north_dye(0.055, 0.15, 0.25)
+    s.walker(q.at(-1.10, -0.02), 0.62 * k, 1.0, 24, false)
+    s.nib([q.at(-1.02, 0.40), q.at(-0.80, 0.30), q.at(-0.62, -0.12)], 21, 0.034 * k, 0.026 * k, 1.0)
+    s.walker(q.at(0.10, -0.42), 0.68 * k, -1.0, 9, false)
+    s.nib([q.at(0.16, 0.10), q.at(-0.20, -0.16), q.at(-0.62, -0.36)], 16, 0.024 * k, 0.020 * k, 1.0)
+    for b in [(1.30f32, 0.60f32), (0.86, 0.60), (1.52, 0.30), (1.08, 0.30), (0.64, 0.30), (1.74, 0.0), (1.30, 0.0), (0.86, 0.0), (0.42, 0.0)] {
+        let w: f32 = 0.42
+        let h: f32 = 0.27
+        let o = s.r.sway(0.03)
+        let a = b.0 + o
+        s.body([q.at(a, b.1 + h), q.at(a + 0.12, b.1 + h + 0.09), q.at(a + w + 0.12, b.1 + h + 0.09), q.at(a + w, b.1 + h)], top, north_dye(0.22, 0.34, 0.56))
+        s.body([q.at(a + w, b.1), q.at(a + w, b.1 + h), q.at(a + w + 0.12, b.1 + h + 0.09), q.at(a + w + 0.12, b.1 + 0.09)], dim, dim)
+        s.body([q.at(a, b.1), q.at(a, b.1 + h), q.at(a + w, b.1 + h), q.at(a + w, b.1)], side, north_dye(0.14, 0.30, 0.46))
+        s.nib([q.at(a + 0.05, b.1 + h - 0.05), q.at(a + 0.16, b.1 + 0.05)], 14, 0.020 * k, 0.010 * k, 0.35)
+    }
+    s.body([q.at(-0.86, -0.32), q.at(-0.74, -0.22), q.at(-0.34, -0.22), q.at(-0.42, -0.32)], top, side)
+    s.dark([q.at(-1.9, -0.44), q.at(-1.56, -0.18), q.at(0.14, -0.18), q.at(0.0, -0.44)], north_dye(0.05, 0.07, 0.10))
+    s.nib([q.at(0.34, -0.05), q.at(0.34, 0.95), q.at(0.34, 1.04)], 0, 0.036 * k, 0.030 * k, 1.0)
+    s.nib([q.at(0.34, 1.0), q.at(0.20, 1.02)], 0, 0.028 * k, 0.022 * k, 1.0)
+    s.flame(q.at(0.20, 0.90), 0.44 * k, 1.0)
+    s.spill(q.at(0.20, -0.06), 0.50 * k, 0.40 * k, 0.5)
+}
+
+fn North.dark(mut s: North, line: [V2], a: V3) {
+    let seed = s.r.seed() % 9000 + 5
+    for part in s.cut(line, 0.02, 0.0) { s.on.patch(part, Mix { a, b: a.per(v3(1.1, 0.94, 0.94)), strong: 1.0, rim: 0.2, wet: 0.06, run: 0.03, loose: 0.04, grain: 0.10, streak: 0.20, seed }) }
+}
+
+fn North.gate(mut s: North, p: V2, k: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn: 0.0 }
+    let lit = north_dye(0.23, 0.36, 0.56)
+    let half = north_dye(0.13, 0.26, 0.42)
+    let shade = north_dye(0.060, 0.17, 0.27)
+    s.body([q.at(0.42, 0.0), q.at(0.46, 0.50), q.at(0.30, 0.92), q.at(0.0, 1.12), q.at(-0.16, 1.14), q.at(0.10, 1.02), q.at(0.26, 0.74), q.at(0.26, 0.30), q.at(0.18, 0.0)], north_dye(0.07, 0.30, 0.34), shade)
+    s.body([
+        q.at(-1.50, 0.0), q.at(-1.42, 0.42), q.at(-1.24, 0.70), q.at(-1.16, 1.12), q.at(-0.92, 1.38), q.at(-0.74, 1.74), q.at(-0.40, 1.80), q.at(-0.10, 1.66), q.at(0.30, 1.72), q.at(0.62, 1.48), q.at(0.92, 1.42), q.at(1.10, 1.06), q.at(1.34, 0.82), q.at(1.44, 0.40), q.at(1.62, 0.0),
+        q.at(0.44, 0.0), q.at(0.48, 0.52), q.at(0.32, 0.94), q.at(0.02, 1.16), q.at(-0.30, 1.12), q.at(-0.54, 0.82), q.at(-0.62, 0.40), q.at(-0.66, 0.0)
+    ], lit, half)
+    s.tint([q.at(0.30, 1.70), q.at(0.40, 1.36), q.at(0.62, 1.10), q.at(0.60, 0.60), q.at(0.72, 0.0), q.at(1.60, 0.0), q.at(1.42, 0.42), q.at(1.32, 0.80), q.at(1.08, 1.04), q.at(0.90, 1.40), q.at(0.62, 1.46)], north_dye(0.46, 0.60, 0.72), 1.0)
+    s.tint([q.at(-1.10, 1.10), q.at(-0.96, 0.84), q.at(-1.02, 0.44), q.at(-0.90, 0.0), q.at(-0.66, 0.0), q.at(-0.60, 0.44), q.at(-0.52, 0.84), q.at(-0.30, 1.14), q.at(-0.62, 1.20), q.at(-0.80, 1.00)], north_dye(0.52, 0.66, 0.76), 0.9)
+    s.tint([q.at(0.84, 0.90), q.at(0.92, 0.40), q.at(0.86, 0.0), q.at(1.24, 0.0), q.at(1.12, 0.52)], north_dye(0.56, 0.62, 0.74), 0.9)
+    for i in 0..26 { let a = PI * s.r.span(0.12, 0.88); let c = q.at(-0.09 + cos(a) * 0.50, 0.44 + sin(a) * 0.68); let l = s.r.span(0.05, 0.20) * k; s.nib([c, v2(c.x, c.y - l)], 1, 0.024 * k, 0.005 * k, s.r.span(0.3, 0.65)) }
+}
+
+fn North.icefall(mut s: North, p: V2, wide: f32, high: f32) {
+    for i in 0..22 {
+        let t = f(i) / 21.0
+        let u = (s.r.roll() - 0.5) * 2.0
+        let from = if i < 13 { 1.0 - 0.62 * t * s.r.span(0.6, 1.6) } else { s.r.span(0.90, 1.0) }
+        let long = if i < 13 { s.r.span(0.22, 0.44) } else { s.r.span(0.70, 1.05) }
+        let w = wide * s.r.span(0.06, 0.15) * (1.2 - 0.3 * from)
+        let x = p.x + u * wide * 0.5 * mix(1.15, 0.62, from)
+        let y1 = p.y + high * from
+        let y0 = max(y1 - high * long, p.y - 0.05)
+        let line: Vec<V2> = []
+        for k in 0..7 { let v = f(k) / 6.0; line.push(v2(x - w * (0.50 + 0.55 * v + 0.12 * sin(v * 9.0 + u * 7.0)), mix(y1, y0, v))) }
+        line.push(v2(x + s.r.sway(0.3) * w, y0 - high * 0.05))
+        for k in 0..7 { let v = 1.0 - f(k) / 6.0; line.push(v2(x + w * (0.50 + 0.50 * v + 0.12 * sin(v * 8.0 + u * 5.0)), mix(y1, y0, v))) }
+        line.push(v2(x, y1 + w * 0.5))
+        s.body(line, north_dye(0.24, 0.40, 0.56), north_dye(0.15, 0.31, 0.47))
+        s.tint([line[8], line[9], line[10], line[11], line[12], line[13], v2(x + w * 0.10, y1), v2(x + w * 0.16, mix(y1, y0, 0.5))], north_dye(0.40, 0.62, 0.72), 1.0)
+        for k in 0..3 { let e = x + s.r.sway(0.35) * w; s.nib([v2(e, y1 - 0.05 * high), v2(e + s.r.sway(0.03), mix(y1, y0, 0.5)), v2(e, y0 + 0.02)], if k == 0 { 1 } else { 9 }, 0.012, 0.007, if k == 0 { 0.45 } else { 0.35 }) }
+    }
+    let rock: Vec<V2> = []
+    for i in 0..13 { let t = f(i) / 12.0; rock.push(v2(p.x - wide * (0.78 - 0.50 * t * t + s.r.sway(0.13)), p.y - 1.0 + (high * 1.04 + 1.0) * t + s.r.sway(0.05))) }
+    for i in 0..13 { let t = 1.0 - f(i) / 12.0; rock.push(v2(p.x + wide * (0.84 - 0.46 * t * t + s.r.sway(0.13)), p.y - 1.0 + (high * 1.10 + 1.0) * t + s.r.sway(0.05))) }
+    s.on.patch(rock, Mix { a: north_dye(0.24, 0.26, 0.38), b: north_dye(0.32, 0.32, 0.46), strong: 0.95, rim: 0.12, wet: 0.35, run: 0.14, loose: 0.55, grain: 0.10, streak: 0.20, seed: 4119 })
+}
+
+fn North.lookout(mut s: North, p: V2, k: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn: 0.0 }
+    s.pane([q.at(-0.10, 0.26), q.at(-0.10, 0.44), q.at(0.04, 0.44), q.at(0.04, 0.26)], 3.4)
+    s.body([q.at(0.10, 0.74), q.at(0.20, 1.04), q.at(0.28, 1.00), q.at(0.20, 0.72)], north_dye(0.02, 0.02, 0.04), north_dye(0.02, 0.02, 0.04))
+    let dome: Vec<V2> = []
+    for i in 0..11 { let a = PI * f(i) / 10.0; dome.push(q.at(cos(a) * 0.40, 0.70 + sin(a) * 0.40)) }
+    s.body(dome, north_dye(0.23, 0.33, 0.55), north_dye(0.13, 0.20, 0.38))
+    s.body([q.at(-0.36, -0.2), q.at(-0.36, 0.72), q.at(0.36, 0.72), q.at(0.36, -0.2)], north_dye(0.050, 0.050, 0.080), north_dye(0.030, 0.034, 0.060))
+    s.nib([q.at(-0.42, 0.70), q.at(0.42, 0.70)], 1, 0.05 * k, 0.05 * k, 0.7)
+    s.body([q.at(0.36, 0.42), q.at(0.44, 0.50), q.at(0.98, 0.36), q.at(0.98, 0.26)], north_dye(0.23, 0.33, 0.55), north_dye(0.15, 0.22, 0.42))
+    for e in [(0.90f32, -0.74f32), (0.70, -0.60), (0.50, -0.44)] { s.nib([q.at(e.0, -0.16), q.at(e.0 - 0.05, e.1)], 0, 0.055 * k, 0.045 * k, 1.0) }
+    s.nib([q.at(0.36, -0.22), q.at(0.98, -0.22)], 0, 0.06 * k, 0.06 * k, 1.0)
+    s.body([q.at(0.34, -0.2), q.at(0.34, 0.42), q.at(0.94, 0.28), q.at(0.94, -0.2)], north_dye(0.045, 0.030, 0.036), north_dye(0.03, 0.026, 0.04))
+}
+
+fn North.racks(mut s: North, p: V2, k: f32, many: u64) {
+    for i in 0..many {
+        let x = p.x + 0.95 * k * f(i)
+        let y = p.y + 0.03 * f(i)
+        for l in [-0.30f32, 0.30] { s.nib([v2(x + l * k, y - 0.05), v2(x - l * 0.10 * k, y + 1.10 * k)], 0, 0.044 * k, 0.030 * k, 1.0) }
+        s.nib([v2(x - 0.02 * k, y + 1.11 * k), v2(x + 0.03 * k, y + 1.13 * k)], 1, 0.05 * k, 0.05 * k, 0.8)
+        if i + 1 == many { break }
+        for v in [(0.98f32, 0.02f32), (0.62, 0.12)] {
+            for o in [-1.0f32, 1.0] {
+                let a = v2(x + o * v.1 * k, y + v.0 * k)
+                let b = v2(x + 0.95 * k + o * v.1 * k, y + 0.03 + v.0 * k)
+                s.nib([a, v2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 0.015 * k), b], 0, 0.028 * k, 0.026 * k, 0.95)
+                s.nib([v2(a.x, a.y + 0.024 * k), v2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + 0.010 * k), v2(b.x, b.y + 0.024 * k)], 1, 0.018 * k, 0.018 * k, 0.6)
+                for q in 0..7 { let t = (f(q) + 0.6 + s.r.sway(0.15)) / 7.6; let e = v2(mix(a.x, b.x, t), mix(a.y, b.y, t) - 0.015 * k); let l2 = s.r.span(0.16, 0.26) * k; s.nib([e, v2(e.x + s.r.sway(0.012), e.y - l2 * 0.5), v2(e.x, e.y - l2)], 21, 0.034 * k, 0.012 * k, 0.7) }
+                if v.1 < 0.05 { break }
+            }
+        }
+    }
+}
+
+fn North.climbers(mut s: North, a: V2, b: V2, h: f32) {
+    s.walker(a, h, 1.0, 24, true)
+    s.walker(b, h * 0.95, 1.0, 8, false)
+    s.pen([v2(a.x - 0.05 * h, a.y + 0.45 * h), v2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + 0.22 * h), v2(b.x + 0.05 * h, b.y + 0.45 * h)], 21, 0.007, 0.6)
+}
+
+fn North.skis(mut s: North, line: [V3], strong: f32) {
+    let l = wild_smooth(line)
+    for o in [-0.5f32, 0.5] {
+        let way: Vec<V2> = []
+        for q in l { way.push(v2(q.x + o * 0.024 * q.z, q.y + o * 0.030 * q.z)) }
+        s.nib(way, 8, 0.014, 0.012, strong)
+    }
+}
+
+fn North.isle(mut s: North, x0: f32, x1: f32, y: f32, high: f32) {
+    let seed = s.r.seed() % 9000
+    let up: Vec<V2> = []
+    let low: Vec<V2> = []
+    let n: u64 = 41
+    for i in 0..n {
+        let t = f(i) / f(n - 1)
+        let x = mix(x0, x1, t)
+        let k = std.f32.pow(max(sin(PI * t), 0.0), 0.62)
+        up.push(v2(x, y + high * k * (0.80 + 0.35 * noise2(t * 4.0, 1.0, seed)) + 0.01))
+        low.push(v2(x, y - 0.16 * k * (0.8 + 0.4 * noise2(t * 9.0, 2.0, seed))))
+    }
+    let snow = [q for q in up]
+    let rock: Vec<V2> = []
+    for i in 0..n { let q = low[n - 1 - i]; let t = f(n - 1 - i) / f(n - 1); let e = v2(q.x, q.y + 0.10 * sin(PI * t) * (1.0 + 0.8 * noise2(t * 14.0, 3.0, seed))); snow.push(e); rock.push(e) }
+    for q in low { rock.push(q) }
+    s.body(snow, north_dye(0.150, 0.235, 0.415), north_dye(0.115, 0.185, 0.340))
+    s.body(rock, north_dye(0.022, 0.034, 0.062), north_dye(0.030, 0.050, 0.085))
+}
+
+fn North.boat(mut s: North, p: V2, k: f32) {
+    let q = NorthPlace { p, across: k, up: k, turn: 0.03 }
+    s.nib([q.at(0.98, -0.04), q.at(1.16, 0.44), q.at(1.30, 0.80)], 16, 0.034 * k, 0.028 * k, 0.95)
+    s.nib([q.at(1.29, 0.78), q.at(1.34, 0.92), q.at(1.38, 1.04)], 16, 0.085 * k, 0.060 * k, 0.95)
+    s.nib([q.at(1.285, 0.80), q.at(1.35, 1.03)], 1, 0.016 * k, 0.016 * k, 0.5)
+    s.body([q.at(-1.10, 0.34), q.at(-0.86, 0.52), q.at(-0.40, 0.68), q.at(0.10, 0.73), q.at(0.60, 0.65), q.at(0.94, 0.48), q.at(1.10, 0.33), q.at(0.86, 0.36), q.at(0.62, 0.45), q.at(0.40, 0.38), q.at(0.12, 0.49), q.at(-0.14, 0.42), q.at(-0.44, 0.50), q.at(-0.70, 0.36), q.at(-0.92, 0.39)], north_dye(0.25, 0.36, 0.58), north_dye(0.18, 0.27, 0.48))
+    s.body([q.at(-1.34, 0.10), q.at(-1.16, 0.30), q.at(-0.76, 0.48), q.at(-0.20, 0.58), q.at(0.34, 0.58), q.at(0.84, 0.46), q.at(1.20, 0.28), q.at(1.38, 0.06), q.at(0.90, 0.0), q.at(0.0, -0.03), q.at(-0.86, 0.02)], north_dye(0.085, 0.040, 0.034), north_dye(0.050, 0.030, 0.036))
+    for i in 0..4 { let v = f(i); s.pen([q.at(-1.26 + 0.03 * v, 0.10 + 0.045 * v), q.at(-0.5, 0.06 + 0.115 * v), q.at(0.3, 0.06 + 0.125 * v), q.at(1.28 - 0.03 * v, 0.07 + 0.050 * v)], 0, 0.014 * k, 0.7) }
+    for u in [-0.72f32, 0.78] { s.nib([q.at(u - 0.12, -0.05), q.at(u + 0.12, -0.05)], 0, 0.10 * k, 0.10 * k, 1.0); s.nib([q.at(u - 0.10, 0.0), q.at(u + 0.08, 0.0)], 1, 0.02 * k, 0.02 * k, 0.4) }
+    s.on.wash([Rod { a: q.at(-1.0, -0.14), b: q.at(1.9, -0.06), r: 0.06 }], Mix { a: north_dye(0.36, 0.42, 0.62), b: north_dye(0.36, 0.42, 0.62), strong: 0.9, rim: 0.0, wet: 1.2, run: 0.14, loose: 0.2, grain: 0.08, streak: 0.10, seed: 77 })
+}
+fn north_bump(a: f32, b: f32, c: f32, d: f32, x: f32) -> f32 { step(a, b, x) * (1.0 - step(c, d, x)) }
+
+fn north_near(x: f32) -> f32 {
+    let town = 2.45 + 0.30 * noise2(x * 0.05, 1.0, 611) + 0.12 * noise2(x * 0.21, 1.0, 612)
+    let west = 2.30 + 0.9 * step(-156.0, -165.0, x) + 0.25 * noise2(x * 0.16, 1.0, 613)
+    let east = 0.45 + 1.5 * step(158.0, 166.0, x) + 1.1 * step(147.0, 141.0, x) + 0.16 * noise2(x * 0.22, 1.0, 614)
+    mix(mix(west, town, step(-143.0, -134.0, x)), east, step(136.0, 145.0, x))
+}
+
+fn north_field(x: f32) -> f32 {
+    let west = 4.15 + 0.45 * north_bump(-155.5, -152.5, -150.0, -146.5, x) + 0.7 * step(-160.0, -168.0, x) + 0.5 * step(-147.0, -141.0, x) + 0.14 * noise2(x * 0.24, 1.0, 616)
+    mix(west, 1.6, step(-133.0, -112.0, x))
+}
+
+fn north_shore(x: f32) -> f32 {
+    4.80 + 0.12 * noise2(x * 0.04, 1.0, 621) + 0.05 * noise2(x * 0.3, 1.0, 622) + 0.95 * north_bump(-24.0, -17.0, -8.0, 0.0, x) + 0.25 * step(138.0, 150.0, x)
+}
+
+fn north_bank(x: f32) -> f32 {
+    let low = 1.0 - 0.90 * step(141.0, 145.5, x)
+    north_shore(x) + 0.35 * step(-135.0, -142.0, x) * (1.0 + noise2(x * 0.35, 1.0, 626)) + low * (0.42 + 0.34 * noise2(x * 0.07, 1.0, 624) + 0.10 * noise2(x * 0.3, 1.0, 625)) + 0.02
+}
+const NORTH_CLOSE: NorthTone = NorthTone { snow: V3 { x: 1.897, y: 1.448, z: 0.904 }, half: V3 { x: 0.580, y: 0.478, z: 0.301 }, deep: V3 { x: 0.693, y: 0.580, z: 0.386 }, rock: V3 { x: 1.40, y: 1.31, z: 1.02 }, haze: 7.0, pen: 0.55 }
+const NORTH_AWAY: NorthTone = NorthTone { snow: V3 { x: 2.207, y: 1.715, z: 1.180 }, half: V3 { x: 0.446, y: 0.358, z: 0.236 }, deep: V3 { x: 0.510, y: 0.416, z: 0.288 }, rock: V3 { x: 0.90, y: 0.80, z: 0.62 }, haze: 5.0, pen: 0.36 }
+pub fn north() -> Scenery { north_land().on }
+
+fn north_land() -> North {
+    let s = North.new(31)
+    s.front()
+    s.on.further()
+    s.west()
+    s.on.further()
+    s.bay()
+    s.ice(-130.0, WILD_RIGHT)
+    s.on.further()
+    s.far_side()
+    s.on.further()
+    s.mountains()
+    s.sky()
+    s.stars()
+    s.figures()
+    s
+}
+
+fn North.front(mut s: North) {
+    let white = north_dye(0.21, 0.31, 0.53)
+    let dark = north_dye(0.014, 0.028, 0.050)
+    for q in [
+        (-163.4f32, 1.6f32, 8.6f32, 0.225f32, 0.62f32, 0.05f32), (-160.6, 1.2, 4.6, 0.30, 0.85, -0.12), (-165.6, 0.9, 6.4, 0.27, 0.55, 0.0), (-159.1, 0.9, 2.2, 0.33, 1.0, 1.5), (-161.9, 0.4, 6.6, 0.24, 0.70, 0.04),
+        (-142.6, 0.8, 3.0, 0.31, 0.9, 0.20), (-143.9, 0.2, 4.5, 0.25, 0.60, 0.0),
+        (-106.6, 1.2, 6.2, 0.25, 0.65, 0.04), (-97.1, 0.6, 3.6, 0.28, 0.8, 0.0),
+        (-15.0, 0.2, 3.4, 0.30, 0.60, 0.0), (-10.6, 0.2, 4.4, 0.26, 0.40, -0.10), (-8.4, 0.2, 1.9, 0.30, 0.80, 2.3)
+    ] {
+        s.r = dice((q.0 * 10.0 + 20000.0).to_u64().to_u32())
+        let lumps = north_fir_lumps(mut s.r, v2(q.0, north_near(q.0) - q.1), q.2, q.2 * q.3, q.4, q.5)
+        s.tree(lumps, 0.022, white, dark, 0.9, 1.0)
+        s.cast(v2(q.0, north_near(q.0) - q.1 + 0.05 * q.2), q.2, q.2 * q.3)
+    }
+    s.r = dice(211)
+    s.fence([v3(-158.4, 1.40, 1.0), v3(-155.8, 1.02, 1.06), v3(-153.2, 1.18, 1.02), v3(-151.4, 1.48, 0.96)])
+    s.fence([v3(-149.7, 1.62, 0.94), v3(-147.4, 1.60, 0.92), v3(-144.9, 1.92, 0.86), v3(-142.6, 2.30, 0.80)])
+    s.steps([v3(-146.6, -2.4, 1.9), v3(-148.6, -0.9, 1.6), v3(-150.0, 0.5, 1.25), v3(-150.6, 1.5, 1.0), v3(-150.4, 2.2, 0.8)], 0.62)
+    s.boat(v2(146.2, 0.32), 1.05)
+    s.reeds(157.6, 166.6, north_near, 2.9, 0.085)
+    s.steps([v3(143.4, -1.8, 1.7), v3(145.2, -0.7, 1.4), v3(147.8, -0.1, 1.1), v3(149.6, 0.45, 0.9)], 0.62)
+    s.racks(v2(142.7, 1.02), 1.12, 3)
+    let snow = north_dye(0.140, 0.220, 0.400)
+    for i in 0..34 {
+        let west = i % 2 == 0
+        let x = if west { s.r.span(-170.0, -146.0) } else { s.r.span(140.0, 163.0) }
+        let t = s.r.roll()
+        let long = s.r.span(4.0, 11.0)
+        let y = mix(min(north_near(x + long * 0.3), north_near(x + long * 0.7)) - 0.35, -2.6, t)
+        s.drift(v2(x, y + s.r.sway(0.12)), v2(x + long, y + s.r.sway(0.55)), s.r.span(0.05, 0.42), s.r.span(0.12, 0.42) * (0.6 + 0.8 * t), north_dye(0.50, 0.58, 0.76), north_dye(0.44, 0.48, 0.72), s.r.span(0.5, 1.0))
+    }
+    let each: f32 = 0.10
+    let n = ((WILD_RIGHT - WILD_LEFT) / each).to_u64() + 1
+    let top = [north_near(WILD_LEFT + f(i) * each) + 0.06 for i in 0..n]
+    let low = [-8.0f32 for _ in 0..n]
+    for i in 0..5u32 { s.on.land(WILD_LEFT, each, top, low, Mix { a: snow, b: snow.per(v3(1.10, 0.98, 0.92)), strong: 0.2, rim: 0.10, wet: 0.0, run: 0.04, loose: 0.14, grain: 0.10, streak: 0.16, tilt: 0.1, seed: 640 + i }) }
+    for k in 0..6u64 {
+        let rods: Vec<Rod> = []
+        let x = WILD_LEFT - 4.0
+        while x < WILD_RIGHT + 4.0 { let to = x + s.r.span(3.0, 8.0); let y = -6.6 - 0.35 * f(k); rods.push(Rod { a: v2(x, y + s.r.sway(0.4)), b: v2(to, y + s.r.sway(0.4)), r: 5.0 }); x = to }
+        s.on.wash(rods, Mix { a: v3(0.34, 0.33, 0.27), b: v3(0.32, 0.36, 0.26), strong: 1.0, rim: 0.0, wet: 1.4, run: 2.2, loose: 0.8, grain: 0.06, streak: 0.16, seed: 650 + k.to_u32() })
+    }
+    for i in 0..n { let x = WILD_LEFT + f(i) * each; let q = top[i] - 0.06; for c in wild_cell(x)..wild_cell(x + each) + 1 { s.on.next[c] = max(s.on.next[c], q) } }
+}
+
+fn North.west(mut s: North) {
+    s.r = dice(311)
+    s.herd([v2(-157.5, 3.12), v2(-156.6, 3.04), v2(-155.95, 3.13), v2(-155.1, 3.00), v2(-154.55, 3.10), v2(-153.4, 3.02), v2(-152.8, 3.14), v2(-152.25, 3.03), v2(-151.1, 3.12), v2(-150.5, 3.22), v2(-149.75, 3.10), v2(-148.7, 3.16), v2(-147.5, 3.10)], 0.42)
+    s.church(v2(-151.6, 4.36), 0.98)
+    s.walker(v2(-150.95, 3.86), 0.42, -1.0, 10, true)
+    s.walker(v2(-150.62, 3.80), 0.38, -1.0, 9, false)
+    s.steps([v3(-150.4, 2.5, 0.55), v3(-150.2, 3.2, 0.46), v3(-150.8, 3.8, 0.40), v3(-151.6, 4.3, 0.34)], 0.55)
+    s.birch(v2(-146.9, 3.9), 3.3, 0.35, 0.62)
+    s.birch(v2(-156.6, 4.0), 2.6, -0.4, 0.55)
+    let snow = north_dye(0.125, 0.200, 0.365)
+    let each: f32 = 0.10
+    let n = ((-112.0 - WILD_LEFT) / each).to_u64() + 1
+    let top = [north_field(WILD_LEFT + f(i) * each) + 0.06 for i in 0..n]
+    let low = [1.0f32 for _ in 0..n]
+    for i in 0..22 { let x = s.r.span(-168.0, -130.0); let y = mix(north_field(x) - 0.1, 2.3, s.r.roll()); let long = s.r.span(1.5, 4.5); s.drift(v2(x, y), v2(x + long, y + s.r.sway(0.16)), s.r.span(0.02, 0.16), s.r.span(0.06, 0.18), north_dye(0.52, 0.58, 0.76), north_dye(0.48, 0.48, 0.74), s.r.span(0.5, 0.9)) }
+    for i in 0..5u32 { s.on.land(WILD_LEFT, each, top, low, Mix { a: snow, b: snow.per(v3(1.10, 0.98, 0.92)), strong: 0.2, rim: 0.10, wet: 0.0, run: 0.04, loose: 0.12, grain: 0.10, streak: 0.16, tilt: 0.1, seed: 660 + i }) }
+    for i in 0..n { let x = WILD_LEFT + f(i) * each; let q = top[i] - 0.06; for c in wild_cell(x)..wild_cell(x + each) + 1 { s.on.next[c] = max(s.on.next[c], q) } }
+}
+
+fn North.bay(mut s: North) {
+    s.r = dice(411)
+    s.ship(v2(152.3, 2.95), 1.0, 0.075)
+    s.harvest(v2(-72.7, 3.20), 0.80)
+    s.fisher(v2(-13.55, 5.42), 0.62)
+    s.walker(v2(78.12, 3.42), 0.46, -1.0, 24, true)
+    s.walker(v2(78.52, 3.46), 0.40, -1.0, 9, false)
+    s.gate(v2(78.35, 3.40), 0.86)
+    s.cabin(v2(103.25, 3.66), 0.74, 1.0, 2, 1.7)
+    s.cabin(v2(105.15, 3.60), 0.62, -1.0, 1, 0.0)
+    s.cabin(v2(104.3, 3.92), 0.56, 1.0, 1, 1.3)
+    s.cabin(v2(106.2, 3.80), 0.50, 1.0, 2, 1.1)
+    s.isle(100.6, 108.4, 3.42, 0.46)
+    for q in [(-113.0f32, -100.2f32, 3.85f32, 0.85f32), (-78.5, -73.4, 4.30, 0.70), (59.5, 69.0, 3.95, 0.80), (84.6, 93.0, 4.20, 0.75), (124.0, 131.0, 4.05, 0.80), (-52.0, -44.0, 4.4, 0.7), (18.0, 30.0, 4.1, 0.8)] {
+        s.woods(q.0 + 0.6, q.1 - 0.5, { x => q.2 + 0.20 + 0.10 * sin(x * 0.9) }, q.3, 0.9, north_dye(0.017, 0.037, 0.067), 0.50)
+        s.isle(q.0, q.1, q.2, 0.36)
+    }
+}
+
+fn North.far_side(mut s: North) {
+    let snow = north_dye(0.105, 0.175, 0.310)
+    s.woods(-168.0, -153.9, { x => north_field(x) - 0.06 }, 1.25, 1.0, north_dye(0.016, 0.034, 0.062), 0.55)
+    s.woods(-149.2, -139.0, { x => north_field(x) - 0.06 }, 1.35, 1.0, north_dye(0.016, 0.034, 0.062), 0.55)
+    s.on.further()
+    s.woods(-168.0, -110.0, { x => max(north_field(x), 4.4) + 0.10 }, 1.55, 1.1, north_dye(0.026, 0.056, 0.094), 0.40)
+    s.woods(156.4, 168.0, { x => north_bank(x) - 0.05 }, 0.42, 1.0, north_dye(0.018, 0.040, 0.072), 0.45)
+    for q in [(-112.0f32, -103.0f32, 0.70f32, 1.0f32), (-101.0, -89.0, 1.05, 1.0), (-90.0, -76.0, 0.60, 0.7), (-75.0, -69.6, 0.95, 1.0), (-68.2, -58.0, 0.55, 0.9), (-59.0, -41.0, 1.15, 1.1), (-40.0, -20.0, 0.80, 1.0), (-17.5, -11.6, 0.72, 0.9), (-11.0, -2.0, 1.00, 1.0), (-1.0, 6.4, 0.85, 1.0), (7.6, 22.0, 1.20, 1.1), (23.0, 41.0, 0.80, 1.0), (42.0, 52.6, 0.95, 1.0), (54.6, 63.0, 0.65, 0.8), (62.0, 74.0, 1.10, 1.1), (75.0, 80.6, 0.75, 0.9), (81.4, 96.0, 1.15, 1.0), (97.0, 104.0, 0.60, 0.9), (105.0, 122.0, 0.95, 1.0), (121.0, 132.6, 0.75, 1.0), (134.0, 141.0, 0.50, 0.8)] {
+        s.woods(q.0, q.1, { x => north_bank(x) - 0.12 }, q.2, q.3, north_dye(0.020, 0.044, 0.078), 0.45)
+    }
+    let each: f32 = 0.10
+    let n = ((WILD_RIGHT - WILD_LEFT) / each).to_u64() + 1
+    let top = [north_bank(WILD_LEFT + f(i) * each) + 0.06 for i in 0..n]
+    let low = [if WILD_LEFT + f(i) * each < -110.0 { 1.0 } else { north_shore(WILD_LEFT + f(i) * each) - 0.3 } for i in 0..n]
+    for i in 0..4u32 { s.on.land(WILD_LEFT, each, top, low, Mix { a: snow, b: snow.per(v3(1.10, 0.98, 0.92)), strong: 0.25, rim: 0.10, wet: 0.0, run: 0.03, loose: 0.08, grain: 0.10, streak: 0.16, tilt: 0.1, seed: 670 + i }) }
+    for i in 0..n { let x = WILD_LEFT + f(i) * each; let q = top[i] - 0.06; for c in wild_cell(x)..wild_cell(x + each) + 1 { s.on.next[c] = max(s.on.next[c], q) } }
+}
+
+fn North.mountains(mut s: North) {
+    s.r = dice(511)
+    s.icefall(v2(-52.25, 5.85), 0.95, 2.55)
+    s.lookout(v2(-29.70, 12.42), 0.56)
+    s.cabin(v2(8.45, 7.72), 0.50, -1.0, 1, 0.9)
+    s.skis([v3(5.2, 5.75, 1.3), v3(6.6, 6.05, 1.2), v3(7.75, 6.42, 1.1), v3(6.75, 6.72, 1.0), v3(6.35, 6.95, 1.0), v3(7.5, 7.18, 0.9), v3(8.15, 7.42, 0.85), v3(7.85, 7.60, 0.8), v3(8.3, 7.74, 0.8)], 0.62)
+    s.climbers(v2(37.98, 9.86), v2(37.52, 9.42), 0.30)
+    s.cabin(v2(53.7, 5.42), 0.55, 1.0, 2, 1.2)
+    s.range(4101, 5.0, 1.65, [v2(-168.0, 7.6), v2(-164.6, 8.9), v2(-162.4, 8.3), v2(-160.2, 9.6), v2(-157.6, 11.8), v2(-155.6, 10.1), v2(-153.4, 9.2), v2(-151.0, 9.7), v2(-148.6, 8.2), v2(-146.4, 7.6), v2(-143.6, 6.2), v2(-140.4, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4102, 5.0, 1.75, [v2(-62.6, 4.7), v2(-59.4, 6.6), v2(-57.2, 8.1), v2(-55.2, 9.5), v2(-53.0, 10.6), v2(-51.4, 9.9), v2(-49.6, 9.3), v2(-47.2, 7.4), v2(-44.4, 6.2), v2(-41.4, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4103, 5.0, 1.60, [v2(-41.6, 4.7), v2(-38.2, 7.1), v2(-35.4, 8.7), v2(-33.4, 9.4), v2(-31.6, 11.0), v2(-29.7, 12.4), v2(-28.2, 11.0), v2(-26.2, 9.9), v2(-24.4, 8.2), v2(-22.0, 7.0), v2(-19.2, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4104, 5.0, 1.55, [v2(-3.1, 4.7), v2(0.6, 6.6), v2(3.6, 7.2), v2(6.2, 8.0), v2(8.2, 8.3), v2(10.7, 9.6), v2(12.4, 8.6), v2(14.6, 7.9), v2(16.8, 6.8), v2(20.6, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4105, 5.0, 1.80, [v2(28.4, 4.7), v2(32.0, 7.4), v2(35.0, 8.5), v2(36.6, 8.8), v2(38.5, 10.5), v2(40.0, 9.2), v2(42.4, 8.2), v2(46.0, 6.4), v2(49.6, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4106, 5.0, 2.60, [v2(72.2, 4.7), v2(74.6, 7.0), v2(75.6, 8.3), v2(78.2, 8.6), v2(80.6, 8.45), v2(82.6, 8.7), v2(83.6, 7.3), v2(86.0, 6.4), v2(89.6, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4107, 5.0, 2.20, [v2(126.4, 4.7), v2(129.6, 6.4), v2(131.8, 7.2), v2(133.2, 9.0), v2(133.9, 9.6), v2(134.6, 8.5), v2(136.4, 7.1), v2(138.6, 6.4), v2(142.6, 4.7)], NORTH_CLOSE, 0.05)
+    s.range(4108, 5.1, 2.00, [v2(152.9, 4.7), v2(155.6, 6.3), v2(157.0, 7.9), v2(157.9, 7.2), v2(159.4, 9.1), v2(160.3, 8.2), v2(161.5, 9.3), v2(162.8, 10.9), v2(163.9, 9.4), v2(165.4, 8.6), v2(168.0, 7.0)], NORTH_CLOSE, 0.05)
+    s.on.further()
+    s.range(4201, 5.2, 1.40, [v2(-146.6, 4.7), v2(-141.0, 6.6), v2(-136.0, 7.8), v2(-131.0, 6.8), v2(-127.5, 7.6), v2(-123.8, 6.9), v2(-119.0, 7.9), v2(-114.5, 6.9), v2(-108.6, 7.6), v2(-105.5, 6.7), v2(-100.0, 7.9), v2(-96.6, 7.1), v2(-92.0, 7.8), v2(-86.0, 6.4), v2(-81.4, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4202, 5.2, 1.35, [v2(-83.6, 4.7), v2(-77.2, 6.9), v2(-74.0, 6.3), v2(-70.0, 7.3), v2(-66.4, 6.4), v2(-62.6, 7.5), v2(-58.0, 6.2), v2(-53.4, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4203, 5.4, 1.45, [v2(-22.6, 4.7), v2(-19.0, 6.8), v2(-16.6, 6.5), v2(-14.4, 7.5), v2(-12.7, 8.4), v2(-11.0, 7.4), v2(-9.0, 7.1), v2(-6.6, 8.0), v2(-3.4, 7.0), v2(0.6, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4204, 5.2, 1.40, [v2(15.4, 4.7), v2(20.0, 7.6), v2(24.0, 8.0), v2(29.0, 7.1), v2(34.0, 6.2), v2(37.6, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4205, 5.2, 1.40, [v2(45.4, 4.7), v2(50.0, 6.9), v2(54.0, 7.6), v2(57.3, 9.0), v2(60.0, 7.7), v2(63.5, 7.2), v2(68.0, 7.9), v2(72.0, 6.3), v2(75.6, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4206, 5.2, 1.40, [v2(87.4, 4.7), v2(92.0, 7.0), v2(96.0, 7.8), v2(99.8, 7.3), v2(102.5, 8.5), v2(105.4, 7.2), v2(108.6, 8.2), v2(112.0, 7.3), v2(117.0, 7.9), v2(122.0, 6.7), v2(127.6, 4.7)], NORTH_AWAY, 0.05)
+    s.range(4207, 5.2, 1.30, [v2(135.4, 4.7), v2(139.0, 6.3), v2(141.4, 7.1), v2(142.8, 6.5), v2(144.3, 7.0), v2(146.2, 6.1), v2(147.6, 5.9), v2(149.6, 5.3), v2(152.2, 4.7)], NORTH_AWAY, 0.05)
+    s.on.further()
+}
+
+@derive(Copy)
+struct NorthHem { x: f32, y: f32, glow: f32, high: f32 }
+fn fold_at(x: f32, y: f32, glow: f32, high: f32) -> NorthHem { NorthHem { x, y, glow, high } }
+fn NorthHem.to(a: NorthHem, b: NorthHem, t: f32) -> NorthHem { NorthHem { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), glow: mix(a.glow, b.glow, t), high: mix(a.high, b.high, t) } }
+const NORTH_HEM: f32 = 0.1
+
+fn north_evenly(line: [NorthHem]) -> Vec<NorthHem> {
+    let out: Vec<NorthHem> = [line[0]]
+    let since: f32 = 0.0
+    for i in 1..line.len() {
+        let a = line[i - 1]
+        let b = line[i]
+        let long = v2(b.x - a.x, b.y - a.y).len()
+        let at = NORTH_HEM - since
+        while at <= long { out.push(a.to(b, at / long)); at += NORTH_HEM }
+        since = long - at + NORTH_HEM
+    }
+    out
+}
+
+fn north_way(p: [NorthHem]) -> Vec<NorthHem> {
+    let out: Vec<NorthHem> = [p[0]]
+    for i in 0..p.len() - 1 {
+        let a = p[if i > 0 { i - 1 } else { 0 }]
+        let b = p[i]
+        let c = p[i + 1]
+        let d = p[min_u(i + 2, p.len() - 1)]
+        let n = umax((v2(c.x - b.x, c.y - b.y).len() * 14.0).to_u64(), 8)
+        for k in 0..n {
+            let t = f(k + 1) / f(n)
+            let t2 = t * t
+            let t3 = t2 * t
+            let u = -0.5 * t3 + t2 - 0.5 * t
+            let v = 1.5 * t3 - 2.5 * t2 + 1.0
+            let w = -1.5 * t3 + 2.0 * t2 + 0.5 * t
+            let q = 0.5 * t3 - 0.5 * t2
+            out.push(NorthHem { x: a.x * u + b.x * v + c.x * w + d.x * q, y: a.y * u + b.y * v + c.y * w + d.y * q, glow: mix(b.glow, c.glow, step(0.0, 1.0, t)), high: mix(b.high, c.high, step(0.0, 1.0, t)) })
+        }
+    }
+    north_evenly(out)
+}
+
+fn north_folds(line: [NorthHem], deep: f32, each: f32, seed: u32) -> Vec<NorthHem> {
+    let turn: f32 = 0.0
+    let out: Vec<NorthHem> = []
+    for i in 0..line.len() {
+        let u = f(i) * NORTH_HEM
+        let k = step(-0.30, 0.50, noise2(u * 0.060, 1.0, seed)) * (0.75 + 0.5 * noise2(u * 0.19, 2.0, seed))
+        turn += TAU * NORTH_HEM / (each * (1.0 + 0.55 * noise2(u * 0.13, 3.0, seed)))
+        let q = line[i]
+        out.push(NorthHem { x: q.x + deep * k * sin(turn), y: q.y + deep * k * 0.32 * cos(turn + 0.5) + 0.16 * noise2(u * 0.45, 4.0, seed), glow: q.glow, high: q.high })
+    }
+    north_evenly(out)
+}
+const NORTH_GREEN: V3 = V3 { x: 2.0, y: 0.0, z: 0.10 }
+const NORTH_TEAL: V3 = V3 { x: 1.15, y: 0.05, z: 1.50 }
+const NORTH_BLUE: V3 = V3 { x: 0.24, y: 0.50, z: 1.80 }
+const NORTH_VIOLET: V3 = V3 { x: 0.06, y: 2.0, z: 0.36 }
+const NORTH_ROSE: V3 = V3 { x: 0.10, y: 2.0, z: 0.0 }
+
+fn North.ray(mut s: North, p: V2, d: V2, bow: f32, long: f32, wide: f32, soft: f32, body: [f32], strong: f32, a: V3, b: V3) {
+    let rods: Vec<Rod> = []
+    let n = body.len()
+    let side = v2(d.y, -d.x)
+    let at = p
+    for i in 0..n {
+        let t = f(i + 1) / f(n)
+        let q = v2(p.x + d.x * long * t + side.x * bow * t * t, p.y + d.y * long * t + side.y * bow * t * t)
+        rods.push(Rod { a: at, b: q, r: mix(-soft, wide, sqrt(body[i])) })
+        at = q
+    }
+    s.on.wash(rods, Mix { a, b, strong, rim: 0.0, wet: 1.4, run: soft, loose: 0.35, grain: 0.0, streak: 0.0, seed: s.r.seed() % 9000 })
+}
+
+fn North.curtain(mut s: North, places: [NorthHem], deep: f32, each: f32, peak: V2) {
+    let seed = s.r.seed() % 9000
+    let line = north_folds(north_way(places), deep, each, seed)
+    let n = line.len()
+    if n < 12 { return }
+    let i: u64 = 0
+    while i < n {
+        let q = line[i]
+        let u = f(i) * NORTH_HEM
+        let k = q.glow * sat(0.50 + 0.85 * noise2(u * 0.13, 1.0, seed + 11) + 0.35 * noise2(u * 0.5, 2.0, seed + 11))
+        if k > 0.03 {
+            let p = v2(q.x, q.y + 0.35)
+            let d = v2(peak.x - p.x, peak.y - p.y).norm()
+            let long = q.high * (0.85 + 0.55 * noise2(u * 0.19, 3.0, seed + 11)) * s.r.span(0.8, 1.15)
+            let wide = s.r.span(0.30, 0.8)
+            let bow = s.r.sway(0.05) * long
+            s.ray(p, d, bow, long * 0.52, wide, 0.80, [1.0, 0.92, 0.72, 0.5, 0.3, 0.12], 0.22 * k, NORTH_GREEN, NORTH_TEAL)
+            s.ray(v2(p.x + d.x * long * 0.18, p.y + d.y * long * 0.18), d, bow, long * 0.60, wide, 0.95, [0.3, 0.7, 0.9, 0.7, 0.4, 0.14], 0.16 * k, NORTH_TEAL, NORTH_BLUE)
+            s.ray(v2(p.x + d.x * long * 0.40, p.y + d.y * long * 0.40), d, bow, long * 0.72, wide, 1.1, [0.2, 0.6, 0.9, 0.8, 0.5, 0.2], 0.24 * k, NORTH_VIOLET, NORTH_BLUE)
+        }
+        i += s.r.span(6.0, 13.0).to_u64()
+    }
+    i = 2
+    while i + 3 < n {
+        let q = line[i]
+        let u = f(i) * NORTH_HEM
+        let edge = 1.0 - min(abs(line[i + 2].x - line[i - 2].x) / (4.0 * NORTH_HEM), 1.0)
+        let bundle = noise2(u * 0.33, 5.0, seed) + 0.65 * noise2(u * 1.25, 6.0, seed)
+        let k = q.glow * step(-0.40, 0.95, bundle) * (0.75 + 1.1 * edge * edge)
+        if k > 0.03 {
+            let p = v2(q.x + s.r.sway(0.05), q.y + s.r.span(-0.04, 0.14))
+            let to = v2(peak.x - p.x, peak.y - p.y).norm()
+            let lean = 0.085 * noise2(u * 0.17, 8.0, seed) + s.r.sway(0.018)
+            let d = v2(to.x - lean * to.y, to.y + lean * to.x)
+            let reach = sat(0.5 + 0.95 * noise2(u * 0.42, 7.0, seed))
+            let long = q.high * (0.42 + 0.80 * reach) * s.r.span(0.70, 1.20) * (if s.r.roll() < 0.07 { 1.45 } else { 1.0 })
+            let wide = s.r.span(0.03, 0.17)
+            let soft = s.r.span(0.09, 0.24)
+            let bow = s.r.sway(0.05) * long
+            s.ray(p, d, bow, long * s.r.span(0.34, 0.60), wide, soft, [1.0, 0.95, 0.8, 0.6, 0.4, 0.22, 0.08], 0.50 * k * s.r.span(0.5, 1.3), NORTH_GREEN, NORTH_TEAL)
+            if s.r.roll() < 0.75 { let g = s.r.span(0.22, 0.50); s.ray(v2(p.x + d.x * long * g, p.y + d.y * long * g), d, bow, long * s.r.span(0.4, 0.75), wide * 1.2, soft * 1.35, [0.2, 0.6, 0.9, 0.8, 0.5, 0.2], 0.36 * k * s.r.span(0.4, 1.3), NORTH_VIOLET, NORTH_BLUE) }
+            for _ in 0..2u64 {
+                let g = 0.62 * s.r.roll() * s.r.roll()
+                let o = s.r.sway(0.22)
+                let c = v2(p.x + o + d.x * long * g, p.y + d.y * long * g + 0.05)
+                let high = g > 0.24
+                s.ray(c, d, bow, long * s.r.span(0.14, 0.42), s.r.span(0.012, 0.035), s.r.span(0.035, 0.075), [0.7, 1.0, 0.9, 0.7, 0.4, 0.15], 0.50 * k * s.r.span(0.3, 1.2), if high { NORTH_BLUE } else { NORTH_GREEN }, if high { NORTH_VIOLET } else { NORTH_TEAL })
+            }
+        }
+        i += s.r.span(1.0, 4.4).to_u64()
+    }
+    for part in 0..3u64 {
+        i = 0
+        while i + 4 < n {
+            let m = min_u(i + s.r.span(5.0, 22.0).to_u64(), n - 1)
+            let rods: Vec<Rod> = []
+            let glow: f32 = 0.0
+            let off: f32 = if part == 0 { 0.16 } else if part == 1 { 0.03 } else { -0.22 }
+            let wide: f32 = if part == 0 { s.r.span(0.04, 0.14) } else if part == 1 { s.r.span(0.012, 0.035) } else { s.r.span(0.04, 0.12) }
+            let j = i
+            while j < m {
+                let a = line[j]
+                let b = line[min_u(j + 2, n - 1)]
+                let t = f(j - i) / f(m - i)
+                rods.push(Rod { a: v2(a.x, a.y + off), b: v2(b.x, b.y + off), r: wide * (0.3 + 1.3 * sin(PI * t)) - 0.02 })
+                glow = max(glow, a.glow)
+                j += 2
+            }
+            let u = f(i) * NORTH_HEM
+            let press = step(-0.45, 0.70, noise2(u * 0.30, 9.0, seed) + 0.5 * noise2(u * 1.1, 10.0, seed))
+            let k = glow * press
+            if rods.len() > 0 && k > 0.03 {
+                let q = if part == 0 { Mix { a: NORTH_GREEN, b: NORTH_GREEN, strong: 0.50 * k, run: 0.22 } } else if part == 1 { Mix { a: NORTH_GREEN, b: NORTH_TEAL, strong: 0.70 * k * press, run: 0.055 } } else { Mix { a: NORTH_ROSE, b: NORTH_VIOLET, strong: 0.30 * k, run: 0.28 } }
+                s.on.wash(rods, Mix { rim: 0.0, wet: 1.4, loose: 0.25, grain: 0.0, streak: 0.0, seed: s.r.seed() % 9000, ..q })
+            }
+            i = m - min_u(2, m - i - 1)
+        }
+    }
+}
+
+pub fn north_glow() -> Scenery {
+    let s = north_land()
+    s.on.blots = []
+    s.on.bare = []
+    s.on.rods = []
+    s.on.pts = []
+    s.on.lines = Drawing.new()
+    s.r = dice(77)
+    s.curtain([fold_at(-34.0, 13.6, 0.0, 6.0), fold_at(-29.0, 12.0, 0.5, 8.0), fold_at(-23.5, 10.4, 0.8, 9.0), fold_at(-18.5, 9.9, 1.0, 8.0), fold_at(-13.0, 8.3, 1.25, 9.5), fold_at(-8.0, 8.9, 1.1, 10.0), fold_at(-3.0, 11.4, 0.8, 10.0), fold_at(2.0, 11.8, 0.9, 10.0), fold_at(6.5, 9.8, 1.25, 10.0), fold_at(10.5, 9.1, 1.3, 9.0), fold_at(12.6, 10.4, 1.0, 8.0), fold_at(10.2, 11.8, 0.7, 8.0), fold_at(8.4, 12.9, 0.6, 8.0), fold_at(11.4, 14.0, 0.7, 9.0), fold_at(16.0, 14.6, 0.7, 8.0), fold_at(22.0, 17.0, 0.0, 6.0)], 1.0, 3.8, v2(-4.0, 46.0))
+    s.r = dice(78)
+    s.curtain([fold_at(-172.0, 8.8, 0.7, 8.0), fold_at(-166.0, 9.4, 0.9, 9.0), fold_at(-161.5, 10.6, 1.0, 9.0), fold_at(-156.5, 11.6, 1.10, 10.0), fold_at(-151.5, 11.2, 1.15, 11.0), fold_at(-147.2, 9.0, 1.30, 11.0), fold_at(-144.2, 7.6, 1.35, 10.0), fold_at(-142.4, 8.6, 1.1, 9.0), fold_at(-144.0, 10.6, 0.8, 8.0), fold_at(-143.0, 12.8, 0.7, 8.0), fold_at(-138.5, 14.2, 0.6, 8.0), fold_at(-132.0, 14.4, 0.4, 7.0), fold_at(-126.0, 13.6, 0.0, 6.0)], 0.9, 3.6, v2(-150.0, 44.0))
+    s.curtain([fold_at(-172.0, 15.0, 0.35, 6.0), fold_at(-164.0, 15.8, 0.4, 7.0), fold_at(-156.0, 17.4, 0.35, 7.0), fold_at(-149.0, 17.8, 0.2, 6.0), fold_at(-143.0, 19.0, 0.0, 5.0)], 1.0, 4.4, v2(-152.0, 50.0))
+    s.curtain([fold_at(-130.0, 11.0, 0.0, 6.0), fold_at(-123.0, 11.6, 0.40, 7.0), fold_at(-115.0, 11.2, 0.45, 8.0), fold_at(-109.4, 9.2, 0.90, 10.0), fold_at(-105.8, 8.3, 1.10, 10.0), fold_at(-104.4, 9.8, 0.85, 9.0), fold_at(-107.0, 12.0, 0.55, 8.0), fold_at(-102.0, 14.2, 0.40, 7.0), fold_at(-94.0, 15.8, 0.35, 6.0), fold_at(-86.0, 16.2, 0.22, 6.0), fold_at(-79.0, 15.0, 0.0, 5.0)], 0.8, 3.4, v2(-103.0, 42.0))
+    s.curtain([fold_at(-83.0, 14.0, 0.0, 6.0), fold_at(-77.0, 12.2, 0.50, 8.0), fold_at(-71.0, 10.6, 0.90, 9.0), fold_at(-66.0, 11.4, 0.80, 9.0), fold_at(-61.0, 12.6, 0.75, 9.0), fold_at(-56.5, 10.8, 1.10, 10.0), fold_at(-52.0, 10.2, 1.25, 10.0), fold_at(-48.2, 11.0, 1.15, 9.0), fold_at(-46.8, 12.8, 0.90, 8.0), fold_at(-49.6, 14.4, 0.70, 8.0), fold_at(-51.4, 15.8, 0.60, 8.0), fold_at(-48.0, 17.2, 0.65, 7.0), fold_at(-42.0, 18.2, 0.50, 6.0), fold_at(-35.0, 17.4, 0.30, 6.0), fold_at(-28.0, 17.0, 0.0, 5.0)], 0.9, 3.5, v2(-54.0, 44.0))
+    s.curtain([fold_at(21.0, 13.4, 0.0, 6.0), fold_at(27.0, 14.6, 0.30, 7.0), fold_at(33.0, 13.4, 0.55, 8.0), fold_at(36.6, 11.6, 1.05, 9.0), fold_at(39.6, 11.0, 1.15, 9.0), fold_at(40.6, 12.6, 0.85, 8.0), fold_at(38.2, 14.2, 0.6, 8.0), fold_at(43.0, 16.2, 0.50, 7.0), fold_at(50.0, 16.0, 0.40, 7.0), fold_at(57.0, 13.6, 0.55, 8.0), fold_at(62.0, 13.0, 0.45, 8.0), fold_at(67.0, 14.6, 0.0, 6.0)], 0.7, 3.2, v2(40.0, 44.0))
+    s.curtain([fold_at(62.0, 13.4, 0.0, 6.0), fold_at(68.0, 12.4, 0.55, 8.0), fold_at(73.0, 11.0, 0.9, 9.0), fold_at(77.5, 9.8, 1.20, 9.0), fold_at(82.0, 10.0, 1.25, 9.0), fold_at(86.0, 11.6, 0.95, 9.0), fold_at(91.0, 13.4, 0.50, 7.0), fold_at(96.0, 14.4, 0.0, 6.0)], 1.0, 3.5, v2(79.0, 42.0))
+    s.curtain([fold_at(68.0, 17.6, 0.0, 6.0), fold_at(74.0, 15.4, 0.45, 7.0), fold_at(80.0, 14.2, 0.60, 7.0), fold_at(86.0, 15.6, 0.50, 7.0), fold_at(93.0, 17.4, 0.0, 6.0)], 0.9, 4.0, v2(80.0, 46.0))
+    s.curtain([fold_at(91.0, 12.0, 0.0, 6.0), fold_at(96.0, 11.4, 0.55, 8.0), fold_at(100.5, 9.7, 1.0, 9.0), fold_at(105.0, 9.4, 1.10, 9.0), fold_at(109.5, 10.8, 0.9, 9.0), fold_at(114.0, 13.8, 0.55, 8.0), fold_at(120.0, 14.8, 0.45, 7.0), fold_at(126.0, 14.0, 0.0, 7.0)], 0.9, 3.6, v2(106.0, 42.0))
+    s.curtain([fold_at(121.0, 13.6, 0.0, 8.0), fold_at(126.0, 12.6, 0.80, 9.0), fold_at(130.5, 11.0, 1.25, 10.0), fold_at(134.5, 10.0, 1.50, 11.0), fold_at(138.5, 8.6, 1.65, 12.0), fold_at(142.5, 7.5, 1.75, 13.0), fold_at(146.5, 7.4, 1.85, 13.0), fold_at(150.4, 8.6, 1.80, 12.0), fold_at(152.8, 10.6, 1.55, 11.0), fold_at(150.8, 12.4, 1.20, 10.0), fold_at(148.6, 13.8, 1.05, 10.0), fold_at(152.6, 15.2, 1.10, 9.0), fold_at(158.0, 15.0, 1.0, 9.0), fold_at(164.0, 15.6, 0.8, 8.0), fold_at(172.0, 16.0, 0.6, 8.0)], 1.1, 3.7, v2(149.0, 44.0))
+    s.curtain([fold_at(152.5, 8.4, 0.0, 7.0), fold_at(156.0, 8.4, 1.0, 8.0), fold_at(160.0, 9.6, 1.25, 9.0), fold_at(164.5, 10.6, 1.1, 9.0), fold_at(172.0, 10.8, 0.9, 8.0)], 0.9, 3.5, v2(154.0, 44.0))
+    s.on
+}

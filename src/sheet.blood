@@ -43,6 +43,7 @@ pub fn make(name: str) -> Option<Room> needs { std.tasks.Tasks } {
         "music" => .Some(music())
         "harbor" => .Some(harbor())
         "way1" | "way2" | "way3" | "way4" | "way5" => .Some(street(way_of(name)))
+        _ if guest_of(name) < 99 => .Some(open_water(guest_of(name)))
         "falls" => .Some(falls())
         "birches" => .Some(birches())
         "school" => .Some(school())
@@ -96,6 +97,7 @@ pub fn move_part(room: str, mut k: Kit, i: u64, t: f32, stage: Stage) needs { st
         "music" => music_part(mut k, i, t)
         "harbor" => harbor_part(mut k, stage, i, t)
         "way1" | "way2" | "way3" | "way4" | "way5" => street_part(mut k, way_of(room), i, t, stage)
+        _ if guest_of(room) < 99 => guest_part(mut k, guest_of(room), i, t)
         _ => {}
     }
     k.at = Xf {}

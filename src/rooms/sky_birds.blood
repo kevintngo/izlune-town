@@ -1,0 +1,199 @@
+namespace town
+
+pub const AV_CRANE: u32 = 40
+pub const AV_STORK: u32 = 41
+struct AvWing { p: Vec<V3>, d: Vec<V3>, m: f32 }
+
+fn av_wing(m: f32, root: V3, long: f32, wrist: f32, a: f32, b: f32, ahead: f32, back: f32) -> AvWing {
+    let n: u64 = 28
+    let at = root
+    let p: Vec<V3> = []
+    let d: Vec<V3> = []
+    for i in 0..n + 1 {
+        let s = f(i) / f(n)
+        let up = mix(a, b, step(wrist - 0.10, wrist + 0.10, s))
+        let way = v3(m * cos(up), sin(up), mix(ahead, -back, step(wrist - 0.14, wrist + 0.12, s))).norm()
+        p.push(at)
+        d.push(way)
+        at = at.go(way, long / f(n))
+    }
+    AvWing { p, d, m }
+}
+
+fn AvWing.out(w: AvWing, v: f32) -> V3 {
+    let g = min(max(v, 0.0), 0.9999) * f(w.p.len() - 1)
+    let i = g.to_u64()
+    w.d[i].lerp(w.d[i + 1], g - f(i)).norm()
+}
+
+fn AvWing.at(w: AvWing, v: f32, behind: f32, high: f32) -> V3 {
+    let g = min(max(v, 0.0), 0.9999) * f(w.p.len() - 1)
+    let i = g.to_u64()
+    let d = w.out(v)
+    w.p[i].lerp(w.p[i + 1], g - f(i)).go(v3(0.0, 0.0, -1.0), behind).go(v3(0.0, 0.0, 1.0).cross(d).mul(w.m), high)
+}
+fn av_deep(v: f32) -> f32 { 0.335 - 0.045 * v - 0.060 * v * v }
+fn av_cover(u: f32) -> f32 { av_deep(u) * (0.62 - 0.12 * u) * sqrt(max(1.0 - power(max(u - 0.62, 0.0) / 0.38, 2.2), 0.0)) + 0.004 }
+
+fn Kit.av_bird(mut k: Kit, p: DvPose, t: f32) {
+    let stork = p.kind == AV_STORK
+    let light = if stork { CLOUD } else { MORNING }
+    let plume = k.stuff(Look { pale: 1.06, rough: 0.0, wash: v3(0.93, 0.90, 0.86), pitch: 6.0, line: 0.62, crease: 0.20, ink: 8, tinted: true, most: 0.52 })
+    let quill = k.stuff(Look { pale: 1.05, rough: 0.0, wash: v3(0.86, 0.84, 0.84), lined: false, ink: 8, line: 0.62, thin: 0.25, tinted: true, most: 0.74 })
+    let pearl = k.stuff(Look { pale: 1.20, rough: 0.0, wash: v3(0.99, 0.98, 0.95), lined: false, ink: 8, line: 0.52, most: 0.35 })
+    let back = k.put(p.frame(0.34))
+    let on = step(0.0, 0.14, t) * step(1.0, 0.86, t)
+    let e = k.put(shift(0.0, -0.045 * on * sin((t - 0.06) * TAU), 0.0))
+    let long: f32 = 1.06
+    let b = DvBody { nose: 0.05, ..dv_body(long, 1.0,
+        [v2(0.0, 0.016), v2(0.03, 0.027), v2(0.06, 0.029), v2(0.10, 0.021), v2(0.16, 0.017), v2(0.30, 0.020), v2(0.43, 0.034), v2(0.54, 0.066), v2(0.66, 0.086), v2(0.78, 0.080), v2(0.90, 0.052), v2(1.0, 0.024)],
+        [v2(0.0, 0.014), v2(0.03, 0.028), v2(0.06, 0.032), v2(0.10, 0.021), v2(0.16, 0.017), v2(0.30, 0.020), v2(0.43, 0.030), v2(0.54, 0.054), v2(0.66, 0.066), v2(0.78, 0.058), v2(0.90, 0.036), v2(1.0, 0.014)],
+        [v2(0.0, 0.016), v2(0.03, 0.026), v2(0.06, 0.028), v2(0.10, 0.021), v2(0.16, 0.018), v2(0.30, 0.024), v2(0.43, 0.046), v2(0.54, 0.080), v2(0.66, 0.088), v2(0.78, 0.074), v2(0.90, 0.044), v2(1.0, 0.014)],
+        { s => v2(p.curl() * 0.45 * dv_follow(s), 0.10 * sin(PI * sat(s / 0.5)) - 0.05 * step(0.5, 1.0, s)) }) }
+    k.dv_trunk(b, 30, 76, { s, h =>
+        let low = h + 0.14 * noise2(s * 16.0, 2.0, 61)
+        (plume, if stork { CLOUD } else if s < 0.115 { if low > 0.42 { light } else { MIDNIGHT } } else if s < 0.52 { if low > 0.84 { light } else { MIDNIGHT } } else if s < 0.62 && low < 0.05 - (s - 0.52) * 4.0 { MIDNIGHT } else { light })
+    })
+    k.look = pearl
+    k.dye = if stork { SCARLET } else { OCHRE }
+    let bill: f32 = if stork { 1.9 } else { 1.0 }
+    k.tube([b.spot(0.012, 0.0, -0.002), b.spot(-0.030 * bill, 0.0, -0.006), b.spot(-0.082 * bill, 0.0, -0.014)], [0.0125 * (0.6 + 0.4 * bill), 0.0085 * (0.5 + 0.5 * bill), 0.0020], 8)
+    k.dye = WHITE
+    for m in [1.0f32, -1.0] {
+        if stork { k.dv_dot(b.skin(0.034, 0.22, m, 0.002), 0.0075, 1, 1.0); continue }
+        k.tube([b.skin(0.045, 0.25, m, 0.0), b.skin(0.080, 0.30, m, 0.010), b.skin(0.125, 0.20, m, 0.016), b.skin(0.165, 0.02, m, 0.012)], [0.005, 0.0105, 0.0085, 0.0015], 6)
+        k.dv_dot(b.skin(0.034, 0.22, m, 0.002), 0.0085, 25, 1.0)
+        k.dv_dot(b.skin(0.032, 0.34, m, 0.004), 0.0034, 1, 1.0)
+    }
+    k.look = if stork { plume } else { quill }
+    k.dye = if stork { CLOUD } else { MIDNIGHT }
+    k.sheet(10, 3, { u, v => let a = u * 2.0 - 1.0; b.spot(0.95 + v * (0.185 - 0.045 * a * a), a * (0.026 + 0.060 * v), 0.006 - 0.012 * a * a * v) })
+    k.look = if stork { quill } else { plume }
+    k.dye = if stork { MIDNIGHT } else { light }
+    for i in 0..6 {
+        let a = (f(i) - 2.5) / 2.5
+        k.sheet(3, 6, { u, v =>
+            let wide = 0.020 * sqrt(max(sin(PI * min(v * 0.92 + 0.06, 1.0)), 0.0))
+            b.spot(0.80 + v * (0.40 - 0.06 * abs(a)), a * (0.058 + 0.030 * v) + (u - 0.5) * 2.0 * wide, 0.050 - 0.085 * v * v)
+        })
+    }
+    k.look = if stork { pearl } else { quill }
+    k.dye = if stork { SCARLET } else { MIDNIGHT }
+    for m in [1.0f32, -1.0] {
+        k.tube([b.spot(0.86, m * 0.026, -0.044), b.spot(1.06, m * 0.021, -0.050), b.spot(1.30, m * 0.016, -0.040), b.spot(1.40, m * 0.015, -0.052)], [0.015, 0.0095, 0.0080, 0.0070], 6)
+        for q in [-1.0f32, 0.0, 1.0] { k.tube([b.spot(1.395, m * 0.015, -0.050), b.spot(1.462, m * 0.015 + q * 0.014, -0.066)], [0.0050, 0.0030], 5) }
+    }
+    let a = 0.13 + 0.62 * on * sin(t * TAU)
+    let c = a + 0.13 + 0.46 * on * sin((t - 0.17) * TAU)
+    let fold = 0.30 * on * max(sin((t - 0.02) * TAU), 0.0)
+    for m in [1.0f32, -1.0] {
+        let w = av_wing(m, b.spot(0.575, m * 0.062, 0.040), 0.72 * (1.0 - 0.10 * fold), 0.62, a, c, 0.20 + 0.25 * fold, 0.16 + 0.60 * fold)
+        k.look = quill
+        k.dye = MIDNIGHT
+        k.sheet(48, 5, { u, v =>
+            let c_ = av_deep(u)
+            let tip = 1.0 - 0.050 * (1.0 - abs(sin(PI * 12.0 * u)))
+            w.at(u * 0.985, c_ * mix(0.40, tip, v), 0.020 * sin(PI * mix(0.40, 1.0, v)))
+        })
+        for i in 0..12 { let u = f(i) / 12.0; k.touch([w.at(u * 0.985, av_deep(u) * mix(0.50, 0.94, f(j) / 4.0), 0.022 * sin(PI * mix(0.50, 0.94, f(j) / 4.0)) + 0.002) for j in 0..5], 1.3, 1, 3, 0.45) }
+        for i in 0..8 {
+            let q = f(i) / 7.0
+            let foot = w.at(mix(0.985, 0.80, q), 0.030 + 0.155 * q, 0.004)
+            let way = w.out(0.98)
+            let turn = 0.02 + (1.06 - 0.35 * fold) * q
+            let dir = way.mul(cos(turn)).go(v3(0.0, 0.0, -1.0), sin(turn)).norm()
+            let side = way.mul(-sin(turn)).go(v3(0.0, 0.0, -1.0), cos(turn)).norm()
+            let up = v3(0.0, 0.0, 1.0).cross(way).mul(m).norm()
+            let len = 0.40 - 0.13 * q * q - 0.045 * (1.0 - q) * (1.0 - q)
+            let rise = 0.085 * (1.0 - q * 0.6) * (1.0 - 1.5 * on * max(-sin((t - 0.12) * TAU), -0.6))
+            k.sheet(3, 9, { u, v =>
+                let wide = 0.050 * (0.55 + 0.45 * step(0.0, 0.25, v)) * sqrt(max(1.0 - power(v, 5.0), 0.0))
+                foot.go(dir, v * len).go(side, (u - 0.35) * wide).go(up, rise * v * v)
+            })
+            k.touch([foot.go(dir, len * (0.12 + 0.80 * f(j) / 4.0)).go(up, rise * power(0.12 + 0.80 * f(j) / 4.0, 2.0) + 0.002) for j in 0..5], 1.2, 1, 3, 0.40)
+        }
+        k.look = plume
+        k.dye = light
+        let hand = w.out(0.98)
+        k.sheet(52, 7, { u, v =>
+            let q = av_cover(u) * (1.0 - 0.055 * (1.0 - abs(sin(PI * 17.0 * u))))
+            w.at(min(u * 1.16, 1.0), q * v - 0.010 * (1.0 - sqrt(max(v, 0.0))) * (1.0 - u), 0.010 + 0.028 * sin(PI * min(v * 0.62 + 0.10, 1.0))).go(hand, 0.72 * max(u * 1.16 - 1.0, 0.0)).go(v3(0.0, 0.0, -1.0), 0.10 * power(max(u - 0.80, 0.0) / 0.20, 2.0))
+        })
+        k.tube([w.at(f(j) / 12.0, 0.004, 0.006) for j in 0..13], [mix(0.024, 0.009, f(j) / 12.0) for j in 0..13], 7)
+        for r in [0.50f32, 0.80] { k.touch([{ let u = 0.02 + 0.80 * f(j) / 24.0; w.at(u * 1.16, av_cover(u) * r * (1.0 - 0.06 * (1.0 - abs(sin(PI * 8.5 * u)))), 0.036) } for j in 0..25], 1.4, 0, 3, 0.55) }
+    }
+    k.at = e
+    k.at = back
+}
+
+pub fn av_line(a: V3, b: V3, top: f32, wide: f32, many: u64, gap: u64) -> Vec<DvTrip> {
+    let way: Vec<(f32, f32, f32, f32)> = []
+    for half in 0..2 {
+        let (at, to) = if half == 0 { (a, b) } else { (b, a) }
+        let from = if half == 0 { PI * 0.5 } else { -PI * 0.5 }
+        let n: u64 = 20
+        for j in 0..n + 1 {
+            let t = f(j) / f(n)
+            let q = from + TAU * 2.5 * t
+            let r = wide * (1.0 + 0.10 * sin(t * PI))
+            way.push((at.x + r * cos(q), mix(at.y, top, t), r * 0.85 * sin(q), 3.9))
+        }
+        let z = if half == 0 { -wide * 0.85 } else { wide * 0.85 }
+        for t in [0.30f32, 0.50, 0.70] { way.push((mix(at.x, to.x, t), mix(top, to.y, t * t * 0.9 + 0.05), z, 5.2)) }
+    }
+    let first = dv_trip(way, 0)
+    let n = first.at.len()
+    [{
+        let c = hash(i.to_u32() * 13 + 5)
+        let own = v3(0.0, 0.30 * sway(hash(c + 1)), 0.35 * sway(hash(c + 2)))
+        DvTrip { at: [first.at[(q + n - i * gap) % n].add(own) for q in 0..n], go: [first.go[(q + n - i * gap) % n] for q in 0..n] }
+    } for i in 0..many]
+}
+
+pub fn av_kettle(at: V3, top: f32, many: u64, seed: u32) -> Vec<DvTrip> {
+    let beats: u64 = 312
+    [{
+        let c = hash(seed * 977 + i.to_u32() * 17)
+        let big = 2.7 + 2.2 * unit(hash(c + 1))
+        let from = TAU * unit(hash(c + 2))
+        let low = at.y + 2.4 * unit(hash(c + 3))
+        let high = top - 2.6 * unit(hash(c + 4))
+        let drift = 2.2 * sway(hash(c + 5))
+        let late = hash(c + 6).to_u64() % beats
+        let way: Vec<(f32, f32, f32, f32)> = []
+        let turns: u64 = 4
+        for j in 0..turns * 8 {
+            let g = f(j) / f(turns * 8)
+            let down = step(0.72, 0.80, g) * step(1.0, 0.94, g)
+            let h = if g < 0.75 { mix(low, high, step(0.0, 0.75, g)) } else { mix(high, low, step(0.75, 1.0, g)) }
+            let r = big * (1.0 + 0.45 * down)
+            let q = from + TAU * f(turns) * g
+            way.push((at.x + drift * sin(g * TAU) + r * cos(q), h, r * 0.85 * sin(q), 3.6 + 1.3 * down))
+        }
+        let trip = dv_trip(way, beats)
+        DvTrip { at: [trip.at[(q + late) % beats] for q in 0..beats], go: [trip.go[(q + late) % beats] for q in 0..beats] }
+    } for i in 0..many]
+}
+
+pub fn av_trips(name: str) -> Vec<DvTrip> {
+    match name {
+        "sky1" => av_line(v3(-113.0, 12.6, 0.0), v3(-88.0, 14.6, 0.0), 21.0, 4.2, 7, 18)
+        "sky2" => av_line(v3(-14.6, 8.4, 0.0), v3(9.4, 12.0, 0.0), 18.6, 4.2, 7, 18)
+        "sky3" => av_line(v3(73.0, 12.4, 0.0), v3(97.0, 12.8, 0.0), 20.6, 4.2, 6, 18)
+        "eve1" => av_kettle(v3(-72.0, 12.4, 0.0), 20.2, 8, 10772)
+        _ => av_kettle(v3(-14.0, 9.8, 0.0), 19.2, 9, 6343)
+    }
+}
+
+pub fn av_stage(name: str) -> Stage {
+    let s = Stage.new(877)
+    s.clear = true
+    let stork = name.starts_with("eve")
+    let way = DvGait { kind: if stork { AV_STORK } else { AV_CRANE }, tilt: 0.34, cels: 8, hold: 2, calm: if stork { -1.30 } else { -1.05 }, busy: if stork { 0.33 } else { 0.29 }, glide: 0.0, rest: 0.42, nose: 0.0, bank: 0.52, ppm: 130.0, slack: 1.2 }
+    let pool: Vec<Shot> = []
+    for trip in av_trips(name) {
+        s.dv_ride(way, trip, pool)
+        pool = [q for q in s.actors[s.actors.len() - 1].shots]
+    }
+    s
+}

@@ -10,9 +10,9 @@ Every line, wash, and person is drawn by code written in [Blood](https://blood-l
 
 Drag to move, scroll or pinch to zoom, or use the arrow keys with `+` and `-`. It works on phones too.
 
-**Styles**, the button with the giraffe at the top right, draws the whole town again in another way while everybody goes on with their day: by lamplight, in colored pencil, as a woodblock print, in oil paint, on blue tiles, as an etching, as a risograph, or in needlepoint. Seven color gradings and seven sliders go with each of them.
+**Styles**, the button at the top right, takes the whole town to another world while everybody goes on with their day: into the evening sun, into a night with every lamp lit, into the snow, under the northern lights, above the clouds, or to the bottom of the sea. Each world arrives over the last one, like paint on wet paper or like the tide. Five color gradings and seven sliders go with them.
 
-![The same corner of the town in nine styles](pictures/styles.jpg)
+![The same part of the town in seven styles](pictures/styles.jpg)
 
 ## From left to right
 
@@ -51,8 +51,9 @@ Drag to move, scroll or pinch to zoom, or use the arrow keys with `+` and `-`. I
 - **People** are small jointed figures with real clothes over them. They are drawn 12 times a second, like hand animation. Before each drawing, sleeves, skirts, and hair are pushed clear of whatever they would cut into.
 - **The landscape** behind the town is painted flat, wash over wash, with dry brush and colored pencil on top.
 - **The page** keeps lines as strokes, not pixels, and inks them again at every zoom, so they stay crisp however close you go. That happens in Blood too, compiled to WebAssembly. Small scripts in `page/` load the files, follow your finger, and put finished tiles on the screen.
-- **Styles** are GLSL shaders put together by Blood, with palettes and tables of ink colors that it works out first. They run on the graphics chip, over the finished drawing. Dabs, stitches, and strokes belong to the houses, not to the screen, so they stay in place while you walk.
-- **Lamplight** knows where the lamps are. Blood follows the light of every lamp through the 3D rooms, once, and keeps it in a small picture for each place. People who would stand in the dark get a string of lights, or a lantern at their feet.
+- **Styles** are GLSL shaders put together by Blood. They run on the graphics chip, over the finished drawing, but they know the 3D town behind it. Blood has followed the evening sun, the light of every lamp, and the open sky through the rooms once, and has worked out where snow would come to lie. The results are kept in small pictures for each place.
+- **Other landscapes:** the frozen country under the northern lights, the sea of clouds, and the reef are painted with the same brush as the fields behind the town.
+- **Visitors** come with some of those worlds: storks in the evening, cranes above the clouds, and fish, turtles, and seals under the sea. They are modeled in 3D and inked like the people, and loaded only when their world is on.
 - **Speed:** only the places near your view are loaded and inked. The rest wait until you walk there. A style that is too much for a slow phone is painted a little coarser.
 - **Access:** the page is built to WCAG 2.2 AA. Everything works from the keyboard and without dragging, the panel keeps a contrast of at least 7 to 1 in every style, and the town can be told to hold still.
 
@@ -61,7 +62,9 @@ Drag to move, scroll or pinch to zoom, or use the arrow keys with `+` and `-`. I
 - `src/rooms/`: one file or a few for each place, with its people. `passersby.blood` holds everybody in the street.
 - `src/`: the pen, the brush, the light, the figures and their clothes, and the furniture.
 - `src/backdrop.blood`: the landscape. `src/share.blood`: the flags on the share picture. `src/emblem.blood`: the icon.
-- `src/shaders.blood`, `src/styles.blood`, and `src/night.blood`: the styles, their panel, and the light of the lamps.
+- `src/worlds.blood`, `src/shaders.blood`, and `src/styles.blood`: the styles, what they share, and their panel.
+- `src/night.blood` and `src/weather.blood`: lamplight, evening sun, snow, and open air in every room.
+- `src/north.blood`, `src/heaven.blood`, `src/reef.blood`, and `src/lands.blood`: the other landscapes. `src/rooms/guests.blood`: the visitors, with `sky_birds.blood` and the `sea_` files beside it.
 - `src/film.blood` and `src/music/`: the film and its waltz.
 - `page/`: the finished drawings, packed for the browser.
 
@@ -73,7 +76,7 @@ You need [Blood](https://blood-lang.org) 0.0.26, and `wasm-ld` from LLVM for the
 ./build.sh
 ```
 
-That draws the whole town, which takes about 15 minutes on an 18-core Mac. To draw only what you changed:
+That draws the whole town in all its worlds, which takes about half an hour on an 18-core Mac. To draw only what you changed:
 
 ```sh
 ./build.sh page park inn

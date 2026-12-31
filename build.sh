@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 
 places="falls birches school windmill homes vet park florist courtyard bookshop station lake bakehouse market clocktower inn alley theater palmhouse makers garden museum orchard sweets music harbor"
 street="way1 way2 way3 way4 way5"
+guests="sea1 sea2 sea3 sea4 sea5 sky1 sky2 sky3 eve1 eve2"
 country="west1 west2 east1 east2"
 
 what=${1:-page}
@@ -22,9 +23,11 @@ ink() {
 }
 
 draw() {
-    case " $street " in *" $1 "*) ;; *) "$bake" page page "$1" ;; esac
     case " $country " in *" $1 "*) ;; *) "$bake" cast page "$1" ;; esac
-    case " $street $country " in *" $1 "*) ;; *) "$bake" night page "$1" ;; esac
+    case " $street $guests " in *" $1 "*) return ;; esac
+    "$bake" page page "$1"
+    case " $country " in *" $1 "*) ;; *) for kind in night dusk air; do "$bake" chart page $kind "$1"; done ;; esac
+    for kind in north glow heaven reef; do "$bake" chart page $kind "$1"; done
 }
 
 notes() {
@@ -38,7 +41,7 @@ case $what in
     ink) ink ;;
     styles) "$bake" styles page ;;
     page)
-        [ $# -gt 0 ] || { ink; "$bake" styles page; set -- $places $street $country; }
+        [ $# -gt 0 ] || { ink; "$bake" styles page; set -- $places $street $guests $country; }
         while [ $# -gt 0 ]; do
             draw "$1" & one=$!
             if [ $# -gt 1 ]; then draw "$2" & wait $!; shift; fi

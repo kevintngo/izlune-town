@@ -113,6 +113,7 @@ const town = (() => {
   const TILES = phone ? 34 : 120
   const pens = [], rooms = []
   const strips = []
+  let world = ''
   const levels = []
   let W = 0, H = 0, dpr = 1
   let edge = { left: 0, top: 0, right: 1, bottom: 1 }
@@ -165,7 +166,7 @@ const town = (() => {
     const ahead = touched || rooms.some(r => r.time >= 1) ? REACH : 0
     while (coming < 3) {
       let pick = null, turn = Infinity
-      for (const r of strips) if (!r.folk && !r.far && 1.5 < turn) { turn = 1.5; pick = [r, 'folk', '-cast', FOLK] }
+      for (const r of strips) if (!r.folk && !r.far && 1.5 < turn && (!r.only || r.only === world)) { turn = 1.5; pick = [r, 'folk', '-cast', FOLK] }
       for (const r of rooms) {
         if (r.sheet === 'lost' || r.far > ahead || r.gap > ALONG) continue
         const near = (r.far ? 2 + r.far * 2 : 0) + Math.abs(r.x + r.w / 2 - view.x) * 1e-6
@@ -234,6 +235,13 @@ const town = (() => {
       bloom()
     },
     street(list) { list.forEach((r, i) => strips.push({ ...r, foot: r.y, n: -1 - i, street: true, far: 0, time: 1 })) },
+    visit(name) {
+      if (name === world) return
+      world = name
+      troupe.enter(name)
+      for (const r of strips) if (r.only && r.only !== world && r.folk === 'open') { troupe.close(r); r.folk = undefined }
+      plan()
+    },
     async ink(text) {
       inked = true
       let module, own
@@ -256,9 +264,10 @@ const town = (() => {
       r.sheet = 'here'
       opener().worker.postMessage({ do: 'open', n: r.n, small: a, size, jpeg: b, w: r.w >> 1, h: r.h >> 1 }, [a.buffer, b.buffer])
     },
-    cast(name, size, small) {
+    cast(name, size, small, smoke = []) {
       const r = rooms.find(q => q.name === name) ?? strips.find(q => q.name === name), a = plain(small)
       r.folk = 'here'
+      r.smoke = smoke
       opener().worker.postMessage({ do: 'cast', n: r.n, small: a, size }, [a.buffer])
     }
   }
@@ -289,7 +298,13 @@ const town = (() => {
       return
     }
     const whose = n => rooms[n] ?? strips[-1 - n]
-    if (m.cast !== undefined) { const r = whose(m.cast); troupe.open(r, m.data); r.folk = 'open'; return }
+    if (m.cast !== undefined) {
+      const r = whose(m.cast)
+      if (r.only && r.only !== world) { r.folk = undefined; return }
+      troupe.open(r, m.data)
+      r.folk = 'open'
+      return
+    }
     if (m.failed) {
       const r = whose(m.n)
       console.warn(r ? `${r.name}: ${m.why}` : m.why)
@@ -471,7 +486,11 @@ const town = (() => {
     }
     const still = Math.abs(view.zoom / newest.zoom - 1) < 1e-6
     const x = still ? Math.round(ox) : ox, y = still ? Math.round(oy) : oy
-    troupe.paint(screen, view.zoom, x, y, window_(), still, now, calm, rooms)
+    const apart = api.apart
+    if (apart) {
+      if (apart.canvas.width !== W || apart.canvas.height !== H) { apart.canvas.width = W; apart.canvas.height = H } else apart.clearRect(0, 0, W, H)
+    }
+    troupe.paint(apart ?? screen, view.zoom, x, y, window_(), still, now, calm, rooms)
     if (troupe.coming) dirty = true
     api.after?.({ x, y, zoom: view.zoom, laid: newest.zoom, dpr }, now)
   }

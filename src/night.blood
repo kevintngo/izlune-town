@@ -4,7 +4,11 @@ pub struct Night { pub w: u64, pub h: u64, pub px: Vec<u8> }
 
 @derive(Copy)
 struct Bulb { at: V3, tint: V3, lift: f32 = 0.0 }
-fn shuts(lk: Look, c: V3, high: f32) -> bool { high > -0.3 && lk.glow > 0.0 && lk.glow < 1.22 && !(c.x > c.z * 1.35 && c.x > c.y && c.x > 0.55 && lk.wash.y <= lk.wash.x + 0.02) }
+
+fn shuts(name: str, lk: Look, c: V3, high: f32) -> bool {
+    if name == "bookshop" && lk.glow == 1.0 && lk.ink == 21 { return true }
+    high > -0.3 && lk.glow > 0.0 && lk.glow < 1.22 && !(c.x > c.z * 1.35 && c.x > c.y && c.x > 0.55 && lk.wash.y <= lk.wash.x + 0.02)
+}
 
 fn Scene.kindle(mut sc: Scene) {
     let top: u32 = 0
@@ -259,6 +263,8 @@ pub fn by_night(name: str, move room: Room, stage: Stage, dim: f32) -> Night nee
     let bulbs = string_up(scene, in_the_dark(scene, name, stage))
     for b in bulbs { scene.day.lamps.push(Lamp { p: b.at.add(v3(0.0, b.lift, 0.0)), power: 0.52, size: 0.05, reach: 3.6 + b.lift, tint: b.tint }) }
     let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    let far = Vec.filled<bool>(spots.len(), false)
+    for i in 0..spots.len() { if spots[i].deep >= 0.0 && spots[i].look != SHADE { far[i] = lies(name, spots[i].look, room.looks[spots[i].look.to_u64()], (fr.cy - f(i / fr.w)) / dim) == 0.0 } }
     if name != "theater" {
         let top: u32 = 0
         for t in scene.tris { if t.part > top { top = t.part } }
@@ -267,7 +273,7 @@ pub fn by_night(name: str, move room: Room, stage: Stage, dim: f32) -> Night nee
             let s = spots[i]
             if s.deep < 0.0 || s.look == dark || s.look == SHADE { continue }
             let lk = room.looks[s.look.to_u64()]
-            if !shuts(lk, color_of(lk, room.paints, s.dye, s.piece), (fr.cy - f(i / fr.w)) / dim) { continue }
+            if !shuts(name, lk, color_of(lk, room.paints, s.dye, s.piece), (fr.cy - f(i / fr.w)) / dim) { continue }
             spots[i].look = dark
             unlit[s.part.to_u64()] = s.look + 1
         }
@@ -305,7 +311,7 @@ pub fn by_night(name: str, move room: Room, stage: Stage, dim: f32) -> Night nee
     let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
     for i in 0..lit.len() {
         let q = [lit[i].x, lit[i].y, lit[i].z]
-        for k in 0..3 { out[i * 4 + k] = if spots[i].deep < 0.0 { 0 } else { ((0.1 + 0.9 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))) * 255.0 + 0.5).to_u8() } }
+        for k in 0..3 { out[i * 4 + k] = if spots[i].deep < 0.0 || far[i] { 0 } else { ((0.1 + 0.9 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))) * 255.0 + 0.5).to_u8() } }
     }
     Night { w: fr.w, h: fr.h, px: out }
 }

@@ -30,6 +30,7 @@ pub fn stage_of(name: str) -> Stage needs { std.tasks.Tasks } {
         "music" => music_folk()
         "harbor" => harbor_folk()
         "way1" | "way2" | "way3" | "way4" | "way5" => street_folk(way_of(name))
+        _ if guest_of(name) < 99 => guest_folk(guest_of(name))
         _ => Stage.new(1)
     }
 }
