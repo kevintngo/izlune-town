@@ -103,6 +103,8 @@ const town = (() => {
   const canvas = document.getElementById('sheet')
   const screen = canvas.getContext('2d', { alpha: false })
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let resting = calm
+  troupe.rest(calm)
   const phone = matchMedia('(pointer: coarse)').matches
   const thrifty = phone || navigator.connection?.saveData === true
   const REACH = thrifty ? 0.35 : 0.5
@@ -260,6 +262,11 @@ const town = (() => {
       opener().worker.postMessage({ do: 'cast', n: r.n, small: a, size }, [a.buffer])
     }
   }
+  Object.assign(api, {
+    rooms, plain, fetchScript, walk, nearer,
+    redraw() { dirty = true },
+    rest(on) { resting = on; troupe.rest(on) }
+  })
   const idlest = () => pens.reduce((a, b) => b.busy < a.busy ? b : a)
   const opener = () => pens[0].busy <= pens[1].busy ? pens[0] : pens[1]
 
@@ -404,7 +411,7 @@ const town = (() => {
       else if (!calm && still && t.rooms.length && t.beats.length < 3 && calmed(t)) jobs.push([2, t])
     }
     if (still || jobs.length === 0) for (const t of seen(l, 1)) if (!t.asked && !t.beats.length && t.rooms.length && t.rooms.every(finished)) jobs.push([2.2, t])
-    if (!goal && held.size < 2 && now - moved > 40 || view.zoom === l.zoom) jobs.push(...troupe.wanted(l.zoom, window_(), window_(0.3), now, calm))
+    if (!goal && held.size < 2 && now - moved > 40 || view.zoom === l.zoom) jobs.push(...troupe.wanted(l.zoom, window_(), window_(0.3), now))
     if (still) {
       for (const r of rooms) if (r.sheet === 'open' && r.time >= 1) for (const q of smallOf(r)) if (!q.asked) jobs.push([2.4, q])
       const lot = troupe.first(FAR)
@@ -463,7 +470,10 @@ const town = (() => {
       }
     }
     const still = Math.abs(view.zoom / newest.zoom - 1) < 1e-6
-    troupe.paint(screen, view.zoom, still ? Math.round(ox) : ox, still ? Math.round(oy) : oy, window_(), still, now, calm, rooms)
+    const x = still ? Math.round(ox) : ox, y = still ? Math.round(oy) : oy
+    troupe.paint(screen, view.zoom, x, y, window_(), still, now, calm, rooms)
+    if (troupe.coming) dirty = true
+    api.after?.({ x, y, zoom: view.zoom, laid: newest.zoom, dpr }, now)
   }
 
   function resize() {
@@ -542,8 +552,8 @@ const town = (() => {
     if (Math.abs(stretch - 1) > 1e-6 && ((!goal && held.size < 2 && now - moved > 60) || stretch > 1.6 || stretch < 0.62)) { level(view.zoom); dirty = true }
     if (now - planned > 120) { planned = now; plan() }
     grow(now)
-    if (!calm && now - lastBeat > 170) { lastBeat = now; beat = (beat + 1) % 3; if (now - moved > 700) dirty = true }
-    if (!calm && troupe.tick(now) !== lastTick) { lastTick = troupe.tick(now); if (troupe.size) dirty = true }
+    if (!resting && !calm && now - lastBeat > 170) { lastBeat = now; beat = (beat + 1) % 3; if (now - moved > 700) dirty = true }
+    if (troupe.tick(now) !== lastTick) { lastTick = troupe.tick(now); if (troupe.size) dirty = true }
     if (now - handed > 40) { handed = now; hand(now) }
     if (dirty) { dirty = false; paint(now); tidy(); troupe.tidy(now) }
   }
@@ -614,13 +624,19 @@ const town = (() => {
       moved = now; dirty = true
     } else goal = { x: p.x, y: p.y, zoom: clampZoom((goal ? goal.zoom : view.zoom) * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.012 : 0.0022))) }
   }, { passive: false })
-  addEventListener('keydown', e => {
-    const push = 700 * dpr / view.zoom, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
-    if (way) speed = { x: (speed?.x || 0) + way[0] * push, y: (speed?.y || 0) + way[1] * push }
-    else if (e.key === '+' || e.key === '=') goal = { x: W / 2, y: H / 2, zoom: clampZoom((goal ? goal.zoom : view.zoom) * 1.5) }
-    else if (e.key === '-' || e.key === '_') goal = { x: W / 2, y: H / 2, zoom: clampZoom((goal ? goal.zoom : view.zoom) / 1.5) }
-    else return
+  function walk(across, down, far = 700) {
+    speed = { x: (speed?.x || 0) + across * far * dpr / view.zoom, y: (speed?.y || 0) + down * far * dpr / view.zoom }
     touched = true
+  }
+  function nearer(by) {
+    goal = { x: W / 2, y: H / 2, zoom: clampZoom((goal ? goal.zoom : view.zoom) * by) }
+    touched = true
+  }
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target !== canvas && e.target !== document.body) return
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    const by = { '+': 1.5, '=': 1.5, '-': 1 / 1.5, _: 1 / 1.5 }[e.key]
+    if (way) walk(...way); else if (by && e.target === canvas) nearer(by); else return
     e.preventDefault()
   })
   addEventListener('resize', () => {

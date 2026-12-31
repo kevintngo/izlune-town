@@ -10,6 +10,8 @@ const troupe = (() => {
   const FINE = 0.14, FULL = 0.24
   const casts = [], pictures = new Set()
   let ink = null, dots = 0, round = 0
+  let coming = false
+  let stop = null, late = 0
   let maskAt = 0, maskRoom = 0
   const cut = document.createElement('canvas').getContext('2d'), mask = document.createElement('canvas').getContext('2d')
 
@@ -152,7 +154,7 @@ const troupe = (() => {
     }
   }
 
-  const tick = now => Math.floor(now / BEAT)
+  const tick = now => stop ?? Math.floor(now / BEAT) - late
   const meets = (r, q, x, y, box) => r.x + x + q[0] < box[2] && r.x + x + q[2] > box[0] && r.foot + y + q[1] < box[3] && r.foot + y + q[3] > box[1]
   function on(a, box, t, ahead = 0) {
     if (!a.reach) return meets(a.room, a.box, 0, 0, box)
@@ -164,8 +166,8 @@ const troupe = (() => {
   }
   const near = (cast, box) => cast.room.x < box[2] && cast.room.x + cast.room.w > box[0]
 
-  function wanted(zoom, box, wide, now, calm) {
-    const jobs = [], t = calm ? 0 : tick(now)
+  function wanted(zoom, box, wide, now) {
+    const jobs = [], t = tick(now)
     round++
     for (const cast of casts) {
       if (!near(cast, wide)) continue
@@ -173,7 +175,7 @@ const troupe = (() => {
         if (!on(a, wide, t, AHEAD) || a.mote && zoom < FINE) continue
         const soon = on(a, box, t) ? 0 : 1.6
         let last = null
-        for (let j = 0; j < (calm ? 1 : Math.min(AHEAD, a.n)); j++) {
+        for (let j = 0; j < (stop === null ? Math.min(AHEAD, a.n) : 1); j++) {
           const c = a.beats[(t + j) % a.n].cel
           if (c === last) continue
           last = c
@@ -242,7 +244,9 @@ const troupe = (() => {
     if (!r) return null
     if (r.time < 1) return 0
     r.paved ??= now
-    return calm ? 1 : Math.min(1, (now - r.paved) / 600)
+    const here = calm ? 1 : Math.min(1, (now - r.paved) / 600)
+    if (here < 1) coming = true
+    return here
   }
   function street(places, zoom, ox, oy, box) {
     const all = new Path2D()
@@ -261,7 +265,8 @@ const troupe = (() => {
   }
 
   function paint(screen, zoom, ox, oy, box, still, now, calm, places) {
-    const t = calm ? 0 : tick(now)
+    const t = tick(now)
+    coming = false
     screen.imageSmoothingEnabled = true
     for (const cast of casts) {
       const r = cast.room
@@ -270,8 +275,9 @@ const troupe = (() => {
       const list = []
       for (const a of cast.actors) {
         if (!on(a, box, t) || a.mote && zoom < FINE) continue
-        const b = a.beats[t % a.n], seen = a.mote ? Math.min(1, (zoom - FINE) / (FULL - FINE)) : 1, here = Math.min(1, Math.max(0, (now - r.full - a.late) / 600))
-        if (here > 0) list.push([a, b, (calm ? 1 : here) * seen])
+        const b = a.beats[t % a.n], seen = a.mote ? Math.min(1, (zoom - FINE) / (FULL - FINE)) : 1, here = calm ? 1 : Math.min(1, Math.max(0, (now - r.full - a.late) / 600))
+        if (here < 1) coming = true
+        if (here > 0) list.push([a, b, here * seen])
       }
       list.sort((p, q) => q[1].deep - p[1].deep)
       for (const [a, b, here] of list) if (b.cel.shade) { screen.globalAlpha = here; lay(screen, cast, a, b, b.cel.shade, true, zoom, ox, oy, still, now) }
@@ -298,6 +304,12 @@ const troupe = (() => {
   return {
     open, close, wanted, first, order, got, tidy, paint, tick,
     use(instance) { ink = instance },
-    get size() { return casts.length }
+    get size() { return casts.length },
+    get coming() { return coming && stop !== null },
+    rest(on) {
+      const at = Math.floor(performance.now() / BEAT)
+      if (on) stop ??= at - late
+      else if (stop !== null) { late = at - stop; stop = null }
+    }
   }
 })()

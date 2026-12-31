@@ -1,0 +1,311 @@
+namespace town
+
+pub struct Night { pub w: u64, pub h: u64, pub px: Vec<u8> }
+
+@derive(Copy)
+struct Bulb { at: V3, tint: V3, lift: f32 = 0.0 }
+fn shuts(lk: Look, c: V3, high: f32) -> bool { high > -0.3 && lk.glow > 0.0 && lk.glow < 1.22 && !(c.x > c.z * 1.35 && c.x > c.y && c.x > 0.55 && lk.wash.y <= lk.wash.x + 0.02) }
+
+fn Scene.kindle(mut sc: Scene) {
+    let top: u32 = 0
+    for t in sc.tris { if t.look == SHADE && t.part > top { top = t.part } }
+    let lo = Vec.filled<V3>(top.to_u64() + 1, v3(1.0e6, 1.0e6, 1.0e6))
+    let hi = Vec.filled<V3>(top.to_u64() + 1, v3(-1.0e6, -1.0e6, -1.0e6))
+    let dye = Vec.filled<u32>(top.to_u64() + 1, 0)
+    for t in sc.tris {
+        if t.look != SHADE { continue }
+        let i = t.part.to_u64()
+        dye[i] = t.dye
+        for p in [t.a, t.b, t.c] {
+            lo[i] = v3(min(lo[i].x, p.x), min(lo[i].y, p.y), min(lo[i].z, p.z))
+            hi[i] = v3(max(hi[i].x, p.x), max(hi[i].y, p.y), max(hi[i].z, p.z))
+        }
+    }
+    for i in 0..lo.len() {
+        let r = (hi[i].x - lo[i].x) * 0.5
+        if r < 0.06 || r > 0.40 || hi[i].y - lo[i].y > 1.0 { continue }
+        let c = lo[i].add(hi[i]).mul(0.5)
+        let has = false
+        for l in sc.day.lamps { if l.p.sub(c).len() < 0.6 { has = true } }
+        if has { continue }
+        sc.day.lamps.push(Lamp { p: c, power: 1.9 * r / 0.15, size: r, reach: 4.0, tint: color_of(sc.looks[SHADE.to_u64()], sc.paints, dye[i], 0).lerp(v3(1.0, 0.80, 0.52), 0.55) })
+    }
+}
+
+fn Scene.lit_at(sc: Scene, p: V3) -> f32 {
+    let sum: f32 = 0.0
+    for l in sc.day.lamps {
+        let to = l.p.sub(p)
+        let r2 = to.dot(to)
+        let q = r2 / (l.reach * l.reach)
+        if q > 1.0 { continue }
+        let r = sqrt(r2)
+        if sc.all.blocked(p, to.mul(1.0 / r), 0.0, r - l.size * 0.9 - 0.06) { continue }
+        sum += l.power * (1.0 - q) * (1.0 - q) / (r2 + l.size * l.size + 0.02)
+    }
+    sum
+}
+
+fn Scene.clear(sc: Scene, a: V3, b: V3) -> bool {
+    let to = b.sub(a)
+    let far = to.len()
+    !sc.all.blocked(a, to.mul(1.0 / far), 0.0, far)
+}
+
+fn in_the_dark(sc: Scene, name: str, stage: Stage) -> Vec<V3> needs { std.tasks.Tasks } {
+    let who: Vec<u64> = [i for i in 0..stage.actors.len() if !stage.actors[i].mote && !stage.actors[i].airy]
+    let all = std.tasks.par_map_dynamic(who, 1, { i =>
+        let a = stage.actors[i]
+        let b = a.track[0]
+        let s = a.shots[b.cel.to_u64()]
+        let k = Kit.new(3)
+        k.fine = 0.4
+        if s.part == 1 && !a.fixed { k.home = shift(b.at.x, b.at.y, b.at.z) }
+        build_shot(stage, name, if s.part > 0 { s } else { Shot { at: b.at, ..s } }, mut k)
+        let lo = v3(1.0e6, 1.0e6, 1.0e6)
+        let hi = v3(-1.0e6, -1.0e6, -1.0e6)
+        for t in k.tris { for p in [t.a, t.b, t.c] {
+            lo = v3(min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z))
+            hi = v3(max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z))
+        } }
+        let tall = hi.y - lo.y
+        let p = v3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
+        let dark = tall > 0.4 && tall < 3.2 && hi.x - lo.x < 3.0 && sc.lit_at(p.add(v3(0.0, tall * 0.6, 0.35))) < 0.34
+        (dark, p)
+    })
+    let list: Vec<V3> = []
+    for q in all { if q.0 { list.push(q.1) } }
+    list.sort_by { a, b => a.x.cmp(b.x) }
+    list
+}
+
+fn Scene.holds(sc: Scene, p: V3) -> bool {
+    for to in [v3(-0.4, 0.0, 0.0), v3(0.4, 0.0, 0.0), v3(0.0, 0.0, -0.5), v3(0.0, 1.2, 0.0)] { if !sc.clear(p, p.add(to)) { return true } }
+    false
+}
+
+fn wires(sc: Scene, left: f32, right: f32, y: f32, z: f32) -> Vec<(f32, f32)> {
+    let can: Vec<f32> = []
+    for i in 0..((right - left + 3.2) / 0.15).to_u64() + 1 {
+        let x = left - 1.6 + f(i) * 0.15
+        if sc.holds(v3(x, y, z)) { can.push(x) }
+    }
+    let out: Vec<(f32, f32)> = []
+    let i: u64 = 0
+    while i < can.len() {
+        let next: u64 = 0
+        for j in i + 1..can.len() {
+            let far = can[j] - can[i]
+            if far > 0.6 && (far <= 3.0 || next == 0 && far <= 9.0) { next = j }
+        }
+        if next > 0 { out.push((can[i], can[next])) }
+        i = umax(next, i + 1)
+    }
+    out
+}
+
+fn Scene.reached(sc: Scene, row: [Bulb], p: V3) -> f32 {
+    let sum: f32 = 0.0
+    for b in row {
+        let to = b.at.add(v3(0.0, b.lift, 0.0)).sub(p)
+        let r2 = to.dot(to)
+        let q = r2 / 12.96
+        if q < 1.0 && sc.clear(p, p.add(to.mul(0.96))) { sum += 0.52 * (1.0 - q) * (1.0 - q) / (r2 + 0.0225) }
+    }
+    sum
+}
+
+fn under(row: [(f32, f32)], x: f32) -> bool {
+    for w in row { if x > w.0 - 0.7 && x < w.1 + 0.7 { return true } }
+    false
+}
+
+fn string_up(sc: Scene, dark: [V3]) -> Vec<Bulb> {
+    let out: Vec<Bulb> = []
+    let done = Vec.filled<bool>(dark.len(), false)
+    let tints: [V3; 4] = [v3(1.0, 0.78, 0.46), v3(1.0, 0.84, 0.58), v3(1.0, 0.70, 0.42), v3(1.0, 0.80, 0.50)]
+    for i in 0..dark.len() {
+        if done[i] { continue }
+        let who: Vec<V3> = [dark[i]]
+        let right = dark[i].x
+        for j in i + 1..dark.len() {
+            if done[j] || abs(dark[j].y - dark[i].y) > 0.7 || dark[j].x - right > 2.4 { continue }
+            done[j] = true
+            right = dark[j].x
+            who.push(dark[j])
+        }
+        let left = dark[i].x - 0.8
+        right += 0.8
+        let deep: f32 = 0.0
+        for p in who { deep += p.z / f(who.len()) }
+        deep += 0.30
+        let up: Vec<(f32, f32)> = []
+        let over: u64 = 0
+        let high: f32 = 0.0
+        for y in [2.45f32, 2.0, 1.65] {
+            let row = wires(sc, left, right, dark[i].y + y, deep)
+            let n: u64 = 0
+            for p in who { if under(row, p.x) { n += 1 } }
+            if n > over { over = n; up = row; high = y }
+        }
+        let row: Vec<Bulb> = []
+        for k in 0..up.len() {
+            let span = up[k].1 - up[k].0
+            let count = umax((span / 0.46).to_u64(), 2)
+            for q in 0..count {
+                let u = (f(q) + 0.5) / f(count)
+                let p = v3(mix(up[k].0, up[k].1, u), dark[i].y + high - min(0.06 * span + 0.1, 0.6) * std.f32.sin(u * PI), deep)
+                if sc.clear(v3(min(max(p.x, left + 0.8), right - 0.8), dark[i].y + 1.25, deep), p) { row.push(Bulb { at: p, tint: tints[(q + k) % 4] }) }
+            }
+        }
+        for p in who {
+            if sc.reached(row, p.add(v3(0.0, 0.8, 0.35))) > 0.34 { continue }
+            for aside in [0.5f32, -0.5, 0.75, -0.75] {
+                let q = v3(p.x + aside, p.y + 0.13, p.z + 0.35)
+                let taken = false
+                for o in row { if o.at.sub(q).len() < 1.1 { taken = true } }
+                if taken { break }
+                if sc.clear(q.add(v3(0.0, 0.8, 0.0)), q) && !sc.clear(q, q.add(v3(0.0, -0.4, 0.0))) { row.push(Bulb { at: q, tint: tints[row.len() % 4], lift: 0.5 }); break }
+            }
+        }
+        let near: u64 = 0
+        for b in row { for o in out { if abs(o.at.x - b.at.x) < 0.5 && abs(o.at.y - b.at.y) < 1.7 { near += 1; break } } }
+        if near * 3 > row.len() { continue }
+        for b in row { out.push(b) }
+    }
+    out
+}
+
+fn soothe(spots: [Spot], a: Vec<V3>, w: u64, h: u64, gap: i64) -> Vec<V3> needs { std.tasks.Tasks } {
+    let out = Vec.filled<V3>(w * h, V3 {})
+    std.tasks.par_for_chunks_mut(mut out, w * 8, { b, mut rows =>
+        for i in 0..rows.len() {
+            let x = (i % w).to_i64()
+            let y = (b * 8 + i / w).to_i64()
+            let s = spots[b * 8 * w + i]
+            if s.deep < 0.0 { continue }
+            let sum = V3 {}
+            let all: f32 = 0.0
+            for j in 0..25u64 {
+                let dx = (j % 5).to_i64() - 2
+                let dy = (j / 5).to_i64() - 2
+                let u = x + dx * gap
+                let v = y + dy * gap
+                if u < 0 || v < 0 || u >= w.to_i64() || v >= h.to_i64() { continue }
+                let at = v.to_u64() * w + u.to_u64()
+                let q = spots[at]
+                if q.deep < 0.0 { continue }
+                let near = std.f32.exp(-abs(q.deep - s.deep) * 7.0) * sat(q.flat.dot(s.flat) * 2.2 - 1.2) * std.f32.exp(-0.28 * (dx * dx + dy * dy).to_f32())
+                sum = sum.go(a[at], near)
+                all += near
+            }
+            rows[i] = if all > 0.0001 { sum.mul(1.0 / all) } else { a[b * 8 * w + i] }
+        }
+    })
+    out
+}
+struct Haze { c: Vec<V3>, part: Vec<f32> }
+fn nth(across: bool, w: u64, q: u64, i: u64) -> u64 { if across { q * w + i } else { i * w + q } }
+
+fn spread_out(a: [V3], part: [f32], w: u64, h: u64, wide: u64) -> Haze needs { std.tasks.Tasks } {
+    let c = [a[i].mul(part[i]) for i in 0..a.len()]
+    let p = [part[i] for i in 0..a.len()]
+    let each = 1.0 / f(wide * 2 + 1)
+    for turn in 0..4 {
+        let across = turn % 2 == 0
+        let from = c.clone()
+        let had = p.clone()
+        let row = if across { w } else { h }
+        let rows = [q for q in 0..(if across { h } else { w })]
+        let done = std.tasks.par_map_dynamic(rows, 16, { q =>
+            let out: Vec<(V3, f32)> = []
+            let sum = V3 {}
+            let all: f32 = 0.0
+            for i in 0..umin(wide, row) { sum = sum.add(from[nth(across, w, q, i)]); all += had[nth(across, w, q, i)] }
+            for i in 0..row {
+                if i + wide < row { sum = sum.add(from[nth(across, w, q, i + wide)]); all += had[nth(across, w, q, i + wide)] }
+                if i > wide { sum = sum.sub(from[nth(across, w, q, i - wide - 1)]); all -= had[nth(across, w, q, i - wide - 1)] }
+                out.push((sum.mul(each), all * each))
+            }
+            out
+        })
+        for q in 0..done.len() { for i in 0..row { let at = nth(across, w, q, i); c[at] = done[q][i].0; p[at] = done[q][i].1 } }
+    }
+    Haze { c, part: p }
+}
+
+fn on_people(sc: Scene, ghosts: Guest, fr: Frame, spots: [Spot], mut lit: Vec<V3>) needs { std.tasks.Tasks } {
+    let cover: Vec<u8> = []
+    let them = look_at_guest(sc, ghosts, fr, true, mut cover)
+    let glows = light_all(sc, ghosts, fr, them, 20)
+    let own = spread_out([v3(min(q.plain.x, 4.0), min(q.plain.y, 4.0), min(q.plain.z, 4.0)) for q in glows], [if s.deep < 0.0 { 0.0 } else { 1.0 } for s in them], fr.w, fr.h, 7)
+    let round = spread_out(lit, [if s.deep < 0.0 { 0.0 } else { 1.0 } for s in spots], fr.w, fr.h, 26)
+    for i in 0..lit.len() {
+        let k = step(0.10, 0.55, own.part[i])
+        if k <= 0.0 || spots[i].deep < 0.0 { continue }
+        let light = own.c[i].mul(0.55 / own.part[i]).add(round.c[i].mul(0.62 / max(round.part[i], 0.05)))
+        lit[i] = lit[i].lerp(light, k)
+    }
+}
+
+pub fn by_night(name: str, move room: Room, stage: Stage, dim: f32) -> Night needs { std.tasks.Tasks } {
+    room.day.sunlight = V3 {}
+    room.day.skylight = V3 {}
+    let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
+    let dark = room.looks.len().to_u32()
+    room.looks.push(Look { pale: 0.0, lined: false })
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    scene.kindle()
+    let bulbs = string_up(scene, in_the_dark(scene, name, stage))
+    for b in bulbs { scene.day.lamps.push(Lamp { p: b.at.add(v3(0.0, b.lift, 0.0)), power: 0.52, size: 0.05, reach: 3.6 + b.lift, tint: b.tint }) }
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    if name != "theater" {
+        let top: u32 = 0
+        for t in scene.tris { if t.part > top { top = t.part } }
+        let unlit: Vec<u32> = Vec.filled<u32>(top.to_u64() + 1, 0)
+        for i in 0..spots.len() {
+            let s = spots[i]
+            if s.deep < 0.0 || s.look == dark || s.look == SHADE { continue }
+            let lk = room.looks[s.look.to_u64()]
+            if !shuts(lk, color_of(lk, room.paints, s.dye, s.piece), (fr.cy - f(i / fr.w)) / dim) { continue }
+            spots[i].look = dark
+            unlit[s.part.to_u64()] = s.look + 1
+        }
+        for i in 0..scene.tris.len() { if unlit[scene.tris[i].part.to_u64()] == scene.tris[i].look + 1 { scene.tris[i].look = dark } }
+    }
+    let ghosts = guest(room.ghosts)
+    let glows = light_all(scene, ghosts, fr, spots, 48)
+    let lit = Vec.filled<V3>(fr.w * fr.h, V3 {})
+    for i in 0..lit.len() {
+        let c = if spots[i].look == SHADE { v3(glows[i].plain.x, glows[i].plain.y * 0.86, glows[i].plain.z * 0.60) } else { glows[i].plain }
+        if spots[i].deep < 0.0 || spots[i].look == dark { continue }
+        let low = room.looks[spots[i].look.to_u64()].glow > 0.0 && c.x < c.z * 1.12
+        let edge = f(umin(i % fr.w, fr.w - 1 - i % fr.w)) / dim
+        let high = (fr.cy - f(i / fr.w)) / dim
+        let fade = if high < 0.02 && high > -1.25 { 2.4 } else { 0.5 }
+        lit[i] = v3(min(c.x, 5.0), min(c.y, 5.0), min(c.z, 5.0)).mul((if low { 0.34 } else { 1.0 }) * step(0.0, fade, edge))
+    }
+    lit = soothe(spots, lit, fr.w, fr.h, 1)
+    lit = soothe(spots, lit, fr.w, fr.h, 2)
+    on_people(scene, ghosts, fr, spots, mut lit)
+    for b in bulbs {
+        let p = fr.sheet(b.at)
+        let r = 0.040 * dim
+        for v in 0..(r * 2.0 + 3.0).to_u64() { for u in 0..(r * 2.0 + 3.0).to_u64() {
+            let x = std.f32.floor(p.x - r) - 1.0 + f(u)
+            let y = std.f32.floor(p.y - r) - 1.0 + f(v)
+            if x < 0.0 || y < 0.0 || x >= f(fr.w) || y >= f(fr.h) { continue }
+            let at = y.to_u64() * fr.w + x.to_u64()
+            if spots[at].deep >= 0.0 && spots[at].deep < depth_of(b.at) { continue }
+            let k = sat(r + 0.5 - v2(x + 0.5 - p.x, y + 0.5 - p.y).len())
+            lit[at] = lit[at].lerp(b.tint.mul(5.0), k)
+            if spots[at].deep < 0.0 && k > 0.0 { spots[at].deep = depth_of(b.at) }
+        } }
+    }
+    let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
+    for i in 0..lit.len() {
+        let q = [lit[i].x, lit[i].y, lit[i].z]
+        for k in 0..3 { out[i * 4 + k] = if spots[i].deep < 0.0 { 0 } else { ((0.1 + 0.9 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))) * 255.0 + 0.5).to_u8() } }
+    }
+    Night { w: fr.w, h: fr.h, px: out }
+}

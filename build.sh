@@ -24,6 +24,7 @@ ink() {
 draw() {
     case " $street " in *" $1 "*) ;; *) "$bake" page page "$1" ;; esac
     case " $country " in *" $1 "*) ;; *) "$bake" cast page "$1" ;; esac
+    case " $street $country " in *" $1 "*) ;; *) "$bake" night page "$1" ;; esac
 }
 
 notes() {
@@ -35,8 +36,9 @@ BLOOD_CPU=native "$blood" build town.bake.main -o "$bake"
 case $what in
     tools) ;;
     ink) ink ;;
+    styles) "$bake" styles page ;;
     page)
-        [ $# -gt 0 ] || { ink; set -- $places $street $country; }
+        [ $# -gt 0 ] || { ink; "$bake" styles page; set -- $places $street $country; }
         while [ $# -gt 0 ]; do
             draw "$1" & one=$!
             if [ $# -gt 1 ]; then draw "$2" & wait $!; shift; fi
@@ -57,7 +59,7 @@ case $what in
             -c:v libx264 -profile:v high -preset slow -crf 15 -maxrate 24M -bufsize 48M \
             -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
             -c:a aac -b:a 320k -movflags +faststart -shortest izlune.mp4 ;;
-    *) echo "usage: ./build.sh [page [PLACE ..] | ink | pictures | music | film | tools]" >&2; exit 1 ;;
+    *) echo "usage: ./build.sh [page [PLACE ..] | ink | styles | pictures | music | film | tools]" >&2; exit 1 ;;
 esac
 
 chmod -R a+rX page pictures
