@@ -1,0 +1,194 @@
+namespace town
+
+const BAKERY_FLOOR: f32 = 0.45
+const BAKERY_TOP: f32 = 3.30
+const BAKE_DEEP: f32 = 3.4
+const DOUGH: f32 = 0.50
+
+fn Kit.bakery(mut k: Kit) {
+    let base = k.put(shift(0.0, BAKERY_FLOOR, 0.0))
+    let tall = BAKERY_TOP - BAKERY_FLOOR
+    let l: f32 = -4.4
+    let r: f32 = 4.4
+    let back = -BAKE_DEEP
+    k.look = WALL
+    k.dye = BUTTER
+    k.shell(l, r, 0.0, tall, BAKE_DEEP, false)
+    let win = hole(-0.55, 1.10, 1.50, 1.14, .Shallow)
+    let door = hole(3.72, 0.0, 0.88, 1.96, .Round)
+    k.wall(l - 0.06, 0.0, r + 0.06, tall, back, 0.16, [win, door.clone()])
+    let dado = k.tiling(.Flowered, 0.20, 0.20, IVORY, COBALT, SKYBLUE, LAPIS)
+    k.look = dado
+    k.dye = 0
+    k.box(l, 0.12, back, 3.20, 0.92, back + 0.016)
+    k.box(l, 0.12, back, l + 0.016, 0.92, -0.004)
+    k.box(r - 0.016, 0.12, back, r, 0.92, -0.004)
+    k.look = PAINTED
+    k.dye = COBALT
+    k.box(l, 0.92, back, 3.20, 0.965, back + 0.026)
+    k.box(l, 0.92, back, l + 0.026, 0.965, -0.004)
+    k.box(r - 0.026, 0.92, back, r, 0.965, -0.004)
+    k.molding(l, 3.20, 0.0, back, 0, WALNUT)
+    k.side_molding(r, -1.0, BAKE_DEEP, 0.0, 0, WALNUT)
+    let floor = k.tiling(.Octagons, 0.30, 0.30, CREAM, TEAL, 0, 0)
+    k.look = floor
+    k.dye = 0
+    k.box(l - 0.06, -0.10, back - 0.1, r + 0.06, 0.0, 0.0)
+    k.ceiling(l, r, tall, BAKE_DEEP, BOARDS, HONEY)
+    k.joists(l, r, tall, BAKE_DEEP, 8, 0.13, 0.17, WALNUT)
+    k.sash(-0.55, 1.10, 1.50, 1.14, back, .Shallow, 4, 3, CREAM, 1, 11)
+    let gingham = k.print(.Gingham, 0.060, 0.060, WHITE, CORAL, CRIMSON, 0)
+    k.curtain(-1.28, -0.86, 1.14, 1.62, back + 0.035, gingham, 0, 0.0)
+    k.curtain(0.18, -0.24, 1.14, 1.62, back + 0.035, gingham, 0, 0.0)
+    k.look = GOLD
+    k.dye = 0
+    k.rod(v3(-1.32, 1.628, back + 0.06), v3(0.22, 1.628, back + 0.06), 0.010, 6)
+    k.valance_strip(-1.42, 0.32, 2.05, 2.34, back + 0.08, gingham, 0, 0)
+    k.potted(-0.98, 1.10, back + 0.03, 0.15, 0, TERRACOTTA, CORAL)
+    k.potted(-0.12, 1.10, back + 0.03, 0.15, 4, SKYBLUE, 0)
+
+    let oven = k.put(shift(-2.92, 0.0, -1.72).then(turn_y(0.75)))
+    k.bread_oven(tall)
+    k.at = shift(-2.92, BAKERY_FLOOR, -1.72).then(turn_y(0.75))
+    let p = k.put(shift(-0.70, 1.71, -0.02)); k.teapot(0.95, COBALT, IVORY); k.at = p
+    k.plate_row(-0.52, 0.02, 1.71, -0.02, 0.105, [COBALT, CORAL])
+    let p2 = k.put(shift(0.22, 1.71, 0.02)); k.jar(0.062, 0.17, CREAM, true); k.at = p2
+    let p3 = k.put(shift(0.40, 1.71, 0.02)); k.jar(0.054, 0.14, SAGE, true); k.at = p3
+    k.potted(0.68, 1.71, 0.02, 0.15, 2, CORAL, 0)
+    k.at = oven
+
+    let table = k.put(spot(-0.35, -1.40, 0.0))
+    k.farm_table(2.05, 0.80, DOUGH, 0)
+    k.look = PAINTED
+    k.dye = WHITE
+    for q in [(-0.10f32, 0.02f32, 0.30f32, 0.15f32), (0.52, 0.10, 0.16, 0.10), (-0.60, 0.12, 0.14, 0.09)] { k.turned(q.0, DOUGH, q.1, [v2(q.2, 0.0005), v2(q.2 * 0.5, 0.002), v2(0.0, 0.002)], 18) }
+    for i in 0..5 { k.look = PAINTED; k.dye = CREAM; k.ball(v3(-0.86 + 0.135 * f(i % 3), DOUGH + 0.030, -0.12 + 0.135 * f(i / 3)), v3(0.058, 0.042, 0.055), 12) }
+    k.bowl(-0.40, DOUGH, 0.24, 0.125, SKYBLUE, WHITE)
+    let pin = k.put(shift(0.20, DOUGH, 0.23).then(turn_y(0.35))); k.rolling_pin(1.05); k.at = pin
+    k.hamper(0.60, DOUGH, 0.24, 0.115, 0.09, false)
+    k.heaped(0.60, DOUGH + 0.055, 0.24, 0.105, 0.031, [IVORY, BLUSH, SAND], CHINA)
+    k.look = IRON
+    k.dye = 0
+    k.box(0.56, DOUGH, -0.28, 0.98, DOUGH + 0.014, 0.02)
+    for i in 0..8 { let b = k.put(shift(0.62 + 0.10 * f(i % 4), DOUGH + 0.014, -0.21 + 0.14 * f(i / 4))); k.bake_of(3, 0.80); k.at = b }
+    k.at = table
+    k.open_sack(-1.62, 0.0, -1.18, 0.20, 0.40, SAND, WHITE)
+    k.crate(0.86, 0.0, -1.42, 0.40, 0.21, 0.12)
+
+    let x0: f32 = 1.42
+    let x1: f32 = 3.10
+    k.counter(x0, x1, -1.02, 0.46, 0.66, TEAL, WALNUT)
+    let on: f32 = 0.66
+    let sweets: Vec<(f32, f32, u64, f32, u32, f32)> = [(1.62, -1.20, 1, 0.115, PINK, 0.13), (1.93, -1.16, 0, 0.105, CRIMSON, 0.05), (2.24, -1.22, 4, 0.115, BUTTER, 0.12), (2.94, -1.20, 2, 0.115, PLUM, 0.05)]
+    for q in sweets { let b = k.put(shift(q.0, on, q.1)); k.sweet(q.2, q.3, q.4, q.5); k.at = b }
+    k.glass_bell(1.62, on + 0.145, -1.20, 0.135, 0.235)
+    k.scales(2.62, on, -1.18, 0.92)
+    let racks = k.shelves(1.30, 3.12, 0.0, 2.16, back + 0.016, 0.32, 5, CREAM)
+    let kinds: Vec<Vec<u64>> = [[1, 1, 5], [5, 5, 0], [1, 7, 1], [0, 0, 2, 0], [3, 4, 3, 6]]
+    for i in 0..racks.len() { k.bread_row(1.34, 3.08, racks[i], back + 0.18, 1.18, kinds[i]) }
+    k.price_board(0.74, 1.58, back, 0.50, 0.72, 5, WALNUT)
+    k.outlook(3.72, 0.0, 0.88, 1.96, back - 0.62, 0, 5)
+    k.look = OAK
+    k.dye = 0
+    k.sweep([v3(q.x, q.y, back) for q in door], [v2(-0.085, 0.0), v2(-0.085, 0.020), v2(-0.055, 0.036), v2(-0.012, 0.030), v2(0.014, 0.014), v2(0.014, -0.16)], v3(0.0, 0.0, 1.0), false)
+    k.plank_door(4.16, back + 0.03, 1.72, 0.84, 1.92, TEAL)
+    k.baguettes(3.30, 0.0, -0.86, 0.150, 0.34, 9)
+    k.ledge(3.26, 4.24, 2.30, back, 0.19, HONEY)
+    k.plate_row(3.32, 3.74, 2.30, back + 0.03, 0.115, [COBALT, CORAL, COBALT])
+    let mold = k.put(shift(3.90, 2.30, back + 0.10)); k.kettle(0.080, COPPER, 0); k.at = mold
+    let tin = k.put(shift(4.12, 2.30, back + 0.10)); k.jar(0.052, 0.15, CORAL, true); k.at = tin
+    k.pendant(-0.35, tall - 0.17, -1.35, 0.40, 0, TEAL, 3.0)
+    k.pendant(2.30, tall - 0.17, -1.30, 0.40, 0, TEAL, 3.0)
+    k.pan_row(-2.02, -1.40, tall - 0.24, -2.35, 0.92)
+    k.wall_clock(-1.70, 1.72, back, 0.16, WALNUT)
+    k.herb_row(0.42, 1.24, tall - 0.20, -2.35, 1.0)
+    let side = k.put(shift(l + 0.016, 0.0, -0.86).then(turn_y(PI * 0.5)))
+    k.oven_tools(1.98)
+    k.at = side
+    k.sack(-3.98, 0.0, -1.02, 0.60, 0.4, SAND)
+    k.sack(-3.52, 0.0, -0.70, 0.56, 1.3, IVORY)
+    let other = k.put(shift(r, 0.0, -1.70).then(turn_y(-PI * 0.5)))
+    k.picture(0.62, 1.68, 0.0, 0.46, 0.36, 0, 0)
+    k.picture(-0.10, 1.64, 0.0, 0.34, 0.42, 6, WALNUT)
+    k.at = other
+    k.milk_can(4.05, 0.0, -0.46, 0.92)
+    k.at = base
+}
+
+fn Kit.bakehouse_front(mut k: Kit) {
+    k.look = STONE
+    k.dye = 0
+    k.box(-4.72, 0.0, -0.30, 4.72, BAKERY_FLOOR - 0.06, 0.05)
+    k.look = CARVED
+    k.box(-4.76, BAKERY_FLOOR - 0.07, -0.30, 4.76, BAKERY_FLOOR - 0.015, 0.0)
+    k.box(-4.76, BAKERY_FLOOR - 0.07, 0.0, 4.76, BAKERY_FLOOR + 0.004, 0.11)
+    for s in [-1.0f32, 1.0] { k.oak_post(s * 4.52, BAKERY_FLOOR, BAKERY_TOP + 0.04, 0.26, WALNUT, CRIMSON) }
+    k.oak_beam(-4.75, 4.75, BAKERY_TOP - 0.02, 3.62, WALNUT, 1, CORAL, YELLOW)
+    k.oak_braces(-4.39, 4.39, BAKERY_TOP - 0.02, 0.62, 0.50, WALNUT)
+    k.look = CASK
+    k.dye = WALNUT
+    k.rod(v3(-4.36, BAKERY_TOP - 0.05, 0.09), v3(4.36, BAKERY_TOP - 0.05, 0.09), 0.036, 10)
+    k.scallops(-4.36, 4.36, BAKERY_TOP - 0.34, BAKERY_TOP - 0.05, 0.11, CORAL, WHITE)
+    k.dye = 0
+}
+
+pub fn bakehouse() -> Room {
+    let k = Kit.new(101)
+    k.east = stands("bakehouse")
+    k.bake_cellar()
+    k.bakery()
+    k.bake_kitchen()
+    k.bake_nursery()
+    k.bake_attic()
+    k.bake_den()
+    k.cut_ground(-5.4, 5.6, -5.0, FLAGS, 0, cellar_arches(), 7)
+    k.cellar_front()
+    k.bakehouse_front()
+    k.bakehouse_high_front()
+    k.bakehouse_yard()
+    let half = BAKE_ROOF.half_at_(DEN)
+    let fronts: Vec<Front> = [
+        Front { x0: -half, y0: DEN, x1: half, y1: DEN + 1.55, eye: v3(0.0, DEN + 1.15, 7.0), eave: DEN, top: BAKE_ROOF.half_at_(DEN + 1.55), mood: v3(1.30, 1.10, 0.66) },
+        Front { x0: -4.4, y0: LOFT, x1: 4.4, y1: DEN - 0.26, eye: v3(0.0, LOFT + 1.85, 8.0), eave: LOFT_EAVE, top: BAKE_ROOF.half_at_(DEN - 0.26), mood: v3(0.62, 0.74, 1.10) },
+        Front { x0: -4.4, y0: UPSTAIRS, x1: 0.22, y1: UPSTAIRS_TOP, eye: v3(-2.09, UPSTAIRS + 2.0, 8.0), mood: v3(1.06, 0.74, 0.84) },
+        Front { x0: 0.42, y0: UPSTAIRS, x1: 4.4, y1: UPSTAIRS_TOP, eye: v3(2.41, UPSTAIRS + 2.0, 8.0), mood: v3(0.62, 1.00, 0.84) },
+        Front { x0: -4.4, y0: BAKERY_FLOOR, x1: 4.4, y1: BAKERY_TOP, eye: v3(0.0, BAKERY_FLOOR + 2.1, 8.0), mood: v3(0.38, 0.46, 0.92) },
+        Front { x0: -4.4, y0: CELLAR_FLOOR, x1: 4.4, y1: -1.6, eye: v3(0.0, CELLAR_FLOOR + 1.9, 8.0), mood: v3(1.30, 1.02, 0.72) }]
+    let r = k.as_room(morning(), 5.4, 5.6, 12.9, 5.6, fronts)
+    r.moves.push(Moving { name: "mouse", frames: 8, hold: 3, at: v3(-3.30, CELLAR_FLOOR, -0.58), ppm: 270.0 })
+    r.moves.push(Moving { name: "train", frames: 48, hold: 2, at: v3(2.36, UPSTAIRS, -1.02), ppm: 270.0 })
+    r.moves.push(Moving { name: "mobile", frames: 48, hold: 3, at: v3(2.52, UPSTAIRS, -1.30), ppm: 270.0 })
+    r
+}
+
+fn bakehouse_part(mut k: Kit, i: u64, t: f32) {
+    if i == 0 { k.at = shift(-3.30, CELLAR_FLOOR, -0.58).then(turn_y(0.7)); k.mouse(1.75, t) }
+    if i == 1 { k.at = shift(2.36, UPSTAIRS + 0.012, -1.02); k.toy_train(0.80, 0.40, 3, t) }
+    if i == 2 { k.at = shift(2.52, UPSTAIRS_TOP, -1.30); k.sky_mobile(0.46, 0.34, 0, t) }
+}
+
+pub fn bakehouse_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(101)
+    let y = BAKERY_FLOOR
+    let baker = s.dress(collared(haired(hatted(aproned(workman(5, SKYBLUE, NAVY, 0), WHITE), .Cook, WHITE, 0), .Short, CHESTNUT), 1, CRIMSON))
+    s.stay(baker, v3(-2.14, y, -1.02), -1.62, Doing { act: .Bake, side: -1.0, far: 0.69 }, 24, 2)
+    let wife = s.dress(hatted(maid(3, TEAL, RUST, WHITE), .Kerchief, CRIMSON, 0))
+    s.stay(wife, v3(-0.45, y, -1.98), 0.0, Doing { act: .Knead, far: DOUGH }, 16, 2)
+    let child = s.dress(aproned(girl(2, CRIMSON, CREAM), WHITE))
+    s.stay(child, v3(0.80, y + 0.21, -1.42), -1.30, Doing { act: .Chop, far: DOUGH - 0.21 }, 16, 2)
+    let seller = s.dress(aproned(youth(5, GREEN, UMBER, CREAM), IVORY))
+    s.stay(seller, v3(2.72, y, -1.74), 0.10, Doing { act: .Sell, hold: .Bread }, 20, 2)
+    let lady_ = s.dress(hatted(lady(6, VIOLET, CREAM), .Straw, CREAM, VIOLET))
+    s.stay(lady_, v3(3.72, y, -1.05), -1.25, holding(.Chat, .Basket, OCHRE), 24, 2)
+    let boy_ = s.dress(boy(4, YELLOW, NAVY))
+    s.stay(boy_, v3(1.86, y, -0.60), 2.60, doing(.Point), 20, 3)
+    let lad = s.dress(hatted(aproned(youth(9, OCHRE, UMBER, CREAM), IVORY), .Cap, NAVY, 0))
+    s.tour(lad, y, Doing { act: .Stroll, hold: .Loaves }, [go_to(-0.4, -0.46), stop_for(1.02, -0.62, 1.85, Doing { act: .Chat, hold: .Loaves }, 16, 2, 2), go_to(0.2, -0.40), stop_for(-1.36, -0.50, -2.30, Doing { act: .Listen, hold: .Loaves }, 16, 3, 2)])
+    s.stay(0, v3(-3.52, y + 0.40, -0.68), 0.5, Doing { act: .Cat, gait: 0.0, far: 1.0, high: 1.15, dye: ORANGE, side: -1.0 }, 10, 5)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(5.18, 2.985, 0.10), -0.9, 12, 4)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(-2.80, 10.40, -1.50), -0.80, 12, 5)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(-3.60, 10.40, -1.50), 0.90, 12, 4)
+    cellar_folk(mut s)
+    upstairs_folk(mut s)
+    s
+}

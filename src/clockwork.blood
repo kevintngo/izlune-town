@@ -1,0 +1,45 @@
+namespace town
+
+const COG_MODULE: f32 = 0.066
+
+fn spoke2(a: f32, r: f32) -> V2 { v2(cos(a) * r, sin(a) * r) }
+
+fn Kit.toothed_ring(mut k: Kit, teeth: u64, inner: f32, z0: f32, z1: f32, turn: f32) {
+    let r = COG_MODULE * 0.5 * f(teeth)
+    let each = TAU / f(teeth)
+    let tooth_ = [v2(-0.31, r - COG_MODULE * 1.15), v2(-0.24, r - COG_MODULE * 0.1), v2(-0.13, r + COG_MODULE * 0.9), v2(0.13, r + COG_MODULE * 0.9), v2(0.24, r - COG_MODULE * 0.1), v2(0.31, r - COG_MODULE * 1.15)]
+    let outline: Vec<V2> = []
+    let hole: Vec<V2> = []
+    for i in 0..teeth {
+        for q in tooth_ { outline.push(spoke2(turn + (f(i) + q.x) * each, q.y)) }
+        for s in [-0.31f32, 0.31] { hole.push(spoke2(turn + (f(i) + s) * each, inner)) }
+    }
+    let _ = k.fresh()
+    let n = outline.len()
+    let m = hole.len()
+    for i in 0..teeth {
+        let foot = outline[i * 6]
+        for j in 1..5 { let a = outline[i * 6 + j]; let b = outline[i * 6 + j + 1]; k.flat3(v3(foot.x, foot.y, z1), v3(a.x, a.y, z1), v3(b.x, b.y, z1)) }
+        for q in 0..2 {
+            let a = outline[i * 6 + 5 * q]
+            let b = outline[(i * 6 + if q == 0 { 5 } else { 6 }) % n]
+            let c = hole[(i * 2 + q + 1) % m]
+            let d = hole[i * 2 + q]
+            k.flat3(v3(d.x, d.y, z1), v3(a.x, a.y, z1), v3(b.x, b.y, z1))
+            k.flat3(v3(d.x, d.y, z1), v3(b.x, b.y, z1), v3(c.x, c.y, z1))
+        }
+    }
+    k.rim(outline, z0, z1, 1.0)
+    k.rim(hole, z0, z1, -1.0)
+}
+
+fn Kit.bracket_lantern(mut k: Kit, s: f32, power: f32) {
+    let look = k.look
+    k.look = GOLD
+    k.prism(ring2(0.0, 0.0, 0.10 * s, 12), 0.0, 0.03)
+    k.tube(curve([v3(0.0, 0.0, 0.0), v3(0.0, 0.10 * s, 0.16 * s), v3(0.0, 0.16 * s, 0.34 * s), v3(0.0, 0.05 * s, 0.44 * s)], 5), [0.022 * s], 6)
+    let b = k.put(shift(0.0, 0.05 * s, 0.44 * s))
+    k.lantern(s, power)
+    k.at = b
+    k.look = look
+}

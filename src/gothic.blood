@@ -1,0 +1,104 @@
+namespace town
+
+pub fn arch(half: f32, sharp: f32, n: u64) -> Vec<V2> {
+    let r = half * sharp
+    let end = std.f32.acos((r - half) / r)
+    let out: Vec<V2> = []
+    for i in 0..n + 1 { let a = end * f(i) / f(n); out.push(v2(half - r + r * cos(a), r * sin(a))) }
+    for i in 0..n { let q = out[n - 1 - i]; out.push(v2(-q.x, q.y)) }
+    out
+}
+
+pub fn arch_rise(half: f32, sharp: f32) -> f32 {
+    let r = half * sharp
+    sqrt(r * r - (r - half) * (r - half))
+}
+
+pub fn opening(x: f32, y: f32, half: f32, tall: f32, sharp: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y)]
+    for q in arch(half, sharp, n) { out.push(v2(x + q.x, y + tall + q.y)) }
+    out.push(v2(x - half, y))
+    out
+}
+
+pub fn ring2(x: f32, y: f32, r: f32, n: u64) -> Vec<V2> {
+    [v2(x + r * cos(f(i) / f(n) * TAU), y + r * sin(f(i) / f(n) * TAU)) for i in 0..n]
+}
+fn lift(p: [V2], z: f32) -> Vec<V3> { [v3(q.x, q.y, z) for q in p] }
+
+fn bar_shape(w: f32, d: f32) -> Vec<V2> {
+    let h = w * 0.5
+    [v2(-h, 0.0), v2(-h, d * 0.6), v2(-h * 0.45, d), v2(h * 0.45, d), v2(h, d * 0.6), v2(h, 0.0)]
+}
+
+pub fn Kit.bar(mut k: Kit, path: [V2], z: f32, w: f32, d: f32, ring: bool) {
+    k.sweep(lift(path, z), bar_shape(w, d), v3(0.0, 0.0, 1.0), ring)
+}
+
+pub fn Kit.roll(mut k: Kit, path: [V2], z: f32, r: f32, ring: bool) {
+    let prof: Vec<V2> = [v2(-cos(f(i) / 6.0 * PI) * r, sin(f(i) / 6.0 * PI) * r) for i in 0..7]
+    k.sweep(lift(path, z), prof, v3(0.0, 0.0, 1.0), ring)
+}
+
+pub fn Kit.foil(mut k: Kit, x: f32, y: f32, r: f32, n: u64, z: f32, w: f32, spin: f32) {
+    let c = sin(PI / f(n))
+    let lobe = r * c / (1.0 + c)
+    let far = r - lobe
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU + spin
+        let mid = v2(x + cos(a) * far, y + sin(a) * far)
+        let half = PI * 0.5 + PI / f(n)
+        let path: Vec<V2> = [v2(mid.x + cos(a + half * (f(j) / 5.0 - 1.0)) * lobe, mid.y + sin(a + half * (f(j) / 5.0 - 1.0)) * lobe) for j in 0..11]
+        k.bar(path, z, w, w * 0.9, false)
+    }
+}
+
+pub fn Kit.tracery(mut k: Kit, x: f32, y: f32, half: f32, tall: f32, sharp: f32, lights: u64, back: f32) {
+    let w = max(half * 0.11, 0.07)
+    let wide = half * 2.0 / f(lights)
+    let lh = wide * 0.5
+    let rise = arch_rise(lh, 2.0)
+    let top = tall + arch_rise(half, sharp)
+    k.bar(opening(x, y, half, tall, sharp, 9), back, w * 1.5, 0.2, false)
+    if lights > 1 {
+        let spring = if lights == 2 { tall - rise * 0.35 } else { tall - rise * 0.6 }
+        for i in 1..lights {
+            let mx = x - half + wide * f(i)
+            k.bar([v2(mx, y), v2(mx, y + spring)], back, w, 0.18, false)
+        }
+        for i in 0..lights {
+            let mx = x - half + wide * (f(i) + 0.5)
+            let head: Vec<V2> = [v2(mx + q.x, y + spring + q.y) for q in arch(lh, 2.0, 6)]
+            k.bar(head, back, w, 0.18, false)
+        }
+        let r = if lights == 2 { half * 0.42 } else { half * 0.46 }
+        let cy = y + top - r * if lights == 2 { 1.75 } else { 1.5 }
+        k.bar(ring2(x, cy, r, 22), back, w, 0.18, true)
+        k.foil(x, cy, r * 0.96, if lights == 2 { 4 } else { 6 }, back, w * 0.7, 0.785)
+    }
+}
+
+pub fn Kit.bud(mut k: Kit, p: V3, d: V3, s: f32) {
+    let tip = p.go(d, s)
+    let up = v3(0.0, 1.0, 0.0)
+    let mid = p.go(d, s * 0.62).go(up, -s * 0.1)
+    k.tube([p.go(d, -s * 0.2), mid, tip.go(up, s * 0.42)], [s * 0.2, s * 0.4, s * 0.1], 5)
+}
+
+pub fn Kit.buds(mut k: Kit, a: V3, b: V3, d: V3, gap: f32, s: f32) {
+    let l = b.sub(a).len()
+    let n = (l / gap).to_u64()
+    for i in 0..n {
+        let t = (f(i) + 0.6) / f(n)
+        if t > 0.97 { continue }
+        k.bud(a.lerp(b, t), d, s * mix(1.0, 0.65, t))
+    }
+}
+
+pub fn Kit.finial(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    k.turned(x, y, z, [v2(0.10 * s, -0.1 * s), v2(0.07 * s, 0.2 * s), v2(0.2 * s, 0.3 * s), v2(0.07 * s, 0.4 * s), v2(0.05 * s, 0.7 * s), v2(0.12 * s, 0.85 * s), v2(0.0, 1.2 * s)], 8)
+    for i in 0..4 {
+        let a = f(i) * PI * 0.5
+        k.bud(v3(x + cos(a) * 0.05 * s, y + 0.55 * s, z + sin(a) * 0.05 * s), v3(cos(a), 0.0, sin(a)), 0.26 * s)
+    }
+}

@@ -1,0 +1,395 @@
+namespace town
+
+fn Kit.ph_stem(mut k: Kit, line: [V3], r0: f32, r1: f32, wood: u32) {
+    let n = line.len()
+    let rad: Vec<f32> = [mix(r0, r1, power(f(i) / f(n - 1), 0.7)) for i in 0..n]
+    rad[0] = r0 * 1.35
+    rad[1] = r0 * 1.10
+    k.look = wood
+    k.dye = 0
+    k.tube(line, rad, 12)
+    k.leaf_scars(line, rad, 1, 1.3, 7)
+}
+
+fn Kit.ph_palms(mut k: Kit) {
+    let wood = k.stuff(Look { pale: 0.95, rough: 0.0, wash: v3(0.80, 0.66, 0.50), pitch: 7.5, ink: 7, edge: 7, line: 0.8, most: 0.50 })
+    let s = PH_STEM
+    let one = curve([v3(s.x, PH_FLOOR - 0.02, s.z), v3(s.x, 1.5, s.z), v3(s.x, 3.0, s.z), v3(s.x, 4.6, s.z), v3(s.x, 6.1, s.z), v3(s.x + 0.16, 7.1, s.z - 0.03), v3(-1.16, 7.95, -1.12)], 6)
+    k.ph_stem(one, 0.165, 0.110, wood)
+    k.date_crown(v3(-1.16, 7.92, -1.12), 1.57, 24, 0.0, 41)
+    let two = curve([v3(2.44, PH_FLOOR - 0.02, -0.66), v3(2.38, 1.6, -0.66), v3(2.22, 3.4, -0.70), v3(1.96, 5.2, -0.78), v3(1.62, 7.0, -0.90), v3(1.16, 8.80, -1.02)], 7)
+    k.ph_stem(two, 0.120, 0.085, wood)
+    k.fan_crown(v3(1.16, 8.77, -1.02), 0.55, 0.78, 16, 0.0, 52)
+}
+struct PhGreens { far: Vec<u32>, mid: Vec<u32>, near: Vec<u32> }
+
+fn Kit.ph_greens(mut k: Kit) -> PhGreens {
+    let far: Vec<u32> = []
+    for w in [v3(0.88, 0.945, 0.770), v3(0.775, 0.895, 0.730), v3(0.690, 0.850, 0.700), v3(0.930, 0.945, 0.720)] { far.push(k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.42, wash: w, lined: false, ink: 6, edge: 6, line: 0.36 })) }
+    let mid: Vec<u32> = []
+    for w in [v3(0.560, 0.780, 0.570), v3(0.470, 0.715, 0.540), v3(0.665, 0.825, 0.545)] { mid.push(k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.22, wash: w, lined: false, ink: 6, edge: 6, line: 0.62, thin: 0.20 })) }
+    let near: Vec<u32> = []
+    for w in [v3(0.290, 0.640, 0.430), v3(0.400, 0.700, 0.380), v3(0.180, 0.520, 0.380), v3(0.600, 0.790, 0.420)] { near.push(k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.10, wash: w, lined: false, ink: 6, edge: 6, line: 0.90, thin: 0.30 })) }
+    PhGreens { far, mid, near }
+}
+fn ph_bowed(root: V3, way: V3, long: f32, bow: f32, v: f32) -> V3 { root.go(way, long * v).add(v3(0.0, -bow * long * v * v, 0.0)) }
+
+fn Kit.ph_blade(mut k: Kit, root: V3, way: V3, long: f32, wide: f32, bow: f32, look: u32, strong: f32) {
+    let was = k.look
+    let dye = k.dye
+    let y = way.norm()
+    k.look = look
+    k.dye = 0
+    k.sheet(4, 10, { u, v =>
+        let p = ph_bowed(root, y, long, bow, v)
+        let d = ph_bowed(root, y, long, bow, v + 0.02).sub(ph_bowed(root, y, long, bow, v - 0.02)).norm()
+        let x = d.cross(EYE).norm()
+        let w = wide * 0.5 * power(max(sin(PI * power(v, 0.70)), 0.0), 0.75)
+        let s = 1.0 - 2.0 * u
+        p.go(x, s * w).go(EYE, abs(s) * w * 0.30)
+    })
+    k.faint_mark([ph_bowed(root, y, long, bow, f(j) / 8.0 * 0.94).go(EYE, -0.012) for j in 0..9], 1.3, 6, strong)
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.ph_clump(mut k: Kit, root: V3, n: u64, long: f32, wide: f32, spread: f32, looks: [u32], strong: f32, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let q = if n > 1 { f(i) / f(n - 1) * 2.0 - 1.0 } else { 0.0 }
+        let a = q * spread + d.sway(0.10)
+        let l = long * mix(1.0, 0.72, abs(q)) * d.span(0.88, 1.08)
+        let way = v3(sin(a), cos(a), d.sway(0.10)).norm()
+        k.ph_blade(root.add(v3(q * 0.08, 0.0, d.span(-0.05, 0.05))), way, l, wide * d.span(0.85, 1.12), 0.10 + 0.42 * abs(q) * d.span(0.7, 1.2), looks[(i + seed.to_u64()) % looks.len()], strong)
+    }
+}
+
+fn ph_heart_line() -> Vec<V2> {
+    let half: Vec<V3> = [v3(0.012, 0.00, 0.0), v3(0.075, -0.115, 0.0), v3(0.215, -0.185, 0.0), v3(0.385, -0.120, 0.0), v3(0.490, 0.060, 0.0), v3(0.475, 0.290, 0.0), v3(0.370, 0.530, 0.0), v3(0.215, 0.760, 0.0), v3(0.065, 0.930, 0.0), v3(0.0, 1.0, 0.0)]
+    let fine = curve(half, 3)
+    let out: Vec<V2> = [v2(q.x, q.y) for q in fine]
+    let n = out.len()
+    for i in 1..n { out.push(v2(-out[n - 1 - i].x, out[n - 1 - i].y)) }
+    out
+}
+
+fn ph_heart_at(hub: V3, m: Xf, long: f32, wide: f32, droop: f32, x: f32, y: f32) -> V3 {
+    let fold = -0.16 * wide * abs(x) + 0.018 * long * sin(y * 11.0 + x * 5.0) * abs(x) * 2.0
+    hub.go(m.x, x * wide).go(m.y, y * long).go(m.z, fold - droop * long * max(y, 0.0) * max(y, 0.0))
+}
+
+fn Kit.ph_heart(mut k: Kit, foot: V3, hub: V3, way: V3, face_: V3, long: f32, wide: f32, droop: f32, look: u32, ink: u32) {
+    let was = k.look
+    let dye = k.dye
+    let y = way.norm()
+    let z = square_to_rib(face_, y)
+    let m = Xf { o: hub, x: y.cross(z), y, z }
+    k.look = if ink == 5 { look } else { LEAF_STALK }
+    k.dye = if ink == 5 { 0 } else { SAGE }
+    k.tube(curve([foot, foot.lerp(hub, 0.5).add(v3(0.0, 0.10 * long, 0.0)).go(z, -0.10), hub.go(z, -0.03).add(v3(0.0, 0.03, 0.0))], 7), [0.034, 0.032, 0.030, 0.028, 0.026, 0.024, 0.022, 0.021, 0.020, 0.019, 0.018, 0.017, 0.016, 0.016, 0.016], 7)
+    let line = ph_heart_line()
+    let n = line.len() - 1
+    k.look = look
+    k.dye = 0
+    k.sheet(n, 5, { u, v => let q = line[(u * f(n) + 0.5).to_u64()]; ph_heart_at(hub, m, long, wide, droop, q.x * v, q.y * v) })
+    k.look = LEAF_STALK
+    k.dye = SAGE
+    k.tube([ph_heart_at(hub, m, long, wide, droop, 0.0, f(i) / 9.0 * 0.97).go(z, 0.004) for i in 0..10], [mix(0.017, 0.004, f(i) / 9.0) * power(long, 0.5) for i in 0..10], 5)
+    for s in [1.0f32, -1.0] { for q in [(0.00f32, -0.120f32, 0.30f32), (0.03, 0.10, 0.44), (0.17, 0.32, 0.42), (0.34, 0.52, 0.335), (0.52, 0.70, 0.22), (0.69, 0.83, 0.12)] {
+        k.touch([ph_heart_at(hub, m, long, wide, droop, s * q.2 * f(j) / 6.0, mix(q.0, q.1, power(f(j) / 6.0, 1.35))).go(z, 0.010) for j in 0..7], 1.7, ink, 2, 0.75)
+    } }
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.ph_vine(mut k: Kit, p: V3, long: f32, size: f32, looks: [u32], seed: u32, sway: f32) {
+    let was = k.look
+    let d = dice(seed)
+    let n = umax((long / (size * 0.62)).to_u64(), 3)
+    let line: Vec<V3> = [p]
+    for i in 1..n + 1 { let q = line[i - 1]; let u = f(i) / f(n); line.push(v3(p.x + 0.05 * sin(f(i) * 0.9 + d.roll()) + d.sway(0.015) + sway * u * u, q.y - long / f(n), p.z + 0.03 * cos(f(i) * 0.8))) }
+    k.mark(line, 1.8, 6)
+    for i in 1..n + 1 {
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let l = size * mix(1.0, 0.55, f(i) / f(n)) * d.span(0.9, 1.1)
+        let way = v3(m * d.span(0.35, 0.80), -0.85, 0.25).norm()
+        let face_ = EYE.mul(-1.0).add(v3(d.sway(0.25), 0.25, 0.0)).norm()
+        k.look = looks[(i + seed.to_u64()) % looks.len()]
+        k.leaf(line[i], way, square_to_rib(face_, way), l, l * 0.78)
+        k.faint_mark([line[i].go(EYE, -0.006), line[i].go(way, l * 0.8).go(EYE, 0.10 * l * 0.6 - 0.010)], 1.1, 6, 0.5)
+    }
+    k.look = was
+}
+
+fn Kit.ph_cloud(mut k: Kit, c: V3, r: f32, flat_: f32, leaf_: f32, greens: [u32]) {
+    let was = k.look
+    let dye = k.dye
+    k.look = HEART
+    k.dye = 0
+    k.ball(v3(c.x, c.y - r * 0.08, c.z - r * 0.10), v3(r * 0.80, r * 0.74 * flat_, r * 0.66), 12)
+    k.puff(c, v3(r, r * flat_, r * 0.85), (r * r / (leaf_ * leaf_) * 17.0).to_u64(), leaf_, greens)
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.ph_fan(mut k: Kit, hub: V3, n: u64, stalk: f32, long: f32, wide: f32, open: f32, looks: [u32], seed: u32) {
+    let was = k.look
+    let d = dice(seed)
+    k.look = looks[looks.len() - 1]
+    k.dye = 0
+    k.tube([v3(hub.x, PH_FLOOR + 0.10, hub.z), v3(hub.x, mix(PH_FLOOR, hub.y, 0.6), hub.z), v3(hub.x, hub.y, hub.z)], [0.090, 0.075, 0.060], 7)
+    for i in 0..n {
+        let q = f(i) / f(n - 1) * 2.0 - 1.0
+        let way = v3(sin(q * open), cos(q * open), 0.0)
+        let foot = hub.add(v3(-q * 0.05, 0.10 * (1.0 - abs(q)), 0.015 * f(i % 2)))
+        let root = foot.go(way, stalk * d.span(0.92, 1.08))
+        k.look = looks[looks.len() - 1]
+        k.tube([foot, root], [0.030, 0.016], 5)
+        k.ph_blade(root, way, long * d.span(0.94, 1.06) * (1.0 - 0.10 * abs(q)), wide, 0.03 + 0.17 * abs(q), looks[i % looks.len()], 0.40)
+    }
+    k.look = was
+}
+
+fn Kit.ph_veil(mut k: Kit, g: PhGreens) {
+    let y = PH_FLOOR + 0.12
+    let d = dice(29)
+    for i in 0..15 {
+        let a = mix(0.166, 0.834, f(i) / 14.0) + if i > 0 && i < 14 { d.sway(0.010) } else { 0.0 }
+        let mid = 1.0 - abs(a - 0.5) * 2.0
+        let long = mix(1.85, 2.75, mid) * d.span(0.90, 1.12)
+        k.ph_clump(ph_ring(a, if i < 2 || i > 12 { 5.26 } else { 5.12 }, y), 5 + (i % 2) * 2, long, d.span(0.34, 0.46), 0.80, [g.far[i % 4], g.far[(i + 1) % 4], g.far[(i + 2) % 4]], 0.40, 300 + i.to_u32() * 7)
+    }
+    k.ph_fan(v3(-0.42, 2.30, -3.86), 11, 0.78, 1.52, 0.50, 1.36, [g.far[1], g.far[0], g.far[3]], 411)
+    k.ph_fan(v3(1.86, 1.95, -3.92), 9, 0.62, 1.30, 0.46, 1.30, [g.far[0], g.far[2], g.far[3]], 412)
+}
+
+fn Kit.ph_fig(mut k: Kit) {
+    let y = PH_FLOOR
+    let look = k.look
+    let c = v3(-3.36, y, -3.20)
+    let bark = k.stuff(Look { pale: 0.95, rough: 0.05, along: true, wash: v3(0.80, 0.71, 0.60), pitch: 9.0, ink: 7, edge: 7, line: 0.8, most: 0.30, glow: 0.08 })
+    let fine = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.86, 0.785, 0.675), lined: false, ink: 7, edge: 7, line: 0.55, glow: 0.15 })
+    k.look = bark
+    k.dye = 0
+    let fork = v3(c.x + 0.05, 2.10, c.z)
+    for q in [(-0.34f32, 0.12f32), (-0.12, 0.30), (0.16, 0.28), (0.38, 0.06), (0.05, -0.2)] {
+        k.tube(curve([v3(c.x + q.0 * 1.6, y - 0.02, c.z + q.1 * 1.6), v3(c.x + q.0 * 0.70, y + 0.42, c.z + q.1 * 0.70), v3(c.x + q.0 * 0.42, 1.3, c.z + q.1 * 0.42), fork.add(v3(q.0 * 0.5, 0.0, q.1 * 0.5))], 5), [0.085, 0.10, 0.11, 0.12, 0.12, 0.115, 0.11, 0.11, 0.105, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10], 9)
+    }
+    let arms: Vec<(V3, V3)> = [(v3(-4.0, 2.70, -2.95), v3(-4.60, 2.95, -2.50)), (v3(-3.7, 3.0, -3.1), v3(-3.95, 3.65, -2.75)), (v3(-3.2, 2.9, -3.1), v3(-2.95, 3.75, -2.80)), (v3(-2.9, 2.62, -2.9), v3(-2.20, 2.95, -2.65))]
+    for q in arms { k.tube(curve([fork.add(v3(0.0, -0.1, 0.0)), q.0, q.1], 5), [0.12, 0.11, 0.10, 0.09, 0.08, 0.072, 0.064, 0.056, 0.05, 0.044, 0.04], 8) }
+    let d = dice(83)
+    for i in 0..9 {
+        let q = arms[[0u64, 3, 0, 3, 1, 0, 3, 2, 0][i]]
+        let p = q.0.lerp(q.1, 0.15 + 0.10 * f(i)).add(v3(d.sway(0.05), -0.02, d.span(0.05, 0.22)))
+        let low = if i < 4 { y } else { d.span(0.9, 1.7) }
+        let bow = d.sway(0.07)
+        k.look = fine
+        if i < 4 { k.tube(curve([p, v3(p.x + bow, mix(p.y, low, 0.5), p.z + 0.03), v3(p.x + bow * 0.4, low, p.z + 0.06)], 4), [0.016, 0.016, 0.017, 0.018, 0.020, 0.022, 0.025, 0.030, 0.046], 6) }
+        else { k.tube(curve([p, v3(p.x + bow, mix(p.y, low, 0.5), p.z + 0.03), v3(p.x + bow * 0.4, low, p.z + 0.05)], 4), [0.016, 0.0155, 0.015, 0.015, 0.0145, 0.014, 0.014, 0.0135, 0.0135], 5) }
+    }
+    let greens: Vec<u32> = [SAGE, GREEN, GREEN, EMERALD, DEEP_GREEN, DEEP_GREEN]
+    for q in [(-2.92f32, 4.06f32, -2.82f32, 0.58f32), (-3.66, 4.00, -2.74, 0.62), (-4.36, 3.46, -2.50, 0.58), (-2.26, 3.62, -2.70, 0.56), (-3.30, 3.52, -2.42, 0.54), (-3.92, 3.30, -2.30, 0.40), (-2.70, 3.26, -2.42, 0.42)] { k.ph_cloud(v3(q.0, q.1, q.2), q.3, 0.66, 0.245, greens) }
+    k.orchids(v3(-4.10, 2.76, -2.70), v3(-0.45, 0.60, 0.65).norm(), 0.62, 6, 0.24, [ROSE, PINK, YELLOW], 91)
+    k.orchids(v3(-2.62, 2.78, -2.68), v3(0.45, 0.62, 0.62).norm(), 0.60, 6, 0.23, [ORANGE, YELLOW, CRIMSON], 92)
+    k.orchids(v3(-3.30, 2.02, -2.95), v3(0.20, 0.55, 0.80).norm(), 0.52, 5, 0.23, [ROSE, PINK, YELLOW], 93)
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.ph_bananas(mut k: Kit, p: V3, s: f32) {
+    let look = k.look
+    let dye = k.dye
+    let line = curve([p, p.add(v3(-0.16, 0.06, 0.18).mul(s)), p.add(v3(-0.27, -0.20, 0.30).mul(s)), p.add(v3(-0.29, -0.62, 0.33).mul(s)), p.add(v3(-0.29, -0.92, 0.34).mul(s))], 5)
+    k.look = LEAF_STALK
+    k.dye = SAGE
+    k.tube(line, [0.030 * s], 7)
+    let skin_ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(0.990, 0.850, 0.340), lined: false, ink: 7, edge: 7, line: 0.85 })
+    k.look = skin_
+    k.dye = 0
+    for t in 0..4 {
+        let c = line[9 + t * 2]
+        let r = [0.125f32, 0.135, 0.125, 0.100][t] * s
+        for i in 0..7 {
+            let a = PI * (f(i) + if t % 2 == 0 { 0.5 } else { 0.1 }) / 7.0
+            let o = v3(cos(a), 0.0, sin(a))
+            k.soft_limb([c.go(o, 0.025 * s), c.go(o, r).add(v3(0.0, 0.010 * s, 0.0)), c.go(o, r * 1.30).add(v3(0.0, 0.085 * s, 0.0)), c.go(o, r * 1.25).add(v3(0.0, 0.165 * s, 0.0))], [0.018 * s, 0.031 * s, 0.031 * s, 0.012 * s], 3, 7)
+        }
+    }
+    let e = line[line.len() - 1]
+    k.look = LARGE_PETAL
+    k.dye = WINE
+    k.turned(e.x, e.y - 0.20 * s, e.z, [v2(0.0, 0.0), v2(0.045 * s, 0.05 * s), v2(0.068 * s, 0.12 * s), v2(0.040 * s, 0.20 * s), v2(0.0, 0.22 * s)], 12)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ph_beds(mut k: Kit, g: PhGreens) {
+    let y = PH_FLOOR
+    k.look = WHITE_CHINA
+    k.dye = 0
+    let a0: f32 = 0.19
+    let a1: f32 = 0.81
+    k.sheet(40, 1, { u, v => ph_ring(mix(a0, a1, u), 4.10, mix(y, y + 0.20, v)) })
+    k.sheet(40, 1, { u, v => ph_ring(mix(a0, a1, u), mix(4.10, 4.22, v), y + 0.20) })
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.1, wash: v3(0.66, 0.50, 0.40), pitch: 9.0, ink: 7, edge: 7, line: 0.7, most: 0.24, glow: 0.06 })
+    k.sheet(40, 1, { u, v => ph_ring(mix(a0, a1, u), mix(4.22, 5.42, v), y + 0.15) })
+    let bark = k.stuff(Look { pale: 0.95, rough: 0.05, along: true, wash: v3(0.70, 0.55, 0.43), pitch: 9.0, ink: 7, edge: 7, line: 0.8, most: 0.26, glow: 0.06 })
+    for q in [(-0.70f32, -4.30f32, 2.70f32, 1.70f32, 61u32), (1.78, -4.40, 2.10, 1.42, 62)] {
+        k.look = bark
+        k.tube(curve([v3(q.0, y + 0.1, q.1), v3(q.0 + 0.05, y + q.2 * 0.5, q.1), v3(q.0, y + q.2, q.1)], 5), [0.13, 0.115, 0.105, 0.10, 0.095, 0.092, 0.090, 0.090, 0.092, 0.095, 0.10], 10)
+        k.fern_crown(v3(q.0, y + q.2, q.1), q.3, 13, 0.62, 0, q.4)
+    }
+    let b = v3(3.36, y + 2.30, -2.95)
+    k.banana_stem(3.36, y, -2.95, b, 0.18)
+    k.banana_crown(b, 1.70, 9, 0.0, 63)
+    k.ph_bananas(b.add(v3(-0.05, 0.05, 0.08)), 1.05)
+    let root = v3(-2.05, y + 0.15, -4.45)
+    for q in [(-0.10f32, 3.42f32, -4.66f32, 0.02f32, 1.16f32, 1u64), (-0.98, 2.98, -4.42, -0.34, 1.02, 0), (0.62, 2.96, -4.52, 0.34, 1.02, 2), (-1.30, 2.10, -4.16, -0.46, 0.90, 2), (0.98, 2.02, -4.40, 0.48, 0.84, 0), (-0.22, 2.34, -4.34, -0.10, 1.00, 2), (0.46, 1.62, -4.20, 0.24, 0.80, 1), (-0.70, 1.52, -4.10, -0.22, 0.80, 1)] {
+        k.ph_heart(root.add(v3(0.10 * q.3, 0.0, 0.0)), v3(root.x + q.0, q.1, q.2), v3(q.3, -0.92, 0.12), v3(0.25 * q.3, 0.30, 1.0), q.4, q.4 * 0.80, 0.08, g.mid[q.5], 5)
+    }
+    let shade = v3(4.10, y, -3.42)
+    k.ph_heart(shade, v3(4.36, 1.98, -3.26), v3(0.06, -0.95, 0.10), v3(-0.10, 0.25, 1.0), 1.12, 0.88, 0.06, g.mid[1], 5)
+    k.ph_heart(shade, v3(3.86, 1.52, -3.30), v3(-0.30, -0.90, 0.10), v3(-0.15, 0.30, 1.0), 0.82, 0.66, 0.06, g.mid[2], 5)
+    k.areca(2.70, y + 0.15, -4.60, 2.2, 8, 65)
+    k.monstera(0.50, y + 0.15, -4.50, 0.86, 7, 66)
+    k.caladium(-1.45, y + 0.15, -4.05, 1.0, 8, ROSE, 67)
+    k.caladium(2.35, y + 0.15, -4.00, 0.95, 7, ROSE, 68)
+    k.bromeliad(-0.28, y + 0.12, -3.98, 1.0, EMERALD, ORANGE, 69)
+    k.bromeliad(1.22, y + 0.12, -3.98, 0.9, EMERALD, ROSE, 70)
+}
+
+fn Kit.ph_bract(mut k: Kit, p: V3, face_: V3, r: f32, turn: f32, look: u32) {
+    let z = face_.norm()
+    let x = v3(0.0, 1.0, 0.0).cross(z).norm()
+    let y = z.cross(x)
+    k.look = look
+    k.dye = 0
+    for i in 0..3 {
+        let a = turn + f(i) / 3.0 * TAU
+        let way = x.mul(cos(a)).add(y.mul(sin(a))).add(z.mul(0.22)).norm()
+        k.leaf(p.go(way, r * 0.04).go(z, 0.004 * f(i)), way, square_to_rib(z, way), r, r * 0.98)
+    }
+    k.touch([p.go(z, 0.030), p.go(z, 0.030).add(v3(0.0, -0.004, 0.0))], 3.4, 1, 0, 1.0)
+}
+
+fn Kit.ph_blush(mut k: Kit) {
+    let look = k.look
+    let d = dice(57)
+    let twine: Vec<V3> = []
+    for i in 0..9 { let y = mix(PH_FLOOR, 4.20, f(i) / 8.0); twine.push(v3(2.95 + 0.085 * cos(f(i) * 2.2), y, -0.045 - 0.030 * sin(f(i) * 2.2))) }
+    twine.push(v3(2.80, 4.62, -0.24))
+    twine.push(v3(2.62, 5.35, -0.40))
+    let stem = curve(twine, 5)
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.74, 0.66, 0.46), lined: false, ink: 7, edge: 7, line: 0.55, glow: 0.12 })
+    k.dye = 0
+    k.tube(stem, thick_along([0.022, 0.018, 0.016, 0.015, 0.014], stem.len()), 6)
+    for i in 1..9 { let p = stem[i * 5]; let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }; k.look = LEAF; k.dye = if i % 3 == 0 { SAGE } else { GREEN }; k.leaf(p, v3(0.75 * m, 0.35, 0.40).norm(), v3(0.0, 0.3, 1.0).norm(), 0.150, 0.110) }
+    let pinks: Vec<u32> = []
+    for w in [v3(0.945, 0.400, 0.545), v3(0.965, 0.545, 0.655), v3(0.980, 0.690, 0.750)] { pinks.push(k.stuff(Look { pale: 1.0, rough: 0.0, wash: w, lined: false, ink: 10, edge: 10, line: 0.75, glow: 0.16 })) }
+    let deep = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.800, 0.330, 0.450), lined: false, ink: 10, edge: 0, line: 0.4, glow: 0.10 })
+    for q in [(2.80f32, 5.66f32, -0.42f32, 0.19f32), (2.26, 5.60, -0.52, 0.22), (2.58, 5.40, -0.46, 0.29), (2.66, 4.98, -0.38, 0.25), (2.76, 4.62, -0.30, 0.18)] {
+        let c = v3(q.0, q.1, q.2)
+        k.look = deep
+        k.dye = 0
+        k.ball(c.add(v3(0.0, 0.0, -0.03)), v3(q.3 * 0.86, q.3 * 0.80, q.3 * 0.55), 12)
+        for i in 0..5 { let a = f(i) * 1.32 + q.3 * 20.0; let way = v3(cos(a), sin(a), 0.25).norm(); k.look = LEAF; k.dye = [GREEN, SAGE, EMERALD][i % 3]; k.leaf(c.go(way, q.3 * 0.72), way, square_to_rib(v3(0.0, 0.3, 1.0), way), 0.165, 0.110) }
+        k.dye = 0
+        let n = (q.3 * q.3 * 290.0).to_u64()
+        for i in 0..n {
+            let u = (f(i) + 0.6) / f(n)
+            let r = std.f32.sqrt(u)
+            let a = f(i) * 2.39996
+            let o = v3(cos(a) * r, sin(a) * r * 0.92, std.f32.sqrt(max(1.0 - r * r, 0.0)) * 0.62)
+            k.ph_bract(c.add(o.mul(q.3)), o.add(v3(0.0, 0.10, 0.9)), 0.092 * d.span(0.88, 1.10), a + d.roll(), pinks[(i * 2 + i / 3) % 3])
+        }
+    }
+    for q in [(2.72f32, 4.62f32, -0.20f32, 0.66f32), (2.50, 5.05, -0.26, 0.62), (2.20, 5.46, -0.38, 0.62), (2.86, 4.50, -0.20, 0.42)] {
+        k.touch([v3(q.0 - 0.04 * f(j) / 6.0, q.1 - q.3 * f(j) / 6.0, q.2 + 0.04 * f(j) / 6.0) for j in 0..7], 2.0, 7, 2, 0.8)
+        for j in 0..8 {
+            let t = f(j) / 7.0
+            let m: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+            k.ph_bract(v3(q.0 - 0.04 * t + m * 0.052 * (1.0 - 0.75 * t), q.1 - q.3 * t, q.2 + 0.05 * t + 0.03), v3(0.35 * m, 0.0, 1.0), mix(0.090, 0.046, t), d.roll() * TAU, pinks[(j + 1) % 3])
+        }
+    }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.ph_glory(mut k: Kit, p: V3, face_: V3, r: f32, blue: u32) {
+    let z = face_.norm()
+    let x = v3(0.0, 1.0, 0.0).cross(z).norm()
+    let b = k.put(Xf { o: p, x, y: z.cross(x), z })
+    k.look = blue
+    k.dye = 0
+    k.flat([v3(cos(f(i) / 20.0 * TAU) * r * (1.0 + 0.055 * cos(f(i) / 20.0 * TAU * 5.0)), sin(f(i) / 20.0 * TAU) * r * (1.0 + 0.055 * cos(f(i) / 20.0 * TAU * 5.0)), 0.0) for i in 0..20])
+    for i in 0..5 { let a = f(i) / 5.0 * TAU; k.touch([v3(cos(a) * r * 0.12, sin(a) * r * 0.12, 0.007), v3(cos(a) * r * 0.80, sin(a) * r * 0.80, 0.007)], 2.6, 1, 2, 0.95) }
+    k.touch([v3(0.0, 0.004, 0.012), v3(0.0, -0.004, 0.012)], 5.0, 3, 0, 1.0)
+    k.at = b
+}
+
+fn Kit.ph_morning(mut k: Kit) {
+    let look = k.look
+    let was = k.dye
+    let d = dice(58)
+    let twine: Vec<V3> = []
+    for i in 0..10 { let y = mix(PH_FLOOR + 0.02, 4.45, f(i) / 9.0); twine.push(v3(-2.95 + 0.085 * cos(f(i) * 2.3 + 1.0), y, -0.045 - 0.030 * sin(f(i) * 2.3 + 1.0))) }
+    for q in [(-3.10f32, 4.66f32), (-3.42, 4.655), (-3.78, 4.545), (-4.06, 4.40)] { twine.push(v3(q.0, q.1, -0.14)) }
+    let stem = curve(twine, 5)
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.62, 0.70, 0.42), lined: false, ink: 6, edge: 6, line: 0.55, glow: 0.12 })
+    k.dye = 0
+    k.tube(stem, thick_along([0.018, 0.016, 0.015, 0.014, 0.0135], stem.len()), 6)
+    let blue = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.350, 0.500, 0.880), lined: false, ink: 8, edge: 8, line: 0.8, glow: 0.16 })
+    let pale = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.600, 0.730, 0.960), lined: false, ink: 8, edge: 8, line: 0.7, glow: 0.16 })
+    let greens: [u32; 4] = [GREEN, SAGE, EMERALD, GREEN]
+    let n = stem.len()
+    for i in 0..30 {
+        let u = 0.30 + 0.70 * power(f(i) / 29.0, 0.85)
+        let p = stem[umin((u * f(n - 1)).to_u64(), n - 1)]
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let l = d.span(0.150, 0.205)
+        k.look = LEAF
+        k.dye = greens[i % 4]
+        let way = v3(m * d.span(0.55, 0.95), d.span(-0.75, 0.15), d.span(0.10, 0.35)).norm()
+        k.leaf(p, way, square_to_rib(v3(d.sway(0.3), 0.35, 1.0).norm(), way), l, l * 0.86)
+        if i % 5 != 1 && i > 3 {
+            let o = v3(-m * d.span(0.075, 0.135), d.sway(0.06), d.span(0.055, 0.095))
+            k.ph_glory(p.add(o), v3(-m * 0.30 + d.sway(0.2), d.span(-0.05, 0.35), 1.0), d.span(0.062, 0.082), if i % 3 == 0 { pale } else { blue })
+        }
+    }
+    k.look = look
+    k.dye = was
+}
+
+fn Kit.ph_hanging(mut k: Kit) {
+    for q in [(-4.05f32, 4.25f32, -1.30f32, ROSE, ORANGE, 81u32), (4.12, 4.22, -1.40, ORANGE, ROSE, 82)] {
+        let b = k.put(shift(q.0, q.1, q.2).then(scale(0.62, 0.62, 0.62)))
+        k.hanging_basket(1.05, [q.3, if q.3 == ROSE { PINK } else { YELLOW }, YELLOW], q.5)
+        k.at = b
+    }
+}
+
+fn Kit.ph_airing(mut k: Kit, side: u64, t: f32) {
+    let g = k.ph_greens()
+    let greens: Vec<u32> = [g.near[0], g.near[1], g.near[3]]
+    let all: [(f32, f32); 6] = [(0.405, 0.95), (0.435, 1.55), (0.470, 0.70), (0.690, 0.90), (0.735, 1.45), (0.768, 0.75)]
+    for i in 0..3 {
+        let q = all[side * 3 + i]
+        k.ph_vine(ph_ring(q.0, PH_EDGE + 0.02, PH_UP - 0.10), q.1, 0.215, greens, (q.0 * 1000.0).to_u32(), 0.075 * q.1 * sin(t * TAU + 0.8 * f(i)))
+    }
+}
+
+fn Kit.ph_frame(mut k: Kit, g: PhGreens) {
+    let y = PH_FLOOR
+    let l = v3(-5.22, y, -0.42)
+    k.ph_heart(l.add(v3(-0.03, 0.0, -0.18)), v3(-4.94, 3.76, -0.62), v3(0.50, -0.66, 0.10), v3(0.10, 0.45, 1.0), 0.95, 0.72, 0.10, g.near[3], 6)
+    k.ph_heart(l, v3(-4.98, 3.16, -0.34), v3(0.24, -0.95, 0.06), v3(0.12, 0.24, 1.0), 1.36, 1.06, 0.06, g.near[2], 14)
+    k.look = LEAF_STALK
+    k.dye = SAGE
+    k.tube(curve([v3(5.32, y, -0.62), v3(5.32, y + 1.3, -0.61), v3(5.25, 2.60, -0.59), v3(5.10, 3.45, -0.54), v3(4.99, 3.74, -0.50)], 5), thick_along([0.036, 0.032, 0.029, 0.026, 0.022], 21), 8)
+    k.dye = 0
+    k.look = FROND
+    k.paddle_leaf(v3(4.99, 3.74, -0.50), v3(-0.36, -0.90, 0.10), v3(-0.10, 0.25, 1.0), PaddleLeaf { long: 1.75, wide: 0.34, sink: 0.10, torn: 4, dye: EMERALD, seed: 74 })
+    let b = k.put(shift(2.66, y, -1.05).then(scale(0.62, 0.62, 0.62)))
+    k.crane_flowers(0.0, 0.0, 0.0, 1.0, 5, 1, 72)
+    k.at = b
+}

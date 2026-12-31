@@ -1,0 +1,664 @@
+namespace town
+
+fn mu_shell_at(u: f32, w: f32, out: f32) -> V3 {
+    let a = PI * u
+    let q = w * PI * 0.5
+    let lobe = power(abs(sin(a * 11.0)), 0.62)
+    let g = (1.0 - 0.060 * (1.0 - lobe)) * out
+    v3(4.52 * cos(a) * cos(q) * g, 1.02 + 1.74 * sin(a) * cos(q) * g, -3.30 * sin(q))
+}
+
+fn mu_bath_hole() -> Vec<V2> {
+    let out: Vec<V2> = [v2(4.25, MU_BATH - 0.09)]
+    for i in 0..133 { let p = mu_shell_at(f(i) / 132.0, 0.0, 1.0); out.push(v2(p.x, MU_BATH + p.y)) }
+    out.push(v2(-4.25, MU_BATH - 0.09))
+    out
+}
+
+fn mu_pool_edge(out: f32) -> Vec<V2> {
+    let line: Vec<V2> = []
+    let n: u64 = 40
+    for i in 0..n + 1 {
+        let a = PI * f(i) / f(n)
+        line.push(v2((2.96 + out) * power(abs(cos(a)), 0.80) * if cos(a) >= 0.0 { 1.0 } else { -1.0 }, -0.44 + out - (1.98 + out * 2.0) * power(max(sin(a), 0.0), 0.90)))
+    }
+    line
+}
+
+fn Kit.mu_column(mut k: Kit, x: f32, z: f32, tall: f32, r: f32) {
+    k.look = MARBLE
+    k.dye = 0
+    k.block(x, 0.0, z, r * 3.0, 0.05, r * 3.0)
+    k.turned(x, 0.05, z, [v2(r * 1.42, 0.0), v2(r * 1.46, 0.022), v2(r * 1.30, 0.045), v2(r * 1.12, 0.055), v2(r * 1.12, 0.07), v2(r, 0.085), v2(r * 0.86, tall - 0.23), v2(r * 1.02, tall - 0.215), v2(r * 0.92, tall - 0.20)], 18)
+    k.turned(x, tall - 0.16, z, [v2(r * 0.86, 0.0), v2(r * 0.96, 0.05), v2(r * 1.42, 0.115)], 16)
+    for i in 0..7 { let a = f(i) / 6.0 * PI; k.tube([v3(x + cos(a) * r * 0.90, tall - 0.155, z + sin(a) * r * 0.90), v3(x + cos(a) * r * 1.04, tall - 0.095, z + sin(a) * r * 1.04), v3(x + cos(a) * r * 1.42, tall - 0.062, z + sin(a) * r * 1.42), v3(x + cos(a) * r * 1.50, tall - 0.080, z + sin(a) * r * 1.50)], [r * 0.24, r * 0.27, r * 0.18, r * 0.08], 6) }
+    k.block(x, tall - 0.045, z, r * 3.1, 0.045, r * 3.1)
+}
+
+fn Kit.mu_niche(mut k: Kit, y: f32, power_: f32) {
+    let line = hole(0.0, y, 0.27, 0.40, .Round)
+    let warm = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.80, wash: v3(1.0, 0.68, 0.36), lined: false, edge: 7, line: 0.6 })
+    k.look = warm
+    k.dye = 0
+    k.flat([v3(q.x, q.y, 0.012) for q in line])
+    k.look = MARBLE
+    k.sweep([v3(q.x, q.y, 0.0) for q in line], [v2(-0.050, 0.0), v2(-0.050, 0.045), v2(-0.012, 0.045), v2(0.0, 0.010)], v3(0.0, 0.0, 1.0), false)
+    k.box(-0.20, y - 0.035, 0.0, 0.20, y, 0.105)
+    k.look = WAX
+    k.turned(0.0, y, 0.055, [v2(0.034, 0.0), v2(0.030, 0.12), v2(0.0, 0.115)], 10)
+    k.flame(v3(0.0, y + 0.135, 0.055), 0.022)
+    k.lamp(v3(0.0, y + 0.18, 0.17), power_, 0.05, 2.6, v3(1.0, 0.72, 0.40))
+}
+fn Kit.mu_pearl(mut k: Kit, r: f32, g: f32, b: f32, ink: u32) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(r, g, b), pitch: 11.0, ink, edge: ink, line: 0.75, tinted: true, most: 0.12 }) }
+
+fn Kit.mu_wall_fish(mut k: Kit, s: f32, body_: u32) {
+    let line: Vec<V3> = []
+    let upper: [(f32, f32); 7] = [(0.50, 0.00), (0.40, 0.085), (0.22, 0.140), (0.02, 0.145), (-0.16, 0.090), (-0.27, 0.035), (-0.31, 0.030)]
+    for q in upper { line.push(v3(q.0 * s, q.1 * s, 0.010)) }
+    for i in 0..6 { let q = upper[6 - i]; line.push(v3(q.0 * s, -q.1 * s * 0.92, 0.010)) }
+    k.look = body_
+    k.dye = 0
+    k.flat([v3(-0.26 * s, 0.03 * s, 0.009), v3(-0.38 * s, 0.10 * s, 0.009), v3(-0.52 * s, 0.17 * s, 0.009), v3(-0.45 * s, 0.0, 0.009), v3(-0.52 * s, -0.15 * s, 0.009), v3(-0.38 * s, -0.09 * s, 0.009), v3(-0.26 * s, -0.03 * s, 0.009)])
+    k.flat([v3(0.16 * s, 0.13 * s, 0.009), v3(0.02 * s, 0.24 * s, 0.009), v3(-0.10 * s, 0.22 * s, 0.009), v3(-0.10 * s, 0.10 * s, 0.009)])
+    k.flat(line)
+    line.push(line[0])
+    k.touch([v3(q.x, q.y, 0.014) for q in line], 1.5, 11, 1, 0.9)
+    k.touch([v3(0.30 * s, 0.118 * s, 0.014), v3(0.245 * s, 0.03 * s, 0.014), v3(0.285 * s, -0.10 * s, 0.014)], 1.2, 11, 1, 0.8)
+    k.touch([v3(0.380 * s, 0.032 * s, 0.018), v3(0.384 * s, 0.030 * s, 0.018), v3(0.390 * s, 0.028 * s, 0.018)], 3.4, 0, 1, 1.0)
+}
+
+fn Kit.mu_roll(mut k: Kit, x: f32, y: f32, z: f32, r: f32, long: f32, color: u32) {
+    k.look = WOOL
+    k.dye = color
+    k.tube([v3(x, y + r, z), v3(x, y + r, z - 0.004), v3(x, y + r, z - long)], [r * 0.94, r, r], 14)
+    k.flat([v3(x + r * 0.94 * cos(f(i) / 14.0 * TAU), y + r + r * 0.94 * sin(f(i) / 14.0 * TAU), z + 0.001) for i in 0..14])
+    k.touch([v3(x + r * 0.80 * (1.0 - f(i) / 20.0) * cos(f(i) / 20.0 * TAU * 1.9), y + r + r * 0.80 * (1.0 - f(i) / 20.0) * sin(f(i) / 20.0 * TAU * 1.9), z + 0.004) for i in 0..19], 1.1, if color == CORAL { 10 } else { 11 }, 1, 0.8)
+}
+
+fn Kit.mu_fountain(mut k: Kit, sea: f32) {
+    k.look = MARBLE
+    k.dye = 0
+    k.lathe([v2(0.24, 0.0), v2(0.26, 0.05), v2(0.17, 0.10), v2(0.10, 0.16), v2(0.085, 0.24), v2(0.12, 0.30), v2(0.075, 0.36), v2(0.07, 0.44)], 20)
+    k.turned(0.0, 0.52, 0.0, [v2(0.05, 0.0), v2(0.075, 0.05), v2(0.045, 0.12), v2(0.050, 0.26), v2(0.085, 0.31)], 16)
+    for q in [(0.47f32, 0.40f32, 0.125f32), (0.255, 0.86, 0.085)] {
+        k.look = MARBLE
+        k.sheet(96, 8, { u, v =>
+            let a = u * TAU
+            let r = q.0 * (0.16 + 0.84 * sin(v * PI * 0.5)) * (1.0 + 0.055 * (abs(sin(a * 6.0)) - 0.5) * v)
+            v3(cos(a) * r, q.1 + q.2 * power(v, 1.7) * (1.0 + 0.16 * (abs(sin(a * 6.0)) - 0.5) * v), sin(a) * r)
+        })
+        k.look = mu_foam_look(mut k)
+        k.turned(0.0, q.1 + q.2 * 0.80, 0.0, [v2(q.0 * 0.90, 0.0), v2(0.0, 0.004)], 24)
+        k.look = MARBLE
+        for i in 0..12 { let a = (f(i) + 0.5) / 12.0 * TAU; if sin(a) > -0.3 { k.touch([v3(cos(a) * q.0 * 0.30, q.1 + 0.012, sin(a) * q.0 * 0.30 + 0.01), v3(cos(a) * q.0 * 0.78, q.1 + q.2 * 0.46, sin(a) * q.0 * 0.78 + 0.01), v3(cos(a) * q.0 * 0.98, q.1 + q.2 * 0.86, sin(a) * q.0 * 0.98 + 0.01)], 1.0, 11, 1, 0.6) } }
+    }
+    k.ball(v3(0.0, 0.985, 0.0), v3(0.045, 0.055, 0.045), 12)
+    for i in 0..3 { let a = (f(i) + 0.5) / 3.0 * PI; k.strand(curve([v3(0.0, 1.03, 0.0), v3(cos(a) * 0.07, 1.12, sin(a) * 0.07), v3(cos(a) * 0.15, 1.06, sin(a) * 0.15), v3(cos(a) * 0.18, 0.93, sin(a) * 0.18)], 4), 1.7, 14) }
+    for i in 0..4 { let a = (f(i) + 0.5) / 4.0 * PI; k.strand(curve([v3(cos(a) * 0.255, 0.945, sin(a) * 0.255), v3(cos(a) * 0.32, 0.88, sin(a) * 0.32), v3(cos(a) * 0.35, 0.70, sin(a) * 0.35), v3(cos(a) * 0.365, 0.51, sin(a) * 0.365)], 4), 1.8, 14) }
+    for i in 0..5 { let a = (f(i) + 0.5) / 5.0 * PI; k.strand(curve([v3(cos(a) * 0.47, 0.52, sin(a) * 0.47), v3(cos(a) * 0.55, 0.44, sin(a) * 0.55), v3(cos(a) * 0.60, 0.22, sin(a) * 0.60), v3(cos(a) * 0.62, sea, sin(a) * 0.62)], 4), 2.0, 14) }
+    for i in 0..3 { let a = (f(i) + 0.5) / 3.0 * PI; k.splash(v3(cos(a) * 0.62, sea + 0.01, sin(a) * 0.62), 0.5) }
+}
+fn mu_foam_look(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, along: true, level: true, wash: v3(0.72, 0.93, 0.90), pitch: 12.0, ink: 9, edge: 9, line: 0.7, most: 0.20 }) }
+
+fn Kit.mu_fern(mut k: Kit, s: f32) {
+    for i in 0..11 {
+        let a = f(i) * 2.4 + 0.3
+        let out = v3(cos(a), 0.0, sin(a) * 0.8)
+        let rise = [0.95f32, 0.62, 1.25][i % 3]
+        let line = [v3(0.0, 0.0, 0.0).go(out, s * 0.86 * f(q) / 8.0).add(v3(0.0, s * rise * (f(q) / 8.0) * (1.35 - 1.15 * f(q) / 8.0), 0.0)) for q in 0..9]
+        k.look = LEAF
+        k.dye = GREEN
+        k.tube(line, [0.0065, 0.003], 4)
+        let side = v3(-out.z, 0.0, out.x).norm()
+        for q in 1..9 {
+            let d = line[q].sub(line[q - 1]).norm()
+            let face = side.cross(d).norm()
+            if face.y < 0.0 { face = face.mul(-1.0) }
+            k.dye = if (i + q) % 4 == 0 { SAGE } else if i % 2 == 0 { GREEN } else { DEEP_GREEN }
+            for m in [1.0f32, -1.0] { let way = side.mul(m).go(d, 0.7).norm(); k.leaf(line[q], way, face.go(way, -face.dot(way)).norm(), s * 0.21 * sin(PI * (0.12 + 0.80 * f(q) / 9.0)), s * 0.062) }
+        }
+    }
+}
+
+fn Kit.mu_toy_ship(mut k: Kit, s: f32, hull: u32) {
+    let was = k.put(scale(s, s, s))
+    k.look = PAINTED
+    k.dye = hull
+    k.sheet(20, 8, { u, v => let x = (u - 0.5) * 2.0; let bow = max(x, 0.0); let wide = 0.150 * power(1.0 - x * x * if x < 0.0 { 0.55 } else { 1.0 }, 0.7); let a = (v - 0.5) * PI; v3(x * 0.50, 0.085 + 0.060 * x * x - cos(a) * 0.150 * (1.0 - 0.35 * bow), sin(a) * wide) })
+    k.look = PAINTED
+    k.dye = CREAM
+    k.sheet(16, 2, { u, v => let x = (u - 0.5) * 1.9; let wide = 0.140 * power(1.0 - x * x * if x < 0.0 { 0.55 } else { 1.0 } / 0.98, 0.7); v3(x * 0.50, 0.075 + 0.055 * x * x, mix(-1.0, 1.0, v) * wide) })
+    k.look = WOOD
+    k.dye = OCHRE
+    k.rod(v3(-0.04, 0.06, 0.0), v3(-0.04, 1.06, 0.0), 0.016, 7)
+    k.rod(v3(0.44, 0.13, 0.0), v3(0.66, 0.20, 0.0), 0.012, 6)
+    k.rod(v3(-0.05, 0.20, 0.0), v3(-0.48, 0.22, 0.0), 0.011, 6)
+    let sail = k.stuff(Look { lay: .Bands, w: 0.030, h: 0.030, bevel: 0.0, pale: 1.0, rough: 0.0, wash: v3(1.0, 0.97, 0.90), pair: CORAL, pitch: 9.0, ink: 11, line: 0.7, most: 0.10 })
+    k.look = sail
+    k.dye = 0
+    k.sheet(8, 10, { u, v => v3(-0.06 - 0.40 * u * (1.0 - v), 0.25 + 0.72 * v, 0.055 * sin(PI * u) * (1.0 - v)) })
+    k.look = FABRIC
+    k.dye = WHITE
+    k.sheet(8, 8, { u, v => v3(mix(0.0, 0.62, u) * (1.0 - v) + 0.01 * v, mix(0.24, 0.24, u) + 0.60 * v, 0.05 * sin(PI * u) * (1.0 - v)) })
+    k.dye = CRIMSON
+    k.sheet(6, 2, { u, v => v3(-0.04 - 0.17 * u, 1.05 - 0.07 * v + 0.012 * sin(u * 7.0), 0.02 * sin(u * 6.0)) })
+    k.at = was
+}
+
+fn Kit.mu_towel(mut k: Kit, h: f32, color: u32) {
+    let was = k.put(scale(h, h, h))
+    k.look = WOOL
+    k.dye = color
+    k.sheet(56, 16, { u, v =>
+        let a = (u - 0.5) * TAU
+        let low = mix(1.00, 1.76, step(0.45, 1.7, abs(a)))
+        let out = through([v2(0.0, 1.66), v2(0.18, 1.64), v2(0.45, 1.52), v2(0.75, 1.36), v2(1.0, 1.20)], v) * (1.0 + 0.030 * sin(a * 5.0 - v * 8.0) * step(0.0, 0.3, v))
+        on_hair(max(v * low, 0.02), a, out).add(v3(0.0, 0.0, -0.10 * (1.0 - v) * (1.0 - v)))
+    })
+    k.tube(curve([on_hair(1.62, -1.75, 1.22), on_hair(1.28, -1.05, 1.27), on_hair(0.98, -0.42, 1.31), on_hair(0.72, 0.16, 1.41), on_hair(0.52, 0.85, 1.54), on_hair(0.42, 1.70, 1.60)], 5), [0.060, 0.080, 0.095, 0.105, 0.112, 0.118, 0.122, 0.126, 0.129, 0.131, 0.132, 0.132, 0.131, 0.129, 0.126, 0.122, 0.117, 0.110, 0.102, 0.092, 0.080, 0.066, 0.050, 0.034, 0.020, 0.010], 14)
+    k.tube(curve([on_hair(1.62, 1.75, 1.23), on_hair(1.28, 1.05, 1.28), on_hair(0.98, 0.42, 1.33), on_hair(0.72, -0.14, 1.45), on_hair(0.50, -0.80, 1.57), on_hair(0.40, -1.60, 1.62)], 5), [0.060, 0.082, 0.098, 0.108, 0.116, 0.122, 0.127, 0.131, 0.134, 0.136, 0.137, 0.137, 0.136, 0.134, 0.131, 0.127, 0.121, 0.114, 0.105, 0.095, 0.082, 0.068, 0.052, 0.036, 0.021, 0.010], 14)
+    k.at = was
+}
+fn mu_bather(n: u32, dress: u32, towel: u32) -> (Body, Wear) { let p = lady(n, dress, WHITE); (p.0, Wear { arms: 4, collar: 0, hat: .Kerchief, hat_dye: towel, band: towel, style: .Short, ..p.1 }) }
+
+fn mu_bath_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MU_BATH
+    let deep = y - 0.90
+    let bathe = Doing { act: .Bathe, high: 0.45, far: 0.80 }
+    let one = s.dress(mu_bather(3, CORAL, WHITE))
+    s.folk[one.to_u64()].head.all.mu_towel(s.folk[one.to_u64()].body.head_size(), WHITE)
+    s.stay(one, v3(-2.02, deep, -1.08), 0.62, bathe, 12, 4)
+    let two = s.dress(mu_bather(6, YELLOW, CORAL))
+    s.folk[two.to_u64()].head.all.mu_towel(s.folk[two.to_u64()].body.head_size(), CORAL)
+    s.stay(two, v3(-1.16, deep, -1.62), -0.40, Doing { act: .Talk, ..bathe }, 12, 4)
+    let sir = gentleman(4, NAVY, NAVY, NAVY)
+    let man = s.dress((sir.0, Wear { garb: .Shirt, under: NAVY, vest: 0, arms: 4, collar: 0, hat: .Kerchief, hat_dye: BUTTER, band: BUTTER, hair: RUST, style: .Short, beard: .Full, glasses: false, skin: FAIR, ..sir.1 }))
+    s.folk[man.to_u64()].head.all.mu_towel(s.folk[man.to_u64()].body.head_size(), BUTTER)
+    s.stay(man, v3(1.26, deep, -1.66), 0.28, bathe, 12, 4)
+    let lad = s.dress(boy(3, WHITE, NAVY))
+    s.stay(lad, v3(2.42, y - 0.40, -1.20), -1.05, holding(.Stand, .Push, NAVY), 10, 4)
+    let robe = scholar(4, WHITE, CORAL)
+    let gran = s.dress((Body { tall: 1.40, ..robe.0 }, Wear { hat: .Kerchief, hat_dye: CORAL, band: CORAL, glasses: false, hair: SILVER, style: .Short, gilt: false, ..robe.1 }))
+    s.folk[gran.to_u64()].head.all.mu_towel(s.folk[gran.to_u64()].body.head_size(), CORAL)
+    s.stay(gran, v3(-3.42, y, -1.42), 0.80, Doing { act: .Sip, high: 0.30, dye: WHITE }, 12, 4)
+    let help = s.dress(maid(2, CORAL, WHITE, WHITE))
+    s.stay(help, v3(2.00, y, -2.44), -0.12, holding(.Stand, .Linen, CORAL), 10, 4)
+    s.glide(Doing { act: .Duck, dye: YELLOW, side: -1.0 }, [v3(-0.95, y + MU_SEA, -0.94), v3(0.10, y + MU_SEA, -0.88), v3(1.15, y + MU_SEA, -0.94), v3(0.10, y + MU_SEA, -1.00)], 192, 24, 4)
+}
+const MU_SEA: f32 = -0.035
+
+fn Kit.mu_bath(mut k: Kit) {
+    let base = k.put(shift(0.0, MU_BATH, 0.0))
+    let rings: Vec<u32> = [k.mu_pearl(0.995, 0.950, 0.890, 16), k.mu_pearl(0.995, 0.890, 0.815, 16), k.mu_pearl(0.990, 0.800, 0.720, 13), k.mu_pearl(0.980, 0.690, 0.610, 13), k.mu_pearl(0.965, 0.560, 0.500, 10)]
+    let ends: [f32; 5] = [0.20, 0.42, 0.62, 0.81, 1.1]
+    k.cloth(264, 40, 0.0, 0, { _, v => let w = 1.0 - v; let i: u64 = 0; while w > ends[i] { i += 1 }; (rings[i], 0) }, { u, v => mu_shell_at(u, 1.0 - v, 0.985) })
+    k.mu_gilt()
+    for i in 1..11 { k.tube([mu_shell_at(f(i) / 11.0, 0.004 + 0.90 * f(q) / 18.0, 0.978) for q in 0..19], [0.026, 0.0255, 0.025, 0.0245, 0.024, 0.0235, 0.023, 0.022, 0.021, 0.020, 0.019, 0.018, 0.017, 0.016, 0.015, 0.014, 0.013, 0.012, 0.010], 8) }
+    k.sheet(40, 8, { u, v => let a = PI * u; let r = 0.36 * v * (1.0 + 0.10 * (abs(sin(a * 5.5)) - 0.5)); v3(cos(a) * r, 1.10 + sin(a) * r * 0.80, -3.02 + 0.16 * v * v) })
+    k.ball(v3(0.0, 1.13, -2.98), v3(0.060, 0.060, 0.060), 14)
+    let scales = k.stuff(Look { lay: .Scale, w: 0.235, h: 0.205, bevel: 0.012, pale: 1.0, mixed: 0.26, motley: 1.0, rough: 0.0, wash: v3(0.40, 0.84, 0.80), pitch: 10.0, ink: 9, line: 0.8, most: 0.24 })
+    k.look = scales
+    k.dye = 0
+    k.sheet(64, 4, { u, v => let a = PI * u; v3(4.26 * cos(a), 1.10 * v, -3.30 * sin(a)) })
+    let foot: Vec<V3> = [v3(4.26 * cos(PI * f(i) / 60.0), 0.0, -3.30 * sin(PI * f(i) / 60.0)) for i in 0..61]
+    k.look = MARBLE
+    k.sweep(foot, [v2(0.050, 0.0), v2(0.050, 0.10), v2(0.030, 0.12), v2(0.0, 0.12)], v3(0.0, 1.0, 0.0), false)
+    k.sweep(foot, [v2(0.0, 0.94), v2(0.030, 0.95), v2(0.045, 1.00), v2(0.085, 1.03), v2(0.085, 1.075), v2(0.0, 1.10)], v3(0.0, 1.0, 0.0), false)
+    let gold_ = k.stuff(Look { lay: .Scale, w: 0.050, h: 0.040, bevel: 0.004, pale: 1.0, mixed: 0.16, rough: 0.0, wash: v3(1.0, 0.80, 0.36), pitch: 9.0, ink: 16, line: 0.7, most: 0.12 })
+    let coral_ = k.stuff(Look { lay: .Scale, w: 0.044, h: 0.036, bevel: 0.004, pale: 1.0, mixed: 0.16, rough: 0.0, wash: v3(1.0, 0.60, 0.48), pitch: 9.0, ink: 10, line: 0.7, most: 0.12 })
+    for q in [(73.8f32, 0.66f32, 0.50f32, 0u32), (81.8, 0.40, 0.34, 1), (69.6, 0.32, 0.26, 1), (85.0, 0.76, 0.22, 1), (103.6, 0.70, 0.46, 0), (97.2, 0.44, 0.30, 1), (109.6, 0.38, 0.36, 0), (94.6, 0.76, 0.20, 0), (47.4, 0.70, 0.30, 1), (61.0, 0.44, 0.26, 0), (131.8, 0.72, 0.30, 1), (119.6, 0.52, 0.28, 0), (147.5, 0.34, 0.24, 0), (146.0, 0.70, 0.20, 1), (33.5, 0.74, 0.22, 0)] {
+        let a = q.0 * PI / 180.0
+        let b = k.put(shift(4.235 * cos(a), q.1, -3.275 * sin(a)).then(turn_y(std.f32.atan2(-cos(a) / 4.26, sin(a) / 3.30))).then(if q.0 < 90.0 { scale(-1.0, 1.0, 1.0) } else { scale(1.0, 1.0, 1.0) }).then(turn_z(0.16 * sin(q.0))))
+        k.mu_wall_fish(q.2, if q.3 == 0 { gold_ } else { coral_ })
+        k.at = b
+    }
+    for q in [15.0f32, 41.0, 67.0, 113.0, 139.0, 165.0] { let a = q * PI / 180.0; k.mu_column(4.08 * cos(a), -3.12 * sin(a), 1.02, 0.074) }
+    for q in [28.0f32, 54.0, 126.0, 152.0] {
+        let a = q * PI / 180.0
+        let b = k.put(shift(4.23 * cos(a), 0.0, -3.27 * sin(a)).then(turn_y(std.f32.atan2(-cos(a) / 4.26, sin(a) / 3.30))))
+        k.mu_niche(0.36, 1.25)
+        k.at = b
+    }
+    let mosaic = k.stuff(Look { lay: .Rings, w: 0.17, h: 0.135, bevel: 0.008, pale: 1.0, mixed: 0.12, motley: 0.35, rough: 0.0, wash: v3(0.985, 0.955, 0.90), pair: SURF, pitch: 9.0, ink: 9, line: 0.8, most: 0.26 })
+    k.look = mosaic
+    k.dye = 0
+    let up = k.put(turn_x(-PI * 0.5))
+    let pool: Vec<V2> = [v2(q.x, -q.y) for q in mu_pool_edge(0.10)]
+    k.plate([v2(4.6, -0.0), v2(4.6, 3.5), v2(-4.6, 3.5), v2(-4.6, -0.0)], [pool], -0.08, 0.0)
+    k.at = up
+    k.look = MARBLE
+    let rim_: Vec<V3> = [v3(q.x, 0.0, q.y) for q in mu_pool_edge(0.0)]
+    k.sweep(rim_, [v2(0.15, -0.02), v2(0.15, 0.040), v2(0.13, 0.055), v2(0.02, 0.055), v2(0.0, 0.040), v2(0.0, -0.20)], v3(0.0, 1.0, 0.0), true)
+    k.look = k.stuff(Look { lay: .Water, pale: 0.16, rough: 0.05, shine: 0.45, wash: v3(0.24, 0.74, 0.74), pitch: 13.0, ink: 9, edge: 9, line: 0.8 })
+    k.dye = 0
+    k.solid(mu_pool_edge(0.004), MU_SEA - 0.02, MU_SEA)
+    let f_ = k.put(shift(0.0, -0.10, -1.72))
+    k.mu_fountain(MU_SEA + 0.10)
+    k.at = f_
+    for m in [1.0f32, -1.0] { k.pendant(1.28 * m, 2.10, -1.20, 0.42, 1, CREAM, 2.4) }
+    for m in [1.0f32, -1.0] { k.lamp(v3(2.0 * m, 0.80, -0.80), 2.6, 0.10, 5.2, v3(1.0, 0.94, 0.86)) }
+    k.lamp(v3(0.0, 0.70, -0.55), 2.2, 0.10, 5.0, v3(1.0, 0.97, 0.93))
+    for m in [1.0f32, -1.0] { k.lamp(v3(0.92 * m, 0.72, -2.25), 0.75, 0.08, 2.4, v3(1.0, 0.95, 0.84)) }
+    let bench_ = k.put(shift(-3.42, 0.0, -1.42).then(turn_y(0.96)))
+    k.look = MARBLE
+    k.dye = 0
+    k.box(-0.52, 0.225, -0.17, 0.52, 0.275, 0.17)
+    for m in [1.0f32, -1.0] { k.taper(0.36 * m, 0.0, 0.0, 0.17, 0.27, 0.225, 0.12, 0.24) }
+    k.pillow(0.0, 0.274, 0.0, 0.92, 0.32, 0.045, FABRIC, CORAL)
+    k.at = bench_
+    k.look = MARBLE
+    k.dye = 0
+    k.turned(-3.28, 0.0, -0.92, [v2(0.10, 0.0), v2(0.10, 0.02), v2(0.03, 0.05), v2(0.025, 0.26), v2(0.06, 0.29), v2(0.155, 0.30), v2(0.155, 0.325), v2(0.0, 0.325)], 20)
+    let pot = k.put(shift(-3.32, 0.325, -0.94).then(turn_y(-0.5))); k.teapot(0.62, WHITE, CORAL); k.at = pot
+    let glass = k.put(shift(-3.19, 0.325, -0.87)); k.cup(0.60, WHITE, true); k.at = glass
+    let rack = k.put(shift(3.52, 0.0, -1.44).then(turn_y(-0.98)))
+    k.look = PAINTED
+    k.dye = WHITE
+    for m in [1.0f32, -1.0] { k.box(0.43 * m - 0.018, 0.0, -0.15, 0.43 * m + 0.018, 0.83, 0.15); k.ball(v3(0.43 * m, 0.855, 0.0), v3(0.026, 0.026, 0.026), 9) }
+    for y in [0.10f32, 0.41, 0.72] { k.box(-0.43, y - 0.022, -0.15, 0.43, y, 0.15) }
+    for i in 0..5 { k.mu_roll(-0.32 + 0.16 * f(i), 0.10, 0.12, 0.075, 0.24, [CORAL, WHITE, CORAL, BUTTER, CORAL][i]) }
+    for i in 0..4 { k.mu_roll(-0.24 + 0.16 * f(i), 0.243, 0.11, 0.070, 0.22, [WHITE, CORAL, WHITE, CORAL][i]) }
+    for i in 0..5 { k.mu_roll(-0.32 + 0.16 * f(i), 0.41, 0.12, 0.075, 0.24, [WHITE, BUTTER, CORAL, WHITE, CORAL][i]) }
+    k.linen(-0.20, 0.72, 0.0, 0.28, 0.22, 5, [CORAL, WHITE, CORAL])
+    k.linen(0.20, 0.72, 0.0, 0.28, 0.22, 4, [WHITE, BUTTER])
+    k.at = rack
+    for m in [1.0f32, -1.0] {
+        k.look = MARBLE
+        k.dye = 0
+        k.turned(3.72 * m, 0.0, -0.50, [v2(0.085, 0.0), v2(0.085, 0.02), v2(0.035, 0.05), v2(0.040, 0.075), v2(0.105, 0.13), v2(0.130, 0.21), v2(0.115, 0.27), v2(0.145, 0.30), v2(0.0, 0.29)], 20)
+        let u = k.put(shift(3.72 * m, 0.27, -0.50)); k.mu_fern(0.42); k.at = u
+    }
+    k.hamper(-3.02, 0.0, -0.34, 0.12, 0.13, false)
+    k.mu_roll(-3.06, 0.09, -0.24, 0.055, 0.18, CORAL)
+    k.mu_roll(-2.96, 0.10, -0.26, 0.050, 0.17, WHITE)
+    let ship_ = k.put(shift(2.13, MU_SEA, -1.02).then(turn_y(PI + 0.44)))
+    k.mu_toy_ship(0.35, CRIMSON)
+    k.at = ship_
+    for q in [(-0.62f32, -0.78f32), (-0.30, -0.98), (-2.42, -0.92), (0.72, -0.72), (2.62, -0.88), (-1.55, -2.12), (1.62, -2.20), (0.98, -1.88)] {
+        k.look = PAINTED
+        k.dye = ORANGE
+        k.ball(v3(q.0, MU_SEA + 0.012, q.1), v3(0.044, 0.040, 0.044), 12)
+        k.look = LEAF
+        k.dye = GREEN
+        k.leaf(v3(q.0, MU_SEA + 0.050, q.1), v3(0.8, 0.25, 0.3).norm(), v3(-0.2, 1.0, 0.2).norm(), 0.055, 0.030)
+    }
+    for q in [(-0.95f32, -0.72f32), (0.34, -0.86), (1.42, -0.66), (-2.05, -1.72), (2.24, -1.52), (-0.10, -0.62), (1.86, -0.70), (-1.45, -0.62)] { k.look = PETAL; k.dye = CORAL; k.leaf(v3(q.0, MU_SEA + 0.006, q.1), v3(cos(q.0 * 9.0), 0.0, sin(q.0 * 9.0)), v3(0.0, 1.0, 0.0), 0.055, 0.050) }
+    for q in [(-2.2f32, -0.92f32), (-0.55, -1.25), (0.62, -1.45), (1.75, -0.90)] { k.glint(v3(q.0, MU_SEA + 0.004, q.1), 0.20, 2.0, 1) }
+    for q in [(-1.62f32, -2.05f32, 0.70f32, 11u32), (0.66, -2.15, 0.70, 15)] { k.smoke(q.0, MU_SEA + 0.05, q.1, q.2, q.3) }
+    k.look = KERB
+    k.dye = 0
+    k.box(-4.60, -0.16, -0.30, 4.60, -0.012, 0.0)
+    k.box(-4.60, -0.16, 0.0, 4.60, 0.0, 0.04)
+    k.at = base
+}
+
+fn Kit.mu_bath_front(mut k: Kit) {
+    let base = k.put(shift(0.0, MU_BATH, 0.0))
+    let n: u64 = 132
+    let ring: Vec<V2> = []
+    for i in 0..n + 1 { let p = mu_shell_at(f(i) / f(n), 0.0, 1.055); ring.push(v2(p.x, p.y)) }
+    for i in 0..n + 1 { let p = mu_shell_at(1.0 - f(i) / f(n), 0.0, 0.970); ring.push(v2(p.x, p.y)) }
+    k.look = MARBLE
+    k.dye = 0
+    k.plate(ring, [], -0.04, 0.045)
+    for i in 0..n / 2 { let u = (f(i) + 0.5) / f(n / 2); let a = mu_shell_at(u, 0.0, 0.986); let b = mu_shell_at(u, 0.0, 1.036); k.touch([v3(a.x, a.y, 0.047), v3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0.047), v3(b.x, b.y, 0.047)], 1.0, 16, 1, 0.55) }
+    for i in 1..11 { let p = mu_shell_at(f(i) / 11.0, 0.0, 1.010); k.look = PAINTED; k.dye = WHITE; k.ball(v3(p.x, p.y, 0.050), v3(0.050, 0.050, 0.040), 16) }
+    k.mu_gilt()
+    k.tube([mu_shell_at(f(i) / f(n), 0.0, 0.972).add(v3(0.0, 0.0, 0.040)) for i in 0..n + 1], [0.016, 0.016], 6)
+    k.look = MARBLE
+    k.dye = 0
+    for s in [1.0f32, -1.0] {
+        k.box(min(s * 4.16, s * 4.46), 0.0, -0.12, max(s * 4.16, s * 4.46), 1.00, -0.02)
+        k.box(min(s * 4.04, s * 4.52), 0.97, -0.14, max(s * 4.04, s * 4.52), 1.06, 0.05)
+        let e = k.put(shift(s * 4.28, 0.0, 0.0))
+        k.turned(0.0, 0.0, 0.0, [v2(0.190, 0.0), v2(0.190, 0.07), v2(0.150, 0.10), v2(0.160, 0.13), v2(0.120, 0.16), v2(0.105, 0.86), v2(0.125, 0.875), v2(0.115, 0.89), v2(0.165, 0.97), v2(0.0, 0.97)], 18)
+        k.mu_gilt()
+        k.turned(0.0, 0.0, 0.0, [v2(0.123, 0.155), v2(0.134, 0.170), v2(0.123, 0.185)], 18)
+        k.turned(0.0, 0.0, 0.0, [v2(0.108, 0.848), v2(0.134, 0.872), v2(0.120, 0.895)], 18)
+        k.look = MARBLE
+        k.dye = 0
+        k.at = e
+    }
+    k.at = base
+}
+
+fn Kit.mu_blossom(mut k: Kit, x: f32, y: f32, z: f32, r: f32, color: u32, spin: f32) {
+    k.look = PETAL
+    k.dye = color
+    for i in 0..5 {
+        let a = f(i) / 5.0 * TAU + spin
+        let c = v3(x + cos(a) * r * 0.54, y + sin(a) * r * 0.54, z + 0.0012 * f(i))
+        k.flat([v3(c.x + cos(f(q) / 8.0 * TAU) * r * 0.44, c.y + sin(f(q) / 8.0 * TAU) * r * 0.44, c.z) for q in 0..8])
+    }
+    k.dye = AMBER
+    k.flat([v3(x + cos(f(q) / 6.0 * TAU) * r * 0.20, y + sin(f(q) / 6.0 * TAU) * r * 0.20, z + 0.009) for q in 0..6])
+}
+
+fn Kit.mu_bough(mut k: Kit, line: [V2], z: f32, w0: f32, w1: f32) {
+    let b = k.put(shift(0.0, 0.0, z).then(scale(1.0, 1.0, 0.14)))
+    let fine = curve([v3(q.x, q.y, 0.0) for q in line], 3)
+    let n = fine.len()
+    k.look = PAINTED
+    k.dye = UMBER
+    k.tube(fine, [mix(w0, w1, f(i) / f(n - 1)) * (1.0 + 0.16 * sin(f(i) * 2.3)) for i in 0..n], 8)
+    k.at = b
+}
+
+fn Kit.mu_lantern(mut k: Kit, x: f32, top: f32, z: f32, drop: f32, r: f32, paper: u32, power: f32) {
+    k.look = PAINTED
+    k.dye = UMBER
+    k.rod(v3(x, top, z), v3(x, top - drop, z), 0.007, 5)
+    let y = top - drop
+    let h = r * 1.62
+    k.dye = CRIMSON
+    k.turned(x, y - 0.035, z, [v2(0.0, 0.035), v2(r * 0.40, 0.030), v2(r * 0.50, 0.0), v2(r * 0.44, -0.012)], 18)
+    k.turned(x, y - 0.075 - h, z, [v2(r * 0.44, 0.045), v2(r * 0.50, 0.032), v2(r * 0.40, 0.004), v2(0.0, 0.0)], 18)
+    k.look = paper
+    k.dye = 0
+    let body_: Vec<V2> = []
+    for i in 0..15 { let a = (f(i) / 14.0 - 0.5) * PI * 0.80; body_.push(v2(r * (cos(a) * 0.98 + if i % 2 == 0 { 0.02 } else { 0.0 }), h * 0.5 * (1.0 + sin(a) / sin(PI * 0.40)))) }
+    k.turned(x, y - 0.045 - h, z, body_, 26)
+    for i in 1..7 { let a = (f(i) / 7.0 - 0.5) * PI * 0.80; let q = r * (cos(a) + 0.012); let hy = y - 0.045 - h * 0.5 + h * 0.5 * sin(a) / sin(PI * 0.40); k.touch([v3(x + cos(f(j) / 10.0 * PI) * q, hy, z + sin(f(j) / 10.0 * PI) * q) for j in 0..11], 1.1, 10, 1, 0.50) }
+    k.look = PAINTED
+    k.dye = CRIMSON
+    k.rod(v3(x, y - 0.07 - h, z), v3(x, y - 0.115 - h, z), 0.008, 5)
+    k.turned(x, y - 0.24 - h, z, [v2(0.0, 0.0), v2(0.030, 0.0), v2(0.022, 0.09), v2(0.012, 0.13), v2(0.0, 0.13)], 9)
+    k.lamp(v3(x, y - 0.045 - h * 0.5, z), power, r, 4.2, v3(1.0, 0.80, 0.52))
+}
+
+fn Kit.mu_cage(mut k: Kit, s: f32) {
+    let was = k.put(scale(s, s, s))
+    k.look = PAINTED
+    k.dye = CRIMSON
+    k.lathe([v2(0.0, 0.0), v2(0.36, 0.0), v2(0.38, 0.02), v2(0.38, 0.055), v2(0.35, 0.07), v2(0.0, 0.07)], 26)
+    k.mu_gilt()
+    let n: u64 = 16
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        k.tube([v3(cos(a) * 0.335, 0.06, sin(a) * 0.335), v3(cos(a) * 0.335, 0.58, sin(a) * 0.335), v3(cos(a) * 0.305, 0.72, sin(a) * 0.305), v3(cos(a) * 0.215, 0.83, sin(a) * 0.215), v3(cos(a) * 0.095, 0.895, sin(a) * 0.095), v3(0.0, 0.915, 0.0)], [0.0085, 0.0085], 4)
+    }
+    for y in [0.32f32, 0.58] { k.tube([v3(cos(f(i) / 28.0 * TAU) * 0.338, y, sin(f(i) / 28.0 * TAU) * 0.338) for i in 0..29], [0.012, 0.012], 5) }
+    k.tube([v3(0.055 * sin(f(i) / 12.0 * TAU), 0.965 + 0.055 * cos(f(i) / 12.0 * TAU), 0.0) for i in 0..13], [0.012, 0.012], 5)
+    k.look = WOOD
+    k.dye = OCHRE
+    k.rod(v3(-0.30, 0.27, 0.0), v3(0.30, 0.27, 0.0), 0.014, 6)
+    k.at = was
+}
+
+fn Kit.mu_canary(mut k: Kit, color: u32, up: f32) {
+    k.look = FABRIC
+    k.dye = color
+    k.ball(v3(0.0, 0.034, 0.0), v3(0.038, 0.030, 0.026), 11)
+    k.ball(v3(0.030, 0.064 + 0.006 * up, 0.0), v3(0.022, 0.022, 0.020), 11)
+    k.tube([v3(-0.030, 0.034, 0.0), v3(-0.062, 0.026 - 0.004 * up, 0.0), v3(-0.086, 0.018 - 0.008 * up, 0.0)], [0.014, 0.010, 0.006], 7)
+    k.dye = OCHRE
+    for m in [1.0f32, -1.0] { k.ball(v3(-0.008, 0.036, 0.021 * m), v3(0.028, 0.017, 0.010), 8) }
+    k.look = PETAL
+    k.dye = ORANGE
+    k.tube([v3(0.050, 0.064 + 0.006 * up, 0.0), v3(0.066, 0.062 + 0.009 * up, 0.0)], [0.008, 0.002], 6)
+    for m in [1.0f32, -1.0] { k.rod(v3(0.004, 0.0, 0.008 * m), v3(0.004, 0.012, 0.008 * m), 0.003, 4) }
+    k.touch([v3(0.036, 0.069 + 0.006 * up, 0.018), v3(0.038, 0.068 + 0.006 * up, 0.018), v3(0.040, 0.067 + 0.006 * up, 0.018)], 2.6, 0, 1, 1.0)
+}
+
+fn Kit.mu_samovar(mut k: Kit, s: f32) {
+    let was = k.put(scale(s, s, s))
+    k.look = GOLD
+    k.dye = 0
+    for i in 0..4 { let a = (f(i) + 0.5) / 4.0 * TAU; k.ball(v3(cos(a) * 0.155, 0.025, sin(a) * 0.155), v3(0.034, 0.028, 0.034), 9) }
+    k.lathe([v2(0.0, 0.04), v2(0.19, 0.04), v2(0.20, 0.07), v2(0.15, 0.10), v2(0.10, 0.14), v2(0.085, 0.19), v2(0.12, 0.23), v2(0.20, 0.30), v2(0.255, 0.42), v2(0.265, 0.55), v2(0.245, 0.66), v2(0.265, 0.69), v2(0.265, 0.72), v2(0.225, 0.74), v2(0.12, 0.80), v2(0.10, 0.84), v2(0.10, 0.90), v2(0.145, 0.93), v2(0.145, 0.955), v2(0.0, 0.955)], 30)
+    for m in [1.0f32, -1.0] { k.tube(curve([v3(0.25 * m, 0.60, 0.0), v3(0.33 * m, 0.63, 0.0), v3(0.36 * m, 0.55, 0.0), v3(0.33 * m, 0.46, 0.0), v3(0.255 * m, 0.46, 0.0)], 3), [0.016, 0.016], 7) }
+    k.tube([v3(0.0, 0.34, 0.20), v3(0.0, 0.33, 0.33), v3(0.0, 0.27, 0.35)], [0.026, 0.020, 0.014], 8)
+    k.rod(v3(0.0, 0.35, 0.30), v3(0.0, 0.41, 0.30), 0.010, 6)
+    k.box(-0.035, 0.405, 0.290, 0.035, 0.420, 0.310)
+    for i in 0..9 { let a = 0.20 + f(i) / 8.0 * (PI - 0.40); k.touch([v3(cos(a) * 0.205, 0.30, sin(a) * 0.205), v3(cos(a) * 0.262, 0.42, sin(a) * 0.262), v3(cos(a) * 0.270, 0.55, sin(a) * 0.270), v3(cos(a) * 0.250, 0.655, sin(a) * 0.250)], 1.0, 16, 1, 0.55) }
+    let pot = k.put(shift(0.0, 0.955, 0.0).then(turn_y(-0.35)))
+    k.teapot(1.25, WHITE, CRIMSON)
+    k.at = pot
+    k.at = was
+}
+
+fn Kit.mu_pine_pad(mut k: Kit, c: V3, r: f32) {
+    k.look = LEAF
+    k.dye = DEEP_GREEN
+    k.ball(c.add(v3(0.0, -0.010, 0.0)), v3(r * 0.86, r * 0.30, r * 0.62), 12)
+    for i in 0..46 {
+        let t = (f(i) + 0.5) / 46.0
+        let e = t * 1.62
+        let a = f(i) * 2.39996
+        let out = v3(sin(e) * cos(a), cos(e) * 0.80 + 0.10, sin(e) * sin(a) * 0.8)
+        let p = c.add(v3(sin(e) * cos(a) * r * 0.80, cos(e) * r * 0.27, sin(e) * sin(a) * r * 0.58))
+        k.dye = if i % 5 == 0 { SAGE } else if i % 2 == 0 { GREEN } else { DEEP_GREEN }
+        let way = out.norm()
+        let side = v3(-sin(a), 0.0, cos(a))
+        k.leaf(p, way, side.cross(way).norm(), r * 0.44, r * 0.10)
+    }
+}
+
+fn Kit.mu_bonsai(mut k: Kit, s: f32) {
+    let was = k.put(scale(s, s, s))
+    k.look = CHINA
+    k.dye = COBALT
+    k.solid([v2(0.30, 0.20), v2(-0.30, 0.20), v2(-0.30, -0.20), v2(0.30, -0.20)], 0.035, 0.17)
+    k.solid([v2(0.33, 0.23), v2(-0.33, 0.23), v2(-0.33, -0.23), v2(0.33, -0.23)], 0.155, 0.185)
+    for m in [1.0f32, -1.0] { k.box(0.24 * m - 0.05, 0.0, -0.18, 0.24 * m + 0.05, 0.04, 0.18) }
+    k.look = LEAF
+    k.dye = MOSS
+    k.ball(v3(0.0, 0.180, 0.0), v3(0.27, 0.035, 0.17), 14)
+    k.look = BARK
+    k.dye = 0
+    k.tube(curve([v3(-0.06, 0.18, 0.0), v3(-0.10, 0.30, 0.01), v3(0.05, 0.42, 0.02), v3(0.12, 0.54, 0.0), v3(0.00, 0.66, -0.02), v3(-0.03, 0.78, 0.0)], 4), [0.075, 0.062, 0.055, 0.052, 0.050, 0.048, 0.046, 0.044, 0.042, 0.040, 0.038, 0.036, 0.034, 0.032, 0.030, 0.028, 0.025, 0.022, 0.019, 0.016, 0.012], 10)
+    for m in [1.0f32, -1.0] { k.tube([v3(-0.06, 0.22, 0.0), v3(-0.06 + 0.09 * m, 0.190, 0.05), v3(-0.06 + 0.16 * m, 0.175, 0.08)], [0.034, 0.024, 0.010], 7) }
+    k.tube(curve([v3(0.04, 0.42, 0.02), v3(-0.12, 0.48, 0.05), v3(-0.30, 0.46, 0.05), v3(-0.42, 0.50, 0.04)], 3), [0.026, 0.024, 0.022, 0.020, 0.018, 0.016, 0.014, 0.012, 0.010, 0.008], 7)
+    k.tube(curve([v3(0.12, 0.54, 0.0), v3(0.26, 0.56, 0.05), v3(0.42, 0.60, 0.03)], 3), [0.024, 0.021, 0.018, 0.015, 0.012, 0.009, 0.007], 7)
+    k.mu_pine_pad(v3(-0.36, 0.53, 0.05), 0.20)
+    k.mu_pine_pad(v3(0.40, 0.64, 0.04), 0.21)
+    k.mu_pine_pad(v3(-0.14, 0.72, 0.06), 0.18)
+    k.mu_pine_pad(v3(0.12, 0.80, -0.03), 0.17)
+    k.mu_pine_pad(v3(-0.03, 0.91, 0.02), 0.16)
+    k.at = was
+}
+
+fn Kit.mu_caddy(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, color: u32, band: u32) {
+    k.look = CHINA
+    k.dye = color
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.66, 0.0), v2(r * 0.72, h * 0.06), v2(r * 0.96, h * 0.34), v2(r, h * 0.52), v2(r * 0.86, h * 0.70), v2(r * 0.52, h * 0.78)], 18)
+    k.dye = band
+    k.turned(x, y + h * 0.765, z, [v2(r * 0.62, 0.0), v2(r * 0.64, h * 0.10), v2(r * 0.40, h * 0.17), v2(0.0, h * 0.18)], 16)
+    k.ball(v3(x, y + h * 0.975, z), v3(r * 0.16, r * 0.16, r * 0.16), 8)
+}
+
+fn Kit.mu_slippers(mut k: Kit, color: u32) {
+    for m in [1.0f32, -1.0] {
+        k.look = PAINTED
+        k.dye = SAND
+        k.solid([v2(0.052 * m + 0.034 * cos(f(i) / 14.0 * TAU), 0.095 * sin(f(i) / 14.0 * TAU)) for i in 0..14], 0.0, 0.018)
+        k.look = FABRIC
+        k.dye = color
+        k.sheet(10, 6, { u, v => let a = u * PI; v3(0.052 * m + 0.036 * cos(a), 0.016 + 0.034 * sin(a) * (1.0 - v * 0.35), 0.0 + 0.085 * v) })
+    }
+}
+
+fn Kit.mu_tea(mut k: Kit) {
+    let base = k.put(shift(0.0, MU_TEA, 0.0))
+    let tall = MU_TEA_TOP - MU_TEA
+    let back = -MU_DEEP
+    let l = -MU_HALF
+    let r = MU_HALF
+    let jade = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.42, 0.76, 0.60), pitch: 12.5, ink: 6, edge: 6, line: 0.70, tinted: true, most: 0.12 })
+    let lacquer = CRIMSON
+    k.look = jade
+    k.dye = 0
+    k.shell(l, r, 0.0, tall, MU_DEEP, false)
+    let moon = hole(0.0, 0.70, 1.52, 1.52, .Circle)
+    k.wall(l - 0.06, 0.0, r + 0.06, tall, back, 0.16, [moon])
+    k.sash(0.0, 0.70, 1.52, 1.52, back, .Circle, 1, 1, lacquer, 0, 5)
+    k.look = PAINTED
+    k.dye = lacquer
+    for m in [1.0f32, -1.0] { k.box(0.27 * m - 0.013, 0.75, back - 0.10, 0.27 * m + 0.013, 2.17, back - 0.07); k.box(0.27 * m, 1.46 - 0.013, back - 0.10, 0.75 * m, 1.46 + 0.013, back - 0.072) }
+    k.floorboards(l, r, 0.0, back, 0.0, NUT)
+    k.ceiling(l, r, tall, MU_DEEP, BOARDS, NUT)
+
+    let z = back + 0.010
+    k.mu_bough([v2(1.62, 0.02), v2(1.46, 0.45), v2(1.66, 0.92), v2(1.40, 1.36), v2(1.46, 1.84), v2(1.08, 2.24), v2(0.42, 2.42), v2(-0.30, 2.36), v2(-1.02, 2.46), v2(-1.70, 2.22), v2(-2.36, 2.36), v2(-3.02, 2.08), v2(-3.62, 2.18), v2(-4.10, 1.94)], z, 0.088, 0.014)
+    k.mu_bough([v2(1.62, 0.98), v2(2.02, 1.40), v2(2.46, 1.34), v2(2.86, 1.72), v2(3.42, 1.70), v2(3.84, 2.04), v2(4.32, 2.02)], z, 0.050, 0.010)
+    let shoots: Vec<(V2, V2, V2)> = [(v2(1.44, 1.70), v2(1.86, 2.02), v2(2.10, 2.44)), (v2(2.42, 1.34), v2(2.70, 1.06), v2(3.14, 1.10)), (v2(2.82, 1.70), v2(2.86, 2.06), v2(3.16, 2.36)), (v2(3.40, 1.70), v2(3.72, 1.48), v2(4.12, 1.52)), (v2(1.50, 0.62), v2(1.96, 0.76), v2(2.30, 1.02)), (v2(0.42, 2.42), v2(0.10, 2.56), v2(-0.20, 2.62)),
+        (v2(-1.02, 2.46), v2(-1.24, 2.08), v2(-1.22, 1.66)), (v2(-1.70, 2.22), v2(-1.92, 1.84), v2(-1.80, 1.46)), (v2(-2.36, 2.36), v2(-2.70, 2.52), v2(-3.10, 2.52)), (v2(-2.62, 2.22), v2(-2.66, 1.86), v2(-2.44, 1.56)), (v2(-3.02, 2.08), v2(-3.26, 1.74), v2(-3.16, 1.36)), (v2(-3.62, 2.18), v2(-3.92, 1.76), v2(-3.86, 1.40))]
+    for q in shoots { k.mu_bough([q.0, q.1, q.2], z, 0.026, 0.006) }
+    let blooms: Vec<(f32, f32, f32)> = [(1.80, 2.08, 1.0), (1.98, 2.24, 0.8), (2.10, 2.46, 0.7), (1.62, 1.92, 0.7), (2.66, 1.12, 0.9), (2.92, 1.05, 1.1), (3.16, 1.13, 0.7), (2.84, 1.92, 1.0), (2.96, 2.16, 0.8), (3.16, 2.38, 1.0), (3.60, 1.60, 0.8), (3.88, 1.46, 1.1), (4.12, 1.55, 0.7), (3.52, 1.80, 1.1), (3.84, 2.10, 0.9), (4.20, 2.06, 1.1), (2.22, 1.44, 0.8), (1.96, 0.80, 0.9), (2.20, 0.94, 0.7),
+        (0.76, 2.40, 1.1), (0.50, 2.52, 0.7), (0.16, 2.50, 0.9), (-0.18, 2.60, 0.8), (-0.56, 2.44, 1.1), (-0.82, 2.36, 0.7), (-1.18, 2.24, 0.9), (-1.26, 1.94, 1.1), (-1.20, 1.66, 0.7), (-1.46, 2.42, 0.9), (-1.86, 1.96, 1.0), (-1.84, 1.68, 1.1), (-1.80, 1.44, 0.6), (-2.10, 2.36, 1.1), (-2.66, 2.02, 1.0), (-2.56, 1.76, 0.8), (-2.42, 1.54, 0.7), (-2.72, 2.54, 0.9), (-3.02, 2.50, 1.1), (-3.18, 1.88, 1.1), (-3.24, 1.62, 0.8), (-3.14, 1.38, 1.0), (-3.40, 2.18, 0.9), (-3.80, 1.98, 1.1), (-3.92, 1.72, 0.8), (-3.86, 1.42, 1.0), (-4.12, 1.98, 0.8)]
+    for i in 0..blooms.len() { let q = blooms[i]; k.mu_blossom(q.0, q.1, z + 0.014, 0.100 * q.2, [WHITE, PINK, WHITE, ROSE, WHITE][i % 5], f(i) * 1.7) }
+    k.look = PAINTED
+    k.dye = lacquer
+    for x in [-2.90f32, -1.34, 1.34, 2.90] { k.box(x - 0.026, 0.0, back, x + 0.026, tall, back + 0.045) }
+    for e in [-1.34f32, 1.34] { k.box(min(e, e * 3.3), 0.560, back, max(e, e * 3.3), 0.605, back + 0.050) }
+    k.box(l, 0.0, back, r, 0.075, back + 0.040)
+    for m in [1.0f32, -1.0] { let x = r * m; k.box(min(x, x - 0.045 * m), 0.560, back, max(x, x - 0.045 * m), 0.605, -0.02); k.box(min(x, x - 0.035 * m), 0.0, back, max(x, x - 0.035 * m), 0.075, -0.02); k.box(min(x, x - 0.045 * m), 0.0, -1.72, max(x, x - 0.045 * m), tall, -1.67) }
+
+    let straw = k.stuff(Look { lay: .Herring, w: 0.200, h: 0.050, bevel: 0.004, pale: 1.0, mixed: 0.20, rough: 0.0, wash: v3(0.96, 0.88, 0.58), pitch: 9.0, ink: 16, line: 0.8, most: 0.20 })
+    k.look = PAINTED
+    k.dye = lacquer
+    k.box(l + 0.01, 0.115, back + 0.01, -1.40, 0.155, -0.86)
+    k.look = BOARDS
+    k.dye = NUT
+    k.box(l + 0.02, 0.0, back + 0.02, -1.43, 0.115, -0.90)
+    for i in 0..3 { for j in 0..2 {
+        let x0 = l + 0.03 + 0.985 * f(i)
+        let z0 = back + 0.03 + 1.245 * f(j)
+        k.look = straw
+        k.dye = 0
+        k.box(x0, 0.150, z0, x0 + 0.975, 0.176, z0 + 1.235)
+        k.look = FABRIC
+        k.dye = DEEP_GREEN
+        for e in [0.0f32, 0.930] { k.box(x0 + e, 0.152, z0, x0 + e + 0.045, 0.180, z0 + 1.235) }
+    } }
+    let t = k.put(shift(-2.88, 0.176, -1.96))
+    k.look = PAINTED
+    k.dye = lacquer
+    k.box(-0.40, 0.205, -0.27, 0.40, 0.235, 0.27)
+    k.box(-0.36, 0.170, -0.23, 0.36, 0.205, 0.23)
+    for m in [1.0f32, -1.0] { for n in [1.0f32, -1.0] { k.tube([v3(0.33 * m, 0.19, 0.20 * n), v3(0.36 * m, 0.11, 0.23 * n), v3(0.32 * m, 0.03, 0.19 * n), v3(0.35 * m, 0.0, 0.22 * n)], [0.030, 0.026, 0.020, 0.026], 7) } }
+    let q1 = k.put(shift(0.03, 0.235, -0.06).then(turn_y(0.5))); k.teapot(0.95, WHITE, COBALT); k.at = q1
+    for q in [(-0.22f32, 0.08f32), (0.24, 0.10)] { let c = k.put(shift(q.0, 0.235, q.1)); k.cup(0.85, WHITE, true); k.at = c }
+    let q2 = k.put(shift(0.0, 0.235, 0.16)); k.sweet(5, 0.085, ROSE, 0.03); k.at = q2
+    k.at = t
+    k.pillow(-3.62, 0.176, -1.90, 0.50, 0.50, 0.060, FABRIC, MUSTARD)
+    k.pillow(-2.13, 0.176, -1.94, 0.50, 0.50, 0.060, FABRIC, MUSTARD)
+    k.pillow(-2.13, 0.232, -1.94, 0.46, 0.46, 0.060, FABRIC, ROSE)
+    k.pillow(-2.88, 0.176, -2.78, 0.50, 0.50, 0.060, FABRIC, WHITE)
+    for q in [(-3.02f32, -0.60f32, CRIMSON, 0.1f32), (-2.66, -0.63, NAVY, -0.15)] { let c = k.put(shift(q.0, 0.0, q.1).then(turn_y(PI + q.3))); k.mu_slippers(q.2); k.at = c }
+
+    k.look = PAINTED
+    k.dye = UMBER
+    k.box(-1.16, 0.0, -2.36, 1.16, 0.545, -1.98)
+    for i in 0..4 { let x = -1.12 + 0.56 * f(i); k.raised(x + 0.02, 0.06, x + 0.54, 0.50, -1.98, 0.016, 0.024) }
+    k.look = PAINTED
+    k.dye = lacquer
+    k.box(-1.22, 0.545, -2.42, 1.22, 0.585, -1.92)
+    k.look = FABRIC
+    k.dye = CREAM
+    k.sheet(12, 10, { u, v => let d = v * 0.86; let hang = max(d - 0.50, 0.0); v3(mix(-0.30, 0.30, u) + 0.004 * sin(v * 9.0), 0.589 - hang + 0.0 * u, mix(-2.42, -1.905, min(d / 0.50, 1.0)) + 0.012 * sin(u * 14.0) * step(0.0, 0.2, hang) + 0.010 * step(0.0, 0.05, hang)) })
+    k.mu_blossom(0.0, 0.40, -1.878, 0.085, CRIMSON, 0.31)
+    let sam = k.put(shift(0.80, 0.585, -2.16)); k.mu_samovar(0.66); k.at = sam
+    k.smoke(0.84, 1.36, -2.16, 0.46, 21)
+    k.cup_row(-1.10, -0.46, 0.585, -2.24, 0.95, [WHITE, CORAL, WHITE, JADE], false)
+    let tray = k.put(shift(-0.74, 0.585, -2.05))
+    k.look = PAINTED
+    k.dye = UMBER
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.16, 0.0), v2(0.175, 0.022), v2(0.165, 0.024), v2(0.155, 0.008), v2(0.0, 0.008)], 24)
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.5; let c = k.put(shift(cos(a) * 0.080, 0.008, sin(a) * 0.080)); k.cup(0.75, WHITE, true); k.at = c }
+    k.at = tray
+    let catch_ = k.put(shift(-0.055, 0.589, -2.325)); k.cup(1.0, WHITE, true); k.at = catch_
+
+    k.parlor_table(2.42, -1.62, 0.46, 0.50, WALNUT, 0.09, FABRIC, CREAM)
+    for q in [(3.10f32, -1.52f32, -1.70f32), (1.86, -2.12, 0.90)] { let c = k.put(shift(q.0, 0.0, q.1).then(turn_y(q.2))); k.spindle_chair(CRIMSON, MUSTARD); k.at = c }
+    let cage = k.put(shift(2.30, 0.505, -1.70)); k.mu_cage(0.52); k.at = cage
+    let cup2 = k.put(shift(2.66, 0.505, -1.46)); k.cup(0.9, WHITE, true); k.at = cup2
+    let side = k.put(shift(r, 0.0, -2.42).then(turn_y(-PI * 0.5)))
+    let boards_ = k.shelves(-0.80, 0.66, 0.66, 2.10, 0.0, 0.26, 4, CRIMSON)
+    for i in 0..3 {
+        for j in 0..5 {
+            if i == 1 && j == 3 { continue }
+            let n = (i * 7 + j * 3) % 5
+            k.mu_caddy(-0.61 + 0.290 * f(j), boards_[i], 0.130, 0.112 + 0.010 * f(n % 2), [0.26f32, 0.31, 0.25, 0.30, 0.28][n], [BUTTER, TEAL, WHITE, SKYBLUE, CREAM][n], [CRIMSON, OCHRE, CRIMSON, BUTTER, TEAL][n])
+        }
+    }
+    k.at = side
+    let jar_ = k.put(shift(-3.92, 0.0, -0.44))
+    k.look = CHINA
+    k.dye = WHITE
+    k.turned(0.0, 0.0, 0.0, [v2(0.085, 0.0), v2(0.095, 0.02), v2(0.135, 0.14), v2(0.150, 0.24), v2(0.130, 0.34), v2(0.070, 0.41), v2(0.062, 0.45), v2(0.082, 0.48), v2(0.0, 0.46)], 24)
+    k.dye = COBALT
+    for q in [(0.040f32, 0.106f32), (0.395, 0.083), (0.470, 0.082)] { k.turned(0.0, q.0, 0.0, [v2(q.1 - 0.004, 0.0), v2(q.1 + 0.003, 0.010), v2(q.1 - 0.006, 0.020)], 24) }
+    for i in 0..6 { let a = (f(i) + 0.5) / 6.0 * PI; k.touch(curve([v3(cos(a - 0.20) * 0.150, 0.16, sin(a - 0.20) * 0.150), v3(cos(a) * 0.158, 0.27, sin(a) * 0.158), v3(cos(a + 0.18) * 0.142, 0.33, sin(a + 0.18) * 0.142)], 3), 2.0, 17, 1, 0.9) }
+    let twigs: Vec<Vec<V3>> = [[v3(0.0, 0.42, 0.0), v3(-0.03, 0.66, 0.02), v3(0.06, 0.88, 0.02), v3(0.02, 1.10, 0.0), v3(0.12, 1.34, -0.02)], [v3(0.01, 0.42, 0.0), v3(0.12, 0.64, 0.03), v3(0.16, 0.82, 0.05), v3(0.32, 0.96, 0.06), v3(0.36, 1.12, 0.05)], [v3(-0.01, 0.42, 0.0), v3(-0.12, 0.62, -0.02), v3(-0.12, 0.80, 0.0), v3(-0.23, 0.98, 0.02), v3(-0.20, 1.16, 0.0)]]
+    for q in 0..3 {
+        k.look = BARK
+        k.dye = 0
+        k.tube(twigs[q], [0.014, 0.012, 0.010, 0.007, 0.004], 6)
+        for i in 1..5 { for n in 0..3 {
+            let a = twigs[q][i - 1]
+            let c = a.lerp(twigs[q][i], 0.28 + 0.34 * f(n))
+            if i == 1 && n == 0 { continue }
+            let out = v3(sin(f(q * 7 + i * 3 + n) * 2.4), 0.35, 0.85).norm()
+            k.bloom(c.go(out, 0.018), out, 0.082, [PINK, ROSE, PINK][n], AMBER, 5)
+        } }
+    }
+    k.at = jar_
+    k.petals(v3(-3.72, 0.0, -0.52), 0.34, 1.10, 5, [PINK, ROSE])
+    let stand_ = k.put(shift(3.72, 0.0, -0.66))
+    k.look = PAINTED
+    k.dye = lacquer
+    k.box(-0.28, 0.375, -0.21, 0.28, 0.405, 0.21)
+    k.box(-0.25, 0.335, -0.18, 0.25, 0.375, 0.18)
+    for m in [1.0f32, -1.0] { for n in [1.0f32, -1.0] { k.tube([v3(0.22 * m, 0.35, 0.15 * n), v3(0.245 * m, 0.22, 0.17 * n), v3(0.20 * m, 0.07, 0.13 * n), v3(0.235 * m, 0.0, 0.16 * n)], [0.026, 0.022, 0.018, 0.024], 7) } }
+    let tree_ = k.put(shift(0.0, 0.405, 0.0))
+    k.mu_bonsai(0.80)
+    k.at = tree_
+    k.at = stand_
+    let paper = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(1.0, 0.93, 0.74), lined: false, ink: 10, edge: 10, line: 0.7 })
+    let rosy = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(1.0, 0.70, 0.56), lined: false, ink: 10, edge: 10, line: 0.7 })
+    k.mu_lantern(-3.50, tall, -1.30, 0.30, 0.17, paper, 2.6)
+    k.mu_lantern(-2.34, tall, -1.25, 0.20, 0.14, rosy, 1.9)
+    k.mu_lantern(-1.40, tall, -1.75, 0.36, 0.15, paper, 1.6)
+    k.mu_lantern(1.62, tall, -1.35, 0.26, 0.16, paper, 1.6)
+    k.mu_lantern(3.02, tall, -1.30, 0.34, 0.17, rosy, 1.6)
+    k.look = PAINTED
+    k.dye = lacquer
+    k.box(l, tall - 0.045, -0.115, r, tall, -0.045)
+    k.box(l, tall - 0.235, -0.110, r, tall - 0.200, -0.050)
+    for i in 0..41 { let x = l + 0.02 + (r - l - 0.04) * f(i) / 40.0; k.box(x - 0.009, tall - 0.205, -0.095, x + 0.009, tall - 0.04, -0.065) }
+    k.box(l, tall - 0.128, -0.092, r, tall - 0.112, -0.068)
+    for m in [1.0f32, -1.0] {
+        k.box(min(r * m, (r - 0.06) * m), 0.0, -0.115, max(r * m, (r - 0.06) * m), tall, -0.045)
+        k.tube(curve([v3((r - 0.05) * m, tall - 0.86, -0.08), v3((r - 0.09) * m, tall - 0.56, -0.08), v3((r - 0.26) * m, tall - 0.34, -0.08), v3((r - 0.72) * m, tall - 0.22, -0.08)], 4), [0.019, 0.019], 7)
+        k.tube([v3((r - 0.05) * m, tall - 0.50, -0.08), v3((r - 0.17) * m, tall - 0.42, -0.08)], [0.012, 0.012], 6)
+        k.tube([v3((r - 0.38) * m, tall - 0.22, -0.08), v3((r - 0.31) * m, tall - 0.31, -0.08)], [0.012, 0.012], 6)
+    }
+    k.at = base
+}
+
+fn Kit.mu_canary_at(mut k: Kit, t: f32) {
+    let g = 0.5 - 0.5 * cos(t * TAU)
+    let hop = abs(sin(t * TAU * 3.0)) * step(0.02, 0.10, t) * step(0.98, 0.90, t)
+    k.at = shift(2.30 - 0.075 + 0.150 * step(0.15, 0.85, g), MU_TEA + 0.505 + 0.52 * 0.285 + 0.022 * hop * step(0.03, 0.20, g) * step(0.97, 0.80, g), -1.70).then(turn_y(if t < 0.5 { 0.35 } else { PI - 0.35 }))
+    k.mu_canary(YELLOW, sin(t * TAU * 4.0))
+}
+
+fn mu_tea_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MU_TEA
+    let sage = scholar(2, NAVY, CREAM)
+    let master = s.dress((sage.0, Wear { band: CRIMSON, beard: .Full, ..sage.1 }))
+    s.stay(master, v3(-0.13, y, -2.555), 0.0, Doing { act: .Pour, far: 0.640, dye: RUBY }, 12, 4)
+    let mat = y + 0.176
+    let ann = s.dress(lady(8, CORAL, WHITE))
+    s.stay(ann, v3(-3.62, mat, -1.94), 1.00, Doing { act: .Talk, high: 0.075, side: 1.0 }, 12, 4)
+    let bea = s.dress(lady(5, BUTTER, CRIMSON))
+    s.stay(bea, v3(-2.12, mat, -1.94), -0.95, Doing { act: .Sip, high: 0.130, dye: WHITE }, 12, 4)
+    let tim = s.dress(boy(5, WHITE, TEAL))
+    s.stay(tim, v3(-2.88, mat, -2.80), 0.05, Doing { act: .Eat, high: 0.075, far: 0.24, dye: ROSE }, 12, 3)
+    let old = s.dress(grandpa(1, MUSTARD, UMBER))
+    s.stay(old, v3(3.10, y, -1.52), -1.15, Doing { act: .Talk, high: 0.29, side: -1.0 }, 12, 4)
+    let kit_ = s.dress(aproned(girl(3, CRIMSON, WHITE), WHITE))
+    s.stay(kit_, v3(1.44, y, -1.02), 0.62, holding(.Stand, .Cake, ROSE), 10, 4)
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 0.62, dye: CHESTNUT, side: -1.0 }, v3(0.86, y, -0.62), 0.75, 8, 3)
+}

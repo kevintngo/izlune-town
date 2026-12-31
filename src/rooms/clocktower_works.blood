@@ -1,0 +1,516 @@
+namespace town
+
+const CT_FACE: V3 = V3 { x: 0.0, y: 8.40, z: -3.375 }
+const CT_FACE_R: f32 = 1.24
+const CT_TOOTH: f32 = 0.0345
+const CT_TRAIN: f32 = -1.78
+
+fn ct_teeth(t: f32) -> f32 {
+    let n: f32 = 0.0
+    for a in [0.055f32, 0.555] { let u = min(max((t - a) / 0.095, 0.0), 1.0); n += 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u) + 0.10 * sin(u * PI) * step(0.3, 0.7, u) }
+    n * 1.5
+}
+fn ct_next(a: MkWheel, teeth: f32, way: f32) -> MkWheel { let r = (a.teeth + teeth) * CT_TOOTH * 0.5; MkWheel { x: a.x + cos(way) * r, y: a.y + sin(way) * r, teeth } }
+
+fn ct_wheels() -> Vec<MkWheel> {
+    let a = MkWheel { x: 0.0, y: CT_WORKS + 2.06, teeth: 30.0 }
+    let b = ct_next(a, 18.0, PI * 1.13)
+    let c = ct_next(b, 36.0, PI * 1.21)
+    let d = ct_next(c, 12.0, -0.90)
+    [a, b, c, d]
+}
+
+fn ct_cog_line(teeth: f32) -> Vec<V2> {
+    let m = CT_TOOTH
+    let r = teeth * m * 0.5
+    let out: Vec<V2> = []
+    for i in 0..(teeth + 0.5).to_u64() { for q in [(-0.31f32, r - 1.15 * m), (-0.24, r - 0.10 * m), (-0.13, r + 0.90 * m), (0.13, r + 0.90 * m), (0.24, r - 0.10 * m), (0.31, r - 1.15 * m)] {
+        let a = (f(i) + q.0) * TAU / teeth
+        out.push(v2(cos(a) * q.1, sin(a) * q.1))
+    } }
+    out
+}
+
+fn Kit.ct_cog(mut k: Kit, w: MkWheel, z: f32, spokes: u64, metal: u32, trim: u32, turn: f32) {
+    let r = w.teeth * CT_TOOTH * 0.5
+    let b = k.put(shift(w.x, w.y, z).then(turn_z(turn)))
+    let rim = r - CT_TOOTH * 1.15
+    let hub = max(min(r * 0.22, 0.13), 0.055)
+    k.look = metal
+    k.plate(ct_cog_line(w.teeth), mk_spoke_holes(spokes, 0.034, hub + 0.030, rim - 0.050, 0.12 * r), -0.034, 0.034)
+    k.look = trim
+    k.prism_ring(rim - 0.042, rim - 0.014, 0.032, 0.046, 48)
+    k.prism(ring2(0.0, 0.0, hub, 20), 0.032, 0.056)
+    k.look = metal
+    k.prism(ring2(0.0, 0.0, hub * 0.55, 16), 0.054, 0.084)
+    k.at = b
+}
+
+fn Kit.ct_train(mut k: Kit, t: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.dye = 0
+    let w = ct_wheels()
+    let n = ct_teeth(t)
+    let a = -n * TAU / w[0].teeth
+    let b = mk_mesh(w[0], w[1], a)
+    let c = mk_mesh(w[1], w[2], b)
+    k.ct_cog(w[0], CT_TRAIN, 10, CT_BRASS, CT_STEEL, a)
+    k.ct_cog(w[1], CT_TRAIN, 6, CT_STEEL, CT_BRASS, b)
+    k.ct_cog(w[2], CT_TRAIN, 12, CT_BRONZE, CT_BRASS, c)
+    k.ct_cog(w[3], CT_TRAIN, 4, CT_BRASS, CT_STEEL, mk_mesh(w[2], w[3], c))
+    let r: f32 = 0.285
+    let e = k.put(shift(w[0].x, w[0].y, CT_TRAIN + 0.20).then(turn_z(a)))
+    k.look = CT_STEEL
+    let line: Vec<V2> = []
+    for i in 0..10 { let g = f(i) * TAU / 10.0; for q in [(-0.36f32, 0.66f32), (-0.10, 0.72), (0.10, 1.0), (0.17, 0.99), (0.19, 0.70)] { let h = g + q.0 * TAU / 10.0; line.push(v2(cos(h) * r * q.1, sin(h) * r * q.1)) } }
+    k.plate(line, [ring2(cos(f(i) * TAU / 5.0 + 0.3) * r * 0.42, sin(f(i) * TAU / 5.0 + 0.3) * r * 0.42, r * 0.13, 12) for i in 0..5], -0.018, 0.018)
+    k.look = CT_BRASS
+    k.prism(ring2(0.0, 0.0, 0.055, 16), 0.016, 0.050)
+    k.at = e
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_anchor(mut k: Kit, s: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.dye = 0
+    let b = k.put(shift(0.0, CT_PIVOT.y, CT_TRAIN + 0.20).then(turn_z(0.17 * s)))
+    k.look = CT_BRASS
+    let line = curve([v3(-0.36, -0.36, 0.0), v3(-0.33, -0.18, 0.0), v3(-0.19, -0.035, 0.0), v3(0.0, 0.055, 0.0), v3(0.19, -0.035, 0.0), v3(0.33, -0.18, 0.0), v3(0.36, -0.36, 0.0)], 4)
+    let inner = curve([v3(0.30, -0.36, 0.0), v3(0.27, -0.21, 0.0), v3(0.15, -0.095, 0.0), v3(0.0, -0.050, 0.0), v3(-0.15, -0.095, 0.0), v3(-0.27, -0.21, 0.0), v3(-0.30, -0.36, 0.0)], 4)
+    let shape: Vec<V2> = [v2(p.x, p.y) for p in line]
+    shape.push(v2(0.255, -0.395))
+    for p in inner { shape.push(v2(p.x, p.y)) }
+    shape.push(v2(-0.255, -0.395))
+    k.prism(ct_wound(shape), -0.024, 0.024)
+    k.look = CT_STEEL
+    k.prism(ring2(0.0, 0.0, 0.060, 18), 0.022, 0.060)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_star_hand(mut k: Kit, t: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.dye = 0
+    let b = k.put(shift(CT_FACE.x, CT_FACE.y, CT_FACE.z + 0.115).then(turn_z(t * TAU)))
+    k.look = CT_BRASS
+    k.prism(ct_wound([v2(-0.020, -0.24), v2(0.020, -0.24), v2(0.011, 0.86), v2(-0.011, 0.86)]), -0.008, 0.010)
+    k.prism(ct_star(0.125, 5, 0.42).clone(), -0.012, 0.0)
+    let c = k.put(shift(0.0, 0.94, 0.0))
+    k.prism(ct_star(0.140, 5, 0.44), -0.010, 0.020)
+    k.at = c
+    let c = k.put(shift(0.0, -0.27, 0.0))
+    k.prism_ring(0.042, 0.075, -0.010, 0.014, 20)
+    k.at = c
+    k.prism(ring2(0.0, 0.0, 0.062, 18), 0.0, 0.036)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_glass(mut k: Kit) {
+    let r = CT_FACE_R
+    k.dye = 0
+    k.look = CT_CREAMY
+    k.prism_ring(r + 0.02, r + 0.20, -0.02, 0.10, 64)
+    for i in 0..24 { let a = (f(i) + 0.5) / 24.0 * TAU; k.touch([v3(cos(a) * (r + 0.035), sin(a) * (r + 0.035), 0.105), v3(cos(a) * (r + 0.185), sin(a) * (r + 0.185), 0.105)], 1.6, 7, 0, 0.85) }
+    k.look = CT_BRASS
+    k.prism_ring(r - 0.035, r + 0.035, -0.02, 0.130, 64)
+    k.look = CT_MILK
+    k.prism(ring2(0.0, 0.0, r, 64), -0.02, 0.0)
+    k.look = CT_MOON
+    k.prism_ring(0.92, r - 0.03, 0.0, 0.003, 60)
+    k.prism(ring2(0.0, 0.0, 0.32, 32), 0.0, 0.003)
+    k.look = CT_FAIRSKY
+    for q in [(-0.96f32, 0.62f32, 0.050f32), (0.96, 0.90, 0.034)] {
+        let b = k.put(shift(0.0, 0.0, 0.004).then(turn_z(q.0)))
+        k.prism(ct_wound([v2(-q.2, -0.16), v2(q.2, -0.16), v2(q.2 * 0.7, q.1 * 0.66), v2(q.2 * 2.1, q.1 * 0.74), v2(0.0, q.1), v2(-q.2 * 2.1, q.1 * 0.74), v2(-q.2 * 0.7, q.1 * 0.66)]), 0.0, 0.003)
+        k.at = b
+    }
+    for q in [(-0.40f32, 0.345f32, 1.0f32), (-0.60, 0.485, -1.0), (0.10, -1.09, 1.0)] {
+        let b = k.put(shift(q.0, q.1, 0.004).then(scale(q.2, 1.0, 1.0)))
+        k.prism(ct_wound([v2(-0.085, 0.030), v2(-0.020, 0.0), v2(0.035, 0.010), v2(0.060, 0.050), v2(0.062, 0.085), v2(0.090, 0.095), v2(0.062, 0.108), v2(0.045, 0.125), v2(0.022, 0.112), v2(0.010, 0.080), v2(-0.030, 0.062)]), 0.0, 0.003)
+        k.at = b
+    }
+    k.look = CT_STEEL
+    k.prism_ring(0.905, 0.940, 0.0, 0.030, 56)
+    k.prism_ring(0.300, 0.334, 0.0, 0.030, 32)
+    for i in 0..12 {
+        let b = k.put(turn_z(f(i) / 12.0 * TAU))
+        k.box(-0.010, 0.33, 0.0, 0.010, 0.91, 0.022)
+        let w: f32 = if i % 3 == 0 { 0.040 } else { 0.022 }
+        k.prism(ct_wound([v2(-w * 0.55, 0.965), v2(w * 0.55, 0.965), v2(w, 1.175), v2(-w, 1.175)]), 0.0, 0.024)
+        k.at = b
+    }
+    for i in 0..60 { if i % 5 != 0 { let a = f(i) / 60.0 * TAU; k.touch([v3(cos(a) * 1.115, sin(a) * 1.115, 0.004), v3(cos(a) * 1.175, sin(a) * 1.175, 0.004)], 2.2, 8, 0, 0.75) } }
+    k.look = CT_BRASS
+    k.prism(ring2(0.0, 0.0, 0.110, 24), 0.0, 0.060)
+}
+
+fn Kit.ct_dial(mut k: Kit, r: f32, rim: u32, hour: f32) {
+    k.look = CT_BRASS
+    k.dye = 0
+    if rim > 0 { k.look = CT_LACQUER; k.dye = rim }
+    k.prism_ring(r * 0.86, r * 1.10, -0.01, 0.020, 28)
+    k.look = CT_SNOW
+    k.dye = 0
+    k.prism(ring2(0.0, 0.0, r * 0.90, 28), -0.01, 0.004)
+    for i in 0..12 { let a = f(i) / 12.0 * TAU; k.touch([v3(cos(a) * r * 0.70, sin(a) * r * 0.70, 0.008), v3(cos(a) * r * 0.80, sin(a) * r * 0.80, 0.008)], 1.8, 8, 0, 0.9) }
+    let h = PI * 0.5 - hour / 12.0 * TAU
+    let m = PI * 0.5 - ct_part(hour) * TAU
+    k.touch([v3(0.0, 0.0, 0.009), v3(cos(h) * r * 0.42, sin(h) * r * 0.42, 0.009)], 3.0, 8, 0, 1.0)
+    k.touch([v3(0.0, 0.0, 0.010), v3(cos(m) * r * 0.66, sin(m) * r * 0.66, 0.010)], 2.0, 8, 0, 1.0)
+}
+
+fn Kit.ct_works(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    let b = k.put(shift(0.0, CT_WORKS, 0.0))
+    let h = CT_WORKS_TOP - CT_WORKS
+    k.ct_shell(CT_IN, h, CT_SLABS, CT_GRAY, CT_GRAY, CT_LACQUER, true)
+    k.ct_slot(ct_aside(CT_WORKS, 1.0) + 0.05, 0.0, 1.0)
+    k.look = CT_TIMBER
+    k.dye = NUT
+    for x in [-2.35f32, -1.45, -0.50, 0.50, 1.45, 2.35] { k.box(x - 0.075, h - 0.13, -CT_DEEP, x + 0.075, h - 0.001, -0.003) }
+    let e = k.put(shift(CT_FACE.x, CT_FACE.y - CT_WORKS, CT_FACE.z))
+    k.ct_glass()
+    k.at = e
+    let w = ct_wheels()
+    let z = CT_TRAIN - 0.09
+    k.look = CT_STEEL
+    k.dye = 0
+    k.box(-CT_IN, 2.70, z - 0.10, CT_IN, 2.84, z + 0.02)
+    for i in 0..13 { let x = -2.4 + 0.4 * f(i); k.look = CT_BRASS; k.ball(v3(x, 2.77, z + 0.026), v3(0.024, 0.024, 0.014), 8) }
+    k.look = CT_STEEL
+    for q in [(w[0].x, 1.92f32, 2.70f32), (w[1].x, 0.0, 2.70), (w[2].x, 0.0, 2.70)] {
+        k.box(q.0 - 0.052, q.1, z - 0.085, q.0 + 0.052, q.2, z - 0.005)
+        if q.1 == 0.0 { k.box(q.0 - 0.11, 0.0, z - 0.14, q.0 + 0.11, 0.06, z + 0.05) }
+    }
+    k.box(w[2].x - 0.20, 0.34, z - 0.080, w[1].x + 0.20, 0.42, z - 0.010)
+    k.look = CT_BRASS
+    for q in w { k.rod(v3(q.x, q.y - CT_WORKS, z - 0.10), v3(q.x, q.y - CT_WORKS, z + 0.02), 0.055, 14) }
+    k.rod(v3(0.0, w[0].y - CT_WORKS, z), v3(0.0, w[0].y - CT_WORKS, CT_TRAIN + 0.24), 0.026, 10)
+    let y = CT_PIVOT.y - CT_WORKS
+    k.box(-0.085, y + 0.075, z, 0.085, y + 0.125, CT_PIVOT.z + 0.045)
+    for m in [1.0f32, -1.0] { k.box(0.055 * m - 0.020, y - 0.035, CT_PIVOT.z - 0.045, 0.055 * m + 0.020, y + 0.080, CT_PIVOT.z + 0.035) }
+    k.rod(v3(-0.10, y, CT_PIVOT.z), v3(0.10, y, CT_PIVOT.z), 0.022, 10)
+    k.box(-0.060, y + 0.12, z, 0.060, 2.72, z + 0.06)
+    let c = v2(w[2].x, w[2].y - CT_WORKS)
+    let f0 = CT_TRAIN + 0.10
+    k.look = CT_TIMBER
+    k.dye = HONEY
+    k.prism(ring2(c.x, c.y, 0.200, 28), f0, f0 + 0.24)
+    k.look = CT_BRASS
+    k.dye = 0
+    for q in [f0 - 0.012, f0 + 0.24] { k.prism(ring2(c.x, c.y, 0.236, 28), q, q + 0.020) }
+    for i in 0..6 { k.touch([v3(c.x + cos(PI * f(q) / 12.0) * 0.204, c.y + sin(PI * f(q) / 12.0) * 0.204, f0 + 0.03 + 0.035 * f(i)) for q in 0..13], 2.4, 7, 0, 0.9) }
+    k.look = CT_TIMBER
+    k.dye = SAND
+    k.rod(v3(c.x - 0.215, c.y, f0 + 0.10), v3(c.x - 0.215, 2.66, f0 + 0.10), 0.016, 7)
+    k.rod(v3(c.x - 0.555, 2.66, f0 + 0.10), v3(c.x - 0.555, 2.42, f0 + 0.10), 0.016, 7)
+    k.look = CT_BRASS
+    k.dye = 0
+    let e = k.put(shift(c.x - 0.385, 2.66, f0 + 0.10))
+    k.prism(ring2(0.0, 0.0, 0.190, 24), -0.030, 0.030)
+    k.look = CT_STEEL
+    k.prism(ring2(0.0, 0.0, 0.050, 14), -0.060, 0.060)
+    k.at = e
+    k.look = CT_BRASS
+    k.turned(c.x - 0.555, 1.66, f0 + 0.10, [v2(0.0, 0.0), v2(0.100, 0.0), v2(0.135, 0.030), v2(0.135, 0.560), v2(0.110, 0.600), v2(0.050, 0.625), v2(0.030, 0.700), v2(0.020, 0.760), v2(0.0, 0.765)], 26)
+    for y in [1.76f32, 2.16] { k.look = CT_STEEL; k.turned(c.x - 0.555, y, f0 + 0.10, [v2(0.136, -0.018), v2(0.142, 0.0), v2(0.136, 0.018)], 26) }
+    k.look = CT_TIMBER
+    k.dye = CHERRY
+    k.box(c.x - 0.72, 0.0, f0 + 0.10, c.x - 0.30, 0.200, f0 + 0.46)
+    k.dye = HONEY
+    k.box(c.x - 0.75, 0.200, f0 + 0.07, c.x - 0.27, 0.235, f0 + 0.49)
+    k.dye = 0
+    let e = k.put(shift(-2.47, 0.0, -0.62).then(turn_z(0.050)).then(turn_y(0.35)))
+    k.look = CT_STEEL
+    k.prism(ct_wound([v2(-0.052, 0.0), v2(0.052, 0.0), v2(0.022, 1.02), v2(-0.022, 1.02)]), -0.012, 0.012)
+    k.prism(ct_wound([v2(-0.024, 1.22), v2(0.024, 1.22), v2(0.075, 1.32), v2(0.0, 1.76), v2(-0.075, 1.32)]), -0.012, 0.012)
+    let q = k.put(shift(0.0, 1.12, 0.0))
+    k.prism_ring(0.066, 0.118, -0.012, 0.012, 24)
+    k.at = q
+    let q = k.put(shift(0.0, 0.26, 0.0))
+    k.look = CT_BRASS
+    k.prism(ring2(0.0, 0.0, 0.082, 20), -0.016, 0.018)
+    k.at = q
+    k.at = e
+    for i in 0..5 {
+        let z0 = -1.30 - 0.36 * f(i)
+        let s = 0.62 - 0.075 * f(i)
+        let e = k.put(shift(-CT_IN + 0.02, 1.95, z0).then(turn_y(PI * 0.5)))
+        k.look = if i % 2 == 0 { CT_STEEL } else { CT_BRASS }
+        k.box(-0.022, -s, 0.0, 0.022, -0.05, 0.022)
+        k.prism_ring(0.030, 0.062, 0.0, 0.026, 14)
+        let q = k.put(shift(0.0, -s, 0.0))
+        k.prism(ct_wound([v2(-0.075, -0.030), v2(-0.040, -0.105), v2(-0.026, -0.050), v2(0.026, -0.050), v2(0.040, -0.105), v2(0.075, -0.030), v2(0.045, 0.045), v2(-0.045, 0.045)]), 0.0, 0.026)
+        k.at = q
+        k.at = e
+    }
+    let e = k.put(shift(1.62, 0.0, -3.17))
+    k.look = CT_TIMBER
+    k.dye = CHERRY
+    k.box(-0.24, 0.0, -0.18, 0.24, 0.46, 0.15)
+    k.box(-0.175, 0.46, -0.16, 0.175, 1.38, 0.11)
+    k.box(-0.235, 1.38, -0.18, 0.235, 1.86, 0.15)
+    k.prism(ct_wound([v2(cos(PI * f(i) / 12.0) * 0.235, 1.86 + sin(PI * f(i) / 12.0) * 0.17) for i in 0..13]), -0.18, 0.15)
+    k.look = CT_BRASS
+    k.dye = 0
+    k.ball(v3(0.0, 2.07, 0.0), v3(0.040, 0.046, 0.040), 10)
+    for m in [1.0f32, -1.0] { k.ball(v3(0.215 * m, 1.90, 0.10), v3(0.028, 0.032, 0.028), 9) }
+    k.look = CT_NIGHT
+    k.box(-0.105, 0.56, 0.108, 0.105, 1.28, 0.114)
+    k.look = CT_BRASS
+    k.rod(v3(0.022, 1.28, 0.120), v3(0.030, 0.80, 0.120), 0.0135, 6)
+    k.prism(ring2(0.034, 0.75, 0.062, 18), 0.112, 0.128)
+    let q = k.put(shift(0.0, 1.64, 0.155))
+    k.ct_dial(0.165, 0, 8.72)
+    k.at = q
+    k.look = CT_MOON
+    k.prism(ring2(0.0, 1.92, 0.052, 16), 0.150, 0.157)
+    k.at = e
+    k.ct_pipe(0.0, 0.92, 2.42, h)
+    k.look = CT_TIMBER
+    k.dye = HONEY
+    k.box(1.36, 0.440, -1.24, 2.54, 0.490, -0.70)
+    for x in [1.44f32, 2.46] { for z0 in [-1.18f32, -0.76] { k.box(x - 0.035, 0.0, z0 - 0.035, x + 0.035, 0.440, z0 + 0.035) } }
+    k.box(1.44, 0.12, -1.18, 2.46, 0.15, -0.76)
+    k.dye = CHERRY
+    k.box(1.52, 0.15, -1.10, 1.90, 0.36, -0.84)
+    let e = k.put(shift(1.60, 0.49, -0.98).then(turn_y(0.12)))
+    k.look = CT_LACQUER
+    k.dye = CORAL
+    k.prism(ct_wound([v2(-0.14, 0.0), v2(0.14, 0.0), v2(0.14, 0.17), v2(0.095, 0.27), v2(0.0, 0.315), v2(-0.095, 0.27), v2(-0.14, 0.17)]), -0.07, 0.07)
+    let q = k.put(shift(0.0, 0.165, 0.072))
+    k.ct_dial(0.092, 0, 3.10)
+    k.at = q
+    k.at = e
+    let e = k.put(shift(1.98, 0.49 + 0.125, -1.00).then(turn_y(-0.10)))
+    k.ct_dial(0.105, TEAL, 10.40)
+    k.look = CT_LACQUER
+    k.dye = TEAL
+    k.prism(ring2(0.0, 0.0, 0.112, 26), -0.075, -0.010)
+    for m in [1.0f32, -1.0] { k.look = CT_BRASS; k.dye = 0; k.ball(v3(0.055 * m, 0.125, -0.03), v3(0.038, 0.030, 0.036), 10); k.rod(v3(0.055 * m, -0.09, -0.03), v3(0.080 * m, -0.125, -0.03), 0.014, 6) }
+    k.at = e
+    let e = k.put(shift(2.32, 0.49, -0.96).then(turn_y(-0.20)))
+    k.look = CT_TIMBER
+    k.dye = WALNUT
+    k.box(-0.115, 0.0, -0.08, 0.115, 0.31, 0.06)
+    k.prism([v2(-0.150, 0.300), v2(0.150, 0.300), v2(0.0, 0.445)], -0.10, 0.09)
+    let q = k.put(shift(0.0, 0.155, 0.062))
+    k.ct_dial(0.078, 0, 5.80)
+    k.at = q
+    k.look = CT_NIGHT
+    k.box(-0.036, 0.318, 0.088, 0.036, 0.385, 0.092)
+    k.look = CT_LEAF
+    for m in [1.0f32, -1.0] { let g = k.put(shift(0.040 * m, 0.0, 0.092).then(turn_y(-m * 0.9))); k.box(min(0.0, 0.040 * m), 0.318, 0.0, max(0.0, 0.040 * m), 0.385, 0.006); k.at = g }
+    k.at = e
+    k.look = CT_TIMBER
+    k.dye = CHERRY
+    for q in [(1.36f32, -2.42f32, -0.42f32), (2.10, -2.42, -0.42)] {
+        k.box(CT_IN - 0.34, q.0 - 0.035, q.1, CT_IN, q.0, q.2)
+        for z0 in [q.1 + 0.12, (q.1 + q.2) * 0.5, q.2 - 0.12] { k.prism(ct_wound([v2(CT_IN, q.0 - 0.035), v2(CT_IN, q.0 - 0.26), v2(CT_IN - 0.05, q.0 - 0.22), v2(CT_IN - 0.10, q.0 - 0.10), v2(CT_IN - 0.28, q.0 - 0.035)]), z0 - 0.018, z0 + 0.018) }
+    }
+    k.ct_mantel(2.415, 1.36, -0.62, 0, 0.92, PLUM, 1.90)
+    k.ct_mantel(2.415, 1.36, -1.22, 1, 0.92, AMBER, 7.35)
+    k.ct_mantel(2.415, 1.36, -1.86, 2, 0.92, SKYBLUE, 4.60)
+    k.ct_mantel(2.415, 2.10, -0.66, 3, 0.90, SAGE, 9.20)
+    k.ct_mantel(2.415, 2.10, -1.26, 0, 0.86, CORAL, 11.45)
+    k.ct_mantel(2.415, 2.10, -1.90, 1, 0.86, LILAC, 2.80)
+    k.lamp(v3(0.0, 1.56, -2.75), 2.2, 0.60, 5.5, v3(0.94, 0.98, 1.0))
+    k.lamp(v3(0.2, h - 0.45, -0.25), 2.0, 0.30, 5.5, v3(1.0, 0.93, 0.82))
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_mantel(mut k: Kit, x: f32, y: f32, z: f32, kind: u64, s: f32, paint: u32, hour: f32) {
+    let b = k.put(shift(x, y, z).then(scale(s, s, s)))
+    k.look = CT_LACQUER
+    k.dye = paint
+    match kind {
+        0 => { let p: Vec<V2> = [v2(-0.130, 0.0), v2(0.130, 0.0)]; for i in 0..13 { let a = PI * f(i) / 12.0; p.push(v2(cos(a) * 0.130, 0.175 + sin(a) * 0.130)) }; k.prism(p, -0.070, 0.060); k.look = CT_BRASS; k.dye = 0; k.box(-0.150, 0.0, -0.080, 0.150, 0.030, 0.075); k.ball(v3(0.0, 0.325, 0.0), v3(0.022, 0.026, 0.022), 8) }
+        1 => { k.box(-0.120, 0.0, -0.065, 0.120, 0.285, 0.060); k.look = CT_TIMBER; k.dye = WALNUT; k.prism([v2(-0.155, 0.280), v2(0.155, 0.280), v2(0.0, 0.430)], -0.080, 0.080) }
+        2 => { k.prism(ring2(0.0, 0.180, 0.135, 26), -0.070, 0.050); k.look = CT_BRASS; k.dye = 0; for m in [1.0f32, -1.0] { k.rod(v3(0.055 * m, 0.070, 0.0), v3(0.095 * m, 0.0, 0.0), 0.015, 6); k.ball(v3(0.060 * m, 0.330, 0.0), v3(0.040, 0.032, 0.038), 10) } }
+        _ => { k.box(-0.095, 0.0, -0.060, 0.095, 0.110, 0.055); k.box(-0.055, 0.110, -0.040, 0.055, 0.170, 0.035); k.prism(ring2(0.0, 0.290, 0.128, 26), -0.060, 0.050) }
+    }
+    let c = k.put(shift(0.0, [0.175f32, 0.160, 0.180, 0.290][(kind % 4)], if kind == 0 { 0.063 } else if kind == 1 { 0.063 } else { 0.053 }))
+    k.ct_dial(0.098, 0, hour)
+    k.at = c
+    k.at = b
+}
+
+fn Kit.ct_cuckoo(mut k: Kit, t: f32) {
+    let look = k.look
+    let dye = k.dye
+    let out = ct_rise(0.10, 0.22, t) * ct_rise(0.92, 0.80, t)
+    if out > 0.02 {
+        let b = k.put(shift(2.32, CT_WORKS + 0.49, -0.96).then(turn_y(-0.20)).then(shift(0.0, 0.345, 0.090)))
+        let far = 0.150 * out
+        k.look = CT_STEEL
+        k.dye = 0
+        k.tube([v3(cos(f(i) * 1.05) * 0.013, sin(f(i) * 1.05) * 0.013 - 0.004, far * f(i) / 24.0) for i in 0..25], [0.0042], 5)
+        let nod = max(sin((t - 0.22) / 0.58 * TAU * 3.0), 0.0) * out
+        let c = k.put(shift(0.0, 0.0, far).then(turn_y(-0.55)).then(turn_x(0.42 * nod)))
+        k.look = CT_LACQUER
+        k.dye = SKYBLUE
+        k.ball(v3(0.0, 0.004, 0.010), v3(0.030, 0.030, 0.044), 12)
+        k.ball(v3(0.0, 0.040, 0.038), v3(0.027, 0.026, 0.028), 12)
+        k.ball(v3(0.0, 0.016, -0.045), v3(0.012, 0.009, 0.030), 8)
+        k.dye = CORAL
+        k.ball(v3(0.0, -0.006, 0.030), v3(0.022, 0.022, 0.028), 10)
+        k.look = CT_LEAF
+        k.dye = 0
+        k.taper(0.0, 0.030, 0.066, 0.018, 0.022, 0.012, 0.006, 0.030)
+        for m in [1.0f32, -1.0] { k.touch([v3(0.021 * m, 0.048, 0.053), v3(0.021 * m, 0.044, 0.054)], 3.0, 0, 1, 1.0) }
+        k.at = c
+        k.at = b
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_oiler(mut k: Kit, stage: Stage, who: u64, t: f32) {
+    let w = stage.folk[who]
+    let a = t * TAU
+    let squeeze = max(sin(a * 2.0), 0.0)
+    let place = shift(-0.40, CT_WORKS, -0.92).then(turn_y(-0.52))
+    let p = Pose { face: .Calm, chest: v3(-0.12, -0.05, 0.02), head: v3(-0.16, -0.30 + 0.02 * sin(a), 0.03), ..stand(t, 1.0) }.arms(
+        on_hip(), arm_so(-0.215, 1.080 + 0.010 * sin(a), 0.185, v3(-0.10, 0.85, 0.45), v3(0.6, 0.0, 0.0), 1))
+    let q = k.ct_act(w, p, place)
+    let h = gd_in_room(place, w, grip_at(q, 1))
+    let tip = v3(-0.70, CT_WORKS + 1.475, CT_TRAIN + 0.22)
+    let way = tip.sub(h).norm()
+    k.look = CT_BRASS
+    k.dye = 0
+    let b = k.put(shift(h.x, h.y, h.z).then(turn_z(0.32)))
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, -0.045), v2(0.066, -0.045), v2(0.070, -0.030), v2(0.060, 0.020), v2(0.022, 0.070), v2(0.0, 0.074)], 18)
+    k.at = b
+    k.tube([h.go(way, 0.03), h.lerp(tip, 0.55).add(v3(0.0, -0.020, 0.0)), tip], [0.018, 0.013, 0.009], 7)
+    if squeeze > 0.35 { k.look = CT_LEAF; let d = 1.0 - squeeze; k.ball(tip.add(v3(-0.004, -0.02 - 0.16 * d, 0.0)), v3(0.012, 0.017, 0.012), 8) }
+}
+
+fn Kit.ct_duster(mut k: Kit, stage: Stage, who: u64, t: f32) {
+    let w = stage.folk[who]
+    let a = t * TAU
+    let big = w.body.tall / TALL
+    let sway = 0.040 * sin(a)
+    let top = v3(1.02, CT_WORKS_TOP - 0.13, -2.86)
+    let seat: f32 = CT_WORKS + 0.98
+    let b = k.put(shift(top.x, top.y, top.z).then(turn_z(sway)).then(shift(0.0, seat - top.y, 0.0)))
+    k.look = CT_TIMBER
+    k.dye = HONEY
+    k.box(-0.23, -0.035, -0.11, 0.23, 0.0, 0.11)
+    k.dye = SAND
+    for m in [1.0f32, -1.0] { k.rod(v3(0.205 * m, -0.03, 0.0), v3(0.205 * m, top.y - seat, 0.0), 0.0145, 7); k.ball(v3(0.205 * m, -0.045, 0.0), v3(0.024, 0.022, 0.024), 8) }
+    let place = shift(0.0, -0.30 * big, -0.02).then(turn_y(-0.35))
+    let q = seated(0.0, 0.30)
+    let o = q.hips.y
+    let wipe = sin(a * 2.0)
+    let p = Pose {
+        face: .Laugh, chest: v3(0.10, 0.02, -0.08), head: v3(0.12, -0.06, -0.10 + 0.04 * wipe), beat: a,
+        foot_l: v3(0.070, 0.110 + 0.020 * sin(a), 0.200 + 0.035 * sin(a)), foot_r: v3(-0.070, 0.110 - 0.020 * sin(a), 0.190 - 0.035 * sin(a)), ..q
+    }.arms(arm_so(0.215, 0.800 + o, 0.060, v3(0.0, 0.8, 0.3), v3(-0.6, 0.0, 0.3), 1), arm_so(-0.300, 0.985 + o + 0.060 * wipe, 0.060 + 0.02 * wipe, v3(-0.55, 0.65, 0.0), v3(0.0, -0.3, 0.9), 1))
+    let r = k.ct_act(w, p, place)
+    let c = k.put(place.then(scale(big, big, big)))
+    let h = grip_at(r, 1)
+    let way = v3(-0.62, 0.62 + 0.45 * wipe, -0.30).norm()
+    k.look = CT_TIMBER
+    k.dye = CHERRY
+    k.rod(h.go(way, -0.09), h.go(way, 0.20), 0.015, 7)
+    let side = way.cross(v3(0.0, 0.0, 1.0)).norm()
+    let out = side.cross(way).norm()
+    k.look = CT_LACQUER
+    k.dye = ORANGE
+    k.ball(h.go(way, 0.27), v3(0.055, 0.070, 0.055), 10)
+    k.look = PETAL
+    for i in 0..30 {
+        let g = f(i) * 2.4
+        let u = f(i) / 29.0
+        let r = side.mul(cos(g)).add(out.mul(sin(g)))
+        let from = h.go(way, 0.190 + 0.140 * u)
+        let d = way.mul(0.30 + 0.75 * u).add(r.mul(1.0 - 0.62 * u)).add(v3(0.0, -0.18, 0.0)).norm()
+        let up = v3(0.0, 0.1, 1.0)
+        k.dye = [YELLOW, LEMON, AMBER, YELLOW, WHITE][i % 5]
+        k.leaf(from, d, up.go(d, -up.dot(d)).norm(), 0.165, 0.062)
+    }
+    k.at = c
+    k.at = b
+}
+
+fn Kit.ct_winder(mut k: Kit, stage: Stage, who: u64, t: f32) {
+    let w = stage.folk[who]
+    let big = w.body.tall / TALL
+    let c = ct_wheels()[2]
+    let z = CT_TRAIN + 0.52
+    let down = ct_rise(0.02, 0.62, t) * ct_rise(1.0, 0.72, t)
+    let g = mix(-0.10, 0.98, down)
+    let b = k.put(shift(c.x, c.y, z).then(turn_z(g)))
+    k.look = CT_LEAF
+    k.look = CT_BRASS
+    k.dye = 0
+    k.rod(v3(0.0, 0.0, -0.20), v3(0.0, 0.0, 0.050), 0.050, 14)
+    k.box(-0.20, -0.036, -0.022, 0.20, 0.036, 0.022)
+    for m in [1.0f32, -1.0] { let e = k.put(shift(0.310 * m, 0.0, 0.0)); k.prism_ring(0.078, 0.150, -0.024, 0.024, 26); k.at = e }
+    k.prism(ring2(0.0, 0.0, 0.085, 20), -0.030, 0.044)
+    k.at = b
+    let hold = v3(c.x - cos(g) * 0.350, c.y - sin(g) * 0.350, z + 0.030)
+    let kick = sin(t * TAU * 3.0) * (1.0 - down)
+    let grip = v3(0.0, 0.985, 0.262)
+    let turn: f32 = 0.86
+    let place = shift(hold.x - sin(turn) * grip.z * big, hold.y - grip.y * big, hold.z - cos(turn) * grip.z * big).then(turn_y(turn)).then(turn_x(-0.06 - 0.05 * kick))
+    let p = Pose {
+        hips: v3(0.0, -0.040, -0.040), hip_turn: v3(0.0, -0.10, 0.0), chest: v3(0.0, -0.05, 0.0), head: v3(-0.26, -0.10, 0.06), face: if down > 0.3 { .Laugh } else { .Wow }, beat: t * TAU,
+        foot_l: v3(0.080 + 0.02 * kick, 0.125 - 0.04 * down, 0.045 + 0.11 * kick), foot_r: v3(-0.070, 0.125 - 0.04 * down, -0.050 - 0.11 * kick), tip: v2(-0.5, -0.5), knees: v3(0.10, 0.2, 1.0),
+        left: arm_so(0.050, grip.y + 0.01, grip.z, v3(-0.3, 0.55, 0.7), v3(-0.3, -0.3, 0.8), 1), right: arm_so(-0.050, grip.y - 0.01, grip.z, v3(0.3, 0.55, 0.7), v3(0.3, -0.3, 0.8), 1),
+    }
+    let _ = k.ct_act(w, p, place)
+}
+
+fn ct_ticking(mut s: Stage, i: u32, at: V3) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for b in 0..CT_SWING {
+        let h = b % 44
+        let q = if h >= 5 && h < 14 { b } else if h >= 14 { b - h + 20 } else { (b + CT_SWING - h - 24) % CT_SWING }
+        track.push(Beat { cel: plan(mut shots, Shot { who: i, part: 1, t: f(q) / f(CT_SWING), at }), at })
+    }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 270.0 })
+}
+
+fn ct_works_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress((Body { tall: 1.46, girth: 1.05 }, Wear { garb: .Shirt, under: CREAM, vest: MUSTARD, legs: UMBER, apron: TERRACOTTA, arms: 1, collar: 1, band: CRIMSON, hair: RAVEN, style: .Curls, beard: .Lip, glasses: true, skin: HONEY, shoes: WALNUT }))
+    let _ = s.dress((Body { tall: 1.16, woman: true, grown: 0.4 }, Wear { main: ROSE, under: WHITE, apron: WHITE, band: YELLOW, long: 3.5, flare: 0.11, hose: WHITE, shoes: CHERRY, arms: 4, hair: RUST, style: .Braids, hat: .Kerchief, hat_dye: YELLOW, skin: FAIR }))
+    let _ = s.dress((Body { tall: 1.10, grown: 0.34 }, Wear { garb: .Shirt, under: WHITE, vest: 0, legs: CORAL, hose: CREAM, shoes: UMBER, belt: UMBER, band: LEMON, arms: 1, hair: CHESTNUT, style: .Tousled, skin: PEACH, collar: 1 }))
+    let mid = v3(0.0, CT_WORKS + 1.6, CT_TRAIN)
+    ct_ticking(mut s, 41, mid)
+    ct_swinging(mut s, 42, v3(0.0, CT_WORKS + 2.3, CT_TRAIN + 0.2), 999.0)
+    ct_swinging(mut s, 23, v3(0.0, CT_WORKS + 1.0, CT_PIVOT.z), CT_WORKS + 0.6)
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    let at = v3(0.0, CT_FACE.y, CT_FACE.z + 0.12)
+    for b in 0..CT_SWING / 2 * 12 {
+        let n = b / 44
+        let h = b % 44
+        let q: f32 = if h < 5 { 0.0 } else if h < 7 { 0.62 } else { 1.0 }
+        track.push(Beat { cel: plan(mut shots, Shot { who: 43, part: 1, t: ct_part((f(n) + q) / 12.0), at }), at })
+    }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 270.0 })
+    ct_busy(mut s, 44, v3(-0.40, CT_WORKS, -0.92), 14, 3)
+    ct_busy(mut s, 45, v3(1.02, CT_WORKS + 0.6, -2.86), 16, 3)
+    ct_busy(mut s, 46, v3(-1.75, CT_WORKS, CT_TRAIN + 0.55), 16, 3)
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    let at = v3(2.32, CT_WORKS + 0.6, -0.96)
+    let ts: Vec<(f32, u64)> = [(0.0, 84), (0.145, 2), (0.180, 2)]
+    for _ in 0..3 { for q in 0..4 { ts.push((0.2201 + 0.58 / 3.0 * f(q) / 4.0, 3)) } }
+    ts.push((0.180, 2))
+    ts.push((0.145, 2))
+    for q in ts { let cel = plan(mut shots, Shot { who: 47, part: 1, t: q.0, at }); for _ in 0..q.1 { track.push(Beat { cel, at }) } }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 270.0 })
+}

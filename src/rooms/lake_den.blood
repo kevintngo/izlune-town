@@ -1,0 +1,482 @@
+namespace town
+
+const LK_TOMATO: u32 = 185
+const LK_HONEY: u32 = 186
+const LK_CHALK: u32 = 187
+const LK_ENAMEL: u32 = 188
+const LK_FUR: u32 = 189
+const LK_BOARD: u32 = 190
+const LK_SKYLINE: u32 = 191
+const LK_WARM: u32 = 192
+const LK_PEARL: u32 = 193
+const LK_WET: u32 = 195
+const LK_FOAM: u32 = 196
+const LK_LINE_DARK: u32 = 197
+struct LkRoom { x0: f32, x1: f32, y0: f32, spring: f32, crown: f32, deep: f32 }
+fn lk_dining() -> LkRoom { LkRoom { x0: 3.16, x1: 4.92, y0: -2.88, spring: -1.94, crown: -1.40, deep: 1.45 } }
+fn lk_kitchen() -> LkRoom { LkRoom { x0: 5.08, x1: 6.74, y0: -2.88, spring: -1.94, crown: -1.40, deep: 1.45 } }
+fn lk_nursery() -> LkRoom { LkRoom { x0: 4.02, x1: 6.36, y0: -4.40, spring: -3.62, crown: -3.05, deep: 1.40 } }
+
+fn LkRoom.line(r: LkRoom) -> Vec<V2> {
+    let out: Vec<V2> = [v2(r.x1, r.y0), v2(r.x1, mix(r.y0, r.spring, 0.5))]
+    let c = (r.x0 + r.x1) * 0.5
+    let w = (r.x1 - r.x0) * 0.5
+    for i in 0..25 { let a = PI * f(i) / 24.0; let q = cos(a); out.push(v2(c + w * (if q < 0.0 { -1.0 } else { 1.0 }) * power(abs(q), 0.72), r.spring + (r.crown - r.spring) * power(sin(a), 0.72))) }
+    out.push(v2(r.x0, mix(r.y0, r.spring, 0.5)))
+    out.push(v2(r.x0, r.y0))
+    out
+}
+fn LkRoom.over(r: LkRoom, x: f32) -> f32 { let q = abs(x - (r.x0 + r.x1) * 0.5) / ((r.x1 - r.x0) * 0.5); let a = power(min(q, 1.0), 1.0 / 0.72); r.spring + (r.crown - r.spring) * power(sqrt(max(1.0 - a * a, 0.0)), 0.72) }
+
+fn Kit.lk_den_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.06, wash: v3(0.89, 0.36, 0.27), pitch: 8.0, ink: 24, edge: 24, line: 0.8, most: 0.55 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.06, wash: v3(0.98, 0.80, 0.44), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.50 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.05, wash: v3(0.95, 0.98, 0.99), pitch: 8.0, ink: 8, edge: 8, line: 0.8, most: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.16, 0.44, 0.50), pitch: 7.5, ink: 9, edge: 9, line: 1.0, most: 0.60 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.22, along: true, wash: v3(0.76, 0.54, 0.37), pitch: 9.5, ink: 7, edge: 7, line: 0.9, most: 0.34 })
+    let _ = k.stuff(Look { lay: .Plank, w: 0.105, pale: 1.0, rough: 0.12, along: true, mixed: 0.18, motley: 0.5, wash: v3(0.88, 0.66, 0.42), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.50 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.99, 0.98, 0.94), lined: false, ink: 11, edge: 11, line: 0.45, most: 0.20 })
+    let _ = k.lk_glow(v3(1.0, 0.84, 0.52), 0.8, 7)
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.35, wash: v3(1.0, 0.98, 0.95), lined: false, ink: 10, edge: 10, line: 0.6, most: 0.18 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.35, wash: v3(1.0, 0.90, 0.88), lined: false, ink: 10, edge: 10, line: 0.6, most: 0.18 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.22, glow: 0.60, along: true, wash: v3(0.76, 0.54, 0.37), pitch: 9.5, ink: 7, edge: 7, line: 0.9, most: 0.26 })
+    let _ = k.lk_glow(v3(0.96, 1.0, 0.98), 0.10, 9)
+    let _ = k.lk_glow(v3(0.33, 0.58, 0.62), 0.10, 9)
+}
+fn lk_slide() -> Vec<V3> { curve([v3(3.62, -2.560, -0.50), v3(3.42, -2.590, -0.50), v3(3.22, -2.760, -0.48), v3(3.06, -3.010, -0.46), v3(2.92, -3.220, -0.44), v3(2.74, -3.360, -0.42)], 6) }
+
+fn lk_lake_hole() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for p in curve([v3(-6.46, -3.30, 0.0), v3(-5.6, -3.80, 0.0), v3(-4.6, -4.16, 0.0), v3(-3.4, -4.40, 0.0), v3(-1.8, -4.54, 0.0), v3(0.0, -4.56, 0.0), v3(1.3, -4.48, 0.0), v3(1.9, -4.36, 0.0)], 5) { out.push(v2(p.x, p.y)) }
+    for p in lk_right_edge() { out.push(p) }
+    for p in curve([v3(-6.70, LK_TOP, 0.0), v3(-6.76, -1.4, 0.0), v3(-6.70, -2.1, 0.0), v3(-6.74, -2.7, 0.0), v3(-6.62, -3.08, 0.0), v3(-6.46, -3.30, 0.0)], 5) { if p.y > -3.29 { out.push(v2(p.x, p.y)) } }
+    out
+}
+
+fn lk_dining_hole() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for p in curve([v3(2.832, -3.20, 0.0), v3(2.820, -3.34, 0.0), v3(2.852, -3.47, 0.0), v3(2.925, -3.485, 0.0), v3(3.01, -3.39, 0.0), v3(3.10, -3.235, 0.0), v3(3.21, -3.045, 0.0), v3(3.37, -2.90, 0.0)], 4) { out.push(v2(p.x, p.y)) }
+    let r = lk_dining()
+    out.push(v2(3.50, r.y0))
+    let wall = r.line()
+    for i in 0..wall.len() - 1 { out.push(wall[i]) }
+    let last = curve([v3(3.155, -2.52, 0.0), v3(3.04, -2.70, 0.0), v3(2.945, -2.87, 0.0), v3(2.875, -3.03, 0.0), v3(2.832, -3.20, 0.0)], 4)
+    for i in 0..last.len() - 1 { out.push(v2(last[i].x, last[i].y)) }
+    out
+}
+
+fn Kit.lk_shell(mut k: Kit, r: LkRoom, wall: u32, floor: u32, floor_dye: u32, skirt: u32) {
+    let line = r.line()
+    k.dye = 0
+    k.gd_bent(line, 0.0, -r.deep, wall, 0)
+    k.look = wall
+    k.lk_upright(line, -r.deep)
+    k.look = floor
+    k.dye = floor_dye
+    let _ = k.fresh()
+    k.skin(1, 1, { _, _ => (floor, floor_dye) }, { u, v => v2(v * r.deep, u * (r.x1 - r.x0)) }, { u, v => v3(mix(r.x0, r.x1, u), r.y0, -r.deep * v) })
+    if skirt > 0 {
+        k.look = PAINTED
+        k.dye = skirt
+        k.box(r.x0, r.y0, -r.deep, r.x1, r.y0 + 0.075, -r.deep + 0.022)
+        k.box(r.x0, r.y0, -r.deep, r.x0 + 0.020, r.y0 + 0.075, 0.0)
+        k.box(r.x1 - 0.020, r.y0, -r.deep, r.x1, r.y0 + 0.075, 0.0)
+    }
+    k.dye = 0
+}
+
+fn Kit.lk_stool(mut k: Kit, x: f32, y: f32, z: f32, h: f32, seat: u32) {
+    k.look = LK_WOOD
+    k.dye = 0
+    for i in 0..3 { let a = f(i) * TAU / 3.0 + 0.5; k.rod(v3(x + sin(a) * 0.115, y, z + cos(a) * 0.115), v3(x + sin(a) * 0.065, y + h - 0.02, z + cos(a) * 0.065), 0.0165, 6) }
+    k.turned(x, y + h - 0.030, z, [v2(0.0, 0.0), v2(0.120, 0.0), v2(0.130, 0.015), v2(0.120, 0.030), v2(0.0, 0.030)], 16)
+    k.look = FABRIC
+    k.dye = seat
+    k.turned(x, y + h - 0.002, z, [v2(0.118, 0.0), v2(0.116, 0.018), v2(0.080, 0.030), v2(0.0, 0.032)], 16)
+    k.dye = 0
+}
+
+fn Kit.lk_print(mut k: Kit, p: V3, s: f32, turn: f32, ink: u32) {
+    let e = k.put(shift(p.x, p.y, p.z).then(turn_z(turn)))
+    k.touch([v3(-0.18 * s, 0.0, 0.0), v3(0.14 * s, 0.012 * s, 0.0), v3(0.46 * s, 0.0, 0.0)], 0.34 * s * FINER, ink, 1, 0.92)
+    k.touch([v3(-0.12 * s, 0.0, 0.0), v3(-0.44 * s, 0.17 * s, 0.0)], 0.13 * s * FINER, ink, 3, 0.92)
+    k.touch([v3(-0.12 * s, 0.0, 0.0), v3(-0.44 * s, -0.17 * s, 0.0)], 0.13 * s * FINER, ink, 3, 0.92)
+    k.at = e
+}
+
+fn Kit.lk_trout(mut k: Kit, s: f32, back_: u32, belly: u32) {
+    k.skin(14, 8, { _, v => (LK_CARP, if v > 0.52 { back_ } else { belly }) }, { u, v => v2(u, v) }, { u, v =>
+        let w = through([v2(0.0, 0.015), v2(0.12, 0.085), v2(0.38, 0.155), v2(0.70, 0.085), v2(0.90, 0.030), v2(1.0, 0.028)], u)
+        v3((0.5 - 0.84 * u) * s, (v * 2.0 - 1.0) * w * s, 0.055 * s * sin(PI * v) * sqrt(max(1.0 - u, 0.0)))
+    })
+    k.look = LK_CARP
+    k.dye = back_
+    k.flat([v3(-0.32 * s, 0.028 * s, 0.004), v3(-0.32 * s, -0.028 * s, 0.004), v3(-0.52 * s, -0.150 * s, 0.004), v3(-0.44 * s, 0.0, 0.004)])
+    k.flat([v3(-0.32 * s, 0.028 * s, 0.004), v3(-0.44 * s, 0.0, 0.004), v3(-0.52 * s, 0.150 * s, 0.004)])
+    k.flat([v3(0.10 * s, 0.140 * s, 0.004), v3(-0.12 * s, 0.105 * s, 0.004), v3(-0.10 * s, 0.200 * s, 0.004)])
+    for z in [1.0f32, -1.0] {
+        let d: f32 = if z > 0.0 { 0.05 } else { -0.012 }
+        k.touch([v3(0.36 * s, 0.022 * s, d * s), v3(0.345 * s, 0.022 * s, d * s)], 3.4, 25, 1, 1.0)
+        k.touch([v3(0.26 * s, 0.085 * s, d * s), v3(0.235 * s, 0.0, d * 1.2 * s), v3(0.26 * s, -0.085 * s, d * s)], 1.6, 9, 3, 0.9)
+    }
+    k.dye = 0
+}
+
+fn Kit.lk_round_door(mut k: Kit, r: f32, paint: u32, frame: u32) {
+    k.look = PAINTED
+    k.dye = frame
+    k.prism_ring(r, r + 0.055, -0.02, 0.045, 36)
+    k.dye = paint
+    k.prism([v2(cos(f(i) / 36.0 * TAU) * r, sin(f(i) / 36.0 * TAU) * r) for i in 0..36], -0.015, 0.018)
+    for i in 0..4 { let x = r * (-0.6 + 0.4 * f(i)); let h = sqrt(r * r - x * x) - 0.012; k.faint_mark([v3(x, -h, 0.020), v3(x, h, 0.020)], 1.7, 0, 0.85) }
+    k.look = GOLD
+    k.dye = 0
+    for y in [-0.42f32, 0.42] { k.box(-r * 0.86, y * r - 0.016, 0.018, r * 0.35, y * r + 0.016, 0.028) }
+    k.ball(v3(r * 0.52, 0.0, 0.040), v3(0.032, 0.032, 0.028), 12)
+}
+const LK_PIPE: V3 = V3 { x: 3.48, y: -1.80, z: -0.46 }
+
+fn Kit.lk_dine(mut k: Kit) {
+    let r = lk_dining()
+    k.lk_shell(r, LK_TOMATO, LK_BOARD, 0, IVORY)
+    let back = -r.deep
+    for row in 0..4 {
+        for col in 0..9 {
+            let x = r.x0 + 0.16 + 0.205 * f(col) + if row % 2 == 1 { 0.10 } else { 0.0 }
+            let y = -2.075 + 0.165 * f(row)
+            if x > r.x1 - 0.08 || y > r.over(x) - 0.10 || x > 4.06 && row < 2 { continue }
+            if row == 0 && abs(x - 3.62) < 0.34 { continue }
+            k.lk_print(v3(x, y, back + 0.006), 0.115, if row % 2 == 0 { 0.10 } else { PI - 0.10 }, 1)
+        }
+    }
+    let top = -2.265
+    k.look = PAINTED
+    k.dye = IVORY
+    k.box(r.x0, r.y0, back, r.x1, top, back + 0.020)
+    k.box(r.x0, top, back, r.x1, top + 0.032, back + 0.042)
+    k.dye = 0
+    for i in 1..15 { let x = mix(r.x0, r.x1, f(i) / 15.0); k.faint_mark([v3(x, r.y0 + 0.09, back + 0.024), v3(x, top - 0.02, back + 0.024)], 1.3, 7, 0.55) }
+    let e = k.put(shift(3.62, r.y0 + 0.50, back + 0.045))
+    k.lk_round_door(0.33, JADE, IVORY)
+    k.at = e
+    k.look = LK_WOOD
+    k.box(4.14, -2.060, back + 0.01, 4.82, -2.035, back + 0.16)
+    for i in 0..4 {
+        let x = 4.225 + 0.17 * f(i)
+        k.look = CHINA
+        k.dye = 0
+        let p = k.put(shift(x, -1.952, back + 0.045).then(turn_x(-0.16)))
+        k.prism([v2(cos(f(j) / 22.0 * TAU) * 0.078, sin(f(j) / 22.0 * TAU) * 0.078) for j in 0..22], 0.0, 0.012)
+        k.lk_print(v3(0.0, 0.0, 0.016), 0.105, 0.0, [8u32, 9, 8, 10][i])
+        k.touch([v3(cos(f(j) / 20.0 * TAU) * 0.064, sin(f(j) / 20.0 * TAU) * 0.064, 0.015) for j in 0..21], 1.6, 8, 2, 0.8)
+        k.at = p
+        k.look = PAINTED
+        k.dye = [PETROL, IVORY, CORAL, PETROL][i]
+        k.turned(x, -2.165, back + 0.075, [v2(0.0, 0.0), v2(0.036, 0.0), v2(0.040, 0.060), v2(0.034, 0.060), v2(0.030, 0.012)], 12)
+        k.dye = 0
+    }
+    let c = v3(4.12, r.y0 + 0.292, -0.60)
+    k.look = LK_WOOD
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.rod(v3(c.x + sx * 0.40, r.y0, c.z + sz * 0.17), v3(c.x + sx * 0.40, c.y - 0.02, c.z + sz * 0.17), 0.022, 7) } }
+    k.look = LK_SKYLINE
+    k.box(c.x - 0.50, c.y - 0.020, c.z - 0.25, c.x + 0.50, c.y, c.z + 0.25)
+    k.skin(40, 5, { _, v => (LK_SKYLINE, if v > 0.52 && v < 0.78 { PETROL } else { 0 }) }, { u, v => v2(u, v) }, { u, v => v3(mix(c.x - 0.50, c.x + 0.50, u), c.y - 0.002 - v * (0.105 + 0.018 * sin(u * 44.0)), c.z + 0.252 + 0.014 * v * sin(u * 44.0)) })
+    k.skin(12, 5, { _, v => (LK_SKYLINE, if v > 0.52 && v < 0.78 { PETROL } else { 0 }) }, { u, v => v2(u, v) }, { u, v => v3(c.x - 0.502 - 0.014 * v * sin(u * 22.0), c.y - 0.002 - v * (0.105 + 0.018 * sin(u * 22.0)), mix(c.z - 0.25, c.z + 0.25, u)) })
+    k.skin(12, 5, { _, v => (LK_SKYLINE, if v > 0.52 && v < 0.78 { PETROL } else { 0 }) }, { u, v => v2(u, v) }, { u, v => v3(c.x + 0.502 + 0.014 * v * sin(u * 22.0), c.y - 0.002 - v * (0.105 + 0.018 * sin(u * 22.0)), mix(c.z + 0.25, c.z - 0.25, u)) })
+    k.dye = 0
+    let m = v3(c.x + 0.255, c.y, c.z + 0.04)
+    k.look = CHINA
+    k.turned(m.x, m.y, m.z, [v2(0.0, 0.0), v2(0.060, 0.0), v2(0.050, 0.016), v2(0.175, 0.030), v2(0.170, 0.036), v2(0.0, 0.026)], 26)
+    let q = k.put(shift(m.x, m.y + 0.082, m.z).then(turn_z(0.05)))
+    k.lk_trout(0.33, ORANGE, BUTTER)
+    for i in 0..4 { k.touch([v3(0.07 - 0.052 * f(i), 0.040, 0.020), v3(0.055 - 0.052 * f(i), -0.010, 0.022)], 2.6, 7, 3, 0.8) }
+    k.at = q
+    k.look = PAINTED
+    for i in 0..4 { k.dye = [LEMON, GREEN, LEMON, GREEN][i]; k.ball(v3(m.x - 0.115 + 0.075 * f(i), m.y + 0.040, m.z + 0.050), v3(0.026, 0.020, 0.018), 9) }
+    k.dye = 0
+    for q in [(-0.27f32, 0.14f32), (0.02, 0.15), (0.46, 0.13)] {
+        k.look = CHINA
+        k.turned(c.x + q.0, c.y, c.z + q.1, [v2(0.0, 0.0), v2(0.028, 0.0), v2(0.058, 0.034), v2(0.052, 0.036), v2(0.026, 0.012), v2(0.0, 0.010)], 16)
+        k.touch([v3(c.x + q.0 + sin(w) * 0.055, c.y + 0.027, c.z + q.1 + cos(w) * 0.055) for w in [-1.4 + 0.35 * f(j) for j in 0..9]], 2.2, 8, 2, 0.8)
+    }
+    k.look = CRUST
+    k.ball(v3(c.x - 0.42, c.y + 0.040, c.z + 0.02), v3(0.072, 0.044, 0.050), 14)
+    for i in 0..3 { k.touch([v3(c.x - 0.455 + 0.034 * f(i), c.y + 0.078, c.z + 0.05), v3(c.x - 0.440 + 0.034 * f(i), c.y + 0.066, c.z + 0.075)], 2.2, 7, 3, 0.9) }
+    k.look = GOLD
+    k.dye = 0
+    k.turned(LK_PIPE.x, LK_PIPE.y, LK_PIPE.z, [v2(0.205, 0.0), v2(0.212, 0.010), v2(0.180, 0.034), v2(0.152, 0.075), v2(0.140, 0.130), v2(0.137, 0.46)], 26)
+    k.turned(LK_PIPE.x, LK_PIPE.y + 0.150, LK_PIPE.z, [v2(0.138, 0.0), v2(0.158, 0.008), v2(0.158, 0.028), v2(0.138, 0.036)], 26)
+    k.look = LAMP_GLASS
+    k.dye = 0
+    k.ball(v3(4.12, -1.86, -0.55), v3(0.090, 0.090, 0.090), 18)
+    k.touch([v3(4.12, -1.40, -0.55), v3(4.12, -1.77, -0.55)], 2.4, 7, 2, 1.0)
+    for i in 0..5 { let a = -1.2 + 0.6 * f(i); k.touch([v3(4.12 + sin(a) * 0.092 * cos(b), -1.86 + 0.092 * sin(b), -0.55 + cos(a) * 0.092 * cos(b)) for b in [-1.4 + 0.35 * f(j) for j in 0..9]], 1.5, 7, 2, 0.8) }
+    for y in [-0.035f32, 0.035] { k.touch([v3(4.12 + sin(-1.4 + 0.35 * f(j)) * sqrt(0.0085 - y * y), -1.86 + y, -0.55 + cos(-1.4 + 0.35 * f(j)) * sqrt(0.0085 - y * y)) for j in 0..9], 1.5, 7, 2, 0.8) }
+    k.lamp(v3(4.12, -1.88, -0.45), 3.0, 0.10, 3.0, v3(1.0, 0.72, 0.40))
+    k.lamp(v3(3.70, -2.16, -0.12), 1.5, 0.30, 2.6, v3(1.0, 0.90, 0.80))
+    k.lamp(v3(4.62, -2.16, -0.12), 1.0, 0.30, 2.0, v3(1.0, 0.90, 0.80))
+}
+
+fn Kit.lk_chute(mut k: Kit) {
+    let line = lk_slide()
+    let n = line.len() - 1
+    k.look = LK_CHALK
+    k.dye = 0
+    let over = curve([v3(3.155, -2.52, 0.0), v3(3.04, -2.70, 0.0), v3(2.93, -2.88, 0.0), v3(2.80, -3.06, 0.0)], 5)
+    let under = curve([v3(2.80, -3.56, 0.0), v3(2.92, -3.49, 0.0), v3(3.06, -3.30, 0.0), v3(3.20, -3.06, 0.0), v3(3.36, -2.90, 0.0)], 5)
+    k.gd_bent([v2(p.x, p.y) for p in over], 0.0, -0.86, LK_CHALK, 0)
+    k.gd_bent([v2(p.x, p.y) for p in under], 0.0, -0.86, LK_CHALK, 0)
+    let m = over.len()
+    let ring: Vec<V2> = []
+    for p in under { ring.push(v2(p.x, p.y)) }
+    ring.push(v2(3.40, -2.50))
+    for p in over { ring.push(v2(p.x, p.y)) }
+    let _ = m
+    k.lk_upright(ring, -0.86)
+    k.look = LK_ENAMEL
+    k.skin(n, 10, { _, v => (LK_ENAMEL, if v < 0.12 || v > 0.88 { CORAL } else { SURF }) }, { u, v => v2(v * 0.5, u * 1.3) }, { u, v =>
+        let i = (u * f(n) + 0.5).to_u64()
+        let c = line[i]
+        let d = line[umin(i + 1, n)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+        let up = v3(-d.y, d.x, 0.0).mul(if d.x < 0.0 { -1.0 } else { 1.0 })
+        let a = PI * (v - 0.5) * 1.06
+        c.add(up.mul(-0.135 * cos(a) + 0.05)).add(v3(0.0, 0.0, 0.165 * sin(a)))
+    })
+    k.look = LK_WOOD
+    for z in [-0.36f32, -0.64] { k.rod(v3(3.58, -2.88, z), v3(3.58, -2.60, z), 0.018, 6) }
+    k.lk_hatch()
+    k.lamp(v3(3.10, -2.78, -0.20), 1.3, 0.20, 1.8, v3(1.0, 0.88, 0.70))
+}
+
+fn Kit.lk_hatch(mut k: Kit) {
+    let e = k.put(shift(2.490, -3.345, -0.42).then(turn_y(-PI * 0.5 + 0.62)))
+    k.look = LK_WARM
+    k.dye = 0
+    k.prism([v2(cos(f(i) / 30.0 * TAU) * 0.232, sin(f(i) / 30.0 * TAU) * 0.232) for i in 0..30], -0.150, -0.140)
+    k.look = LK_CHALK
+    k.tube([v3(0.0, 0.0, -0.150), v3(0.0, 0.0, -0.02)], [0.236], 30)
+    k.look = GOLD
+    k.prism_ring(0.225, 0.292, -0.030, 0.045, 30)
+    k.tube([v3(0.0, 0.0, -0.18), v3(0.0, 0.0, -0.02)], [0.262], 30)
+    for i in 0..8 { let a = f(i) * PI / 4.0; k.ball(v3(cos(a) * 0.258, sin(a) * 0.258, 0.048), v3(0.018, 0.018, 0.012), 8) }
+    k.skin(6, 12, { _, v => (LK_CARP, if v < 0.12 || v > 0.88 { CORAL } else { SURF }) }, { u, v => v2(v * 0.5, u * 0.3) }, { u, v => let a = PI * (v - 0.5) * 1.02; v3(0.165 * sin(a), -0.055 - 0.135 * cos(a) - 0.05 * u * u, mix(-0.14, 0.15 + 0.03 * cos(a), u)) })
+    let g = k.put(shift(0.0, 0.268, 0.045).then(turn_x(-1.85)).then(shift(0.0, -0.250, 0.0)))
+    k.look = PAINTED
+    k.dye = CORAL
+    k.prism([v2(cos(f(i) / 30.0 * TAU) * 0.235, sin(f(i) / 30.0 * TAU) * 0.235) for i in 0..30], -0.014, 0.014)
+    k.look = GOLD
+    k.dye = 0
+    k.prism_ring(0.205, 0.246, -0.022, 0.026, 30)
+    k.at = g
+    k.at = e
+}
+
+fn Kit.lk_cook(mut k: Kit) {
+    let r = lk_kitchen()
+    k.lk_shell(r, LK_HONEY, LK_BOARD, 0, 0)
+    let back = -r.deep
+    for i in 0..8 { for j in 0..7 {
+        k.look = GLAZED
+        k.dye = if (i + j) % 2 == 0 { IVORY } else { VERDIGRIS }
+        let x = r.x0 + (r.x1 - r.x0) * f(i) / 8.0
+        let z = back + r.deep * f(j) / 7.0
+        k.lk_level([v2(x, z), v2(x, z + r.deep / 7.0), v2(x + (r.x1 - r.x0) / 8.0, z + r.deep / 7.0), v2(x + (r.x1 - r.x0) / 8.0, z)], r.y0 + 0.004)
+    } }
+    for i in 0..19 {
+        let a = r.x0 - 1.0 + 0.19 * f(i)
+        for s in [1.0f32, -1.0] {
+            let line: Vec<V3> = []
+            for q in 0..30 { let y = r.y0 + 0.50 + 0.05 * f(q); let x = if s > 0.0 { a + (y - r.y0) } else { a + 1.55 - (y - r.y0) }; if x > r.x0 + 0.02 && x < r.x1 - 0.02 && y < r.over(x) - 0.02 { line.push(v3(x, y, back + 0.005)) } }
+            if line.len() > 2 { k.touch(line, 1.7, 1, 2, 0.75) }
+        }
+    }
+    let tile = 0.166
+    k.look = LK_SKYLINE
+    k.dye = 0
+    k.box(r.x0, r.y0, back, r.x1, r.y0 + 3.0 * tile, back + 0.012)
+    k.look = PAINTED
+    k.dye = VERDIGRIS
+    k.box(r.x0, r.y0 + 3.0 * tile, back, r.x1, r.y0 + 3.0 * tile + 0.028, back + 0.026)
+    k.dye = 0
+    for i in 1..10 { let x = r.x0 + tile * f(i); k.faint_mark([v3(x, r.y0, back + 0.016), v3(x, r.y0 + 3.0 * tile, back + 0.016)], 1.4, 8, 0.55) }
+    for j in 1..3 { k.faint_mark([v3(r.x0, r.y0 + tile * f(j), back + 0.016), v3(r.x1, r.y0 + tile * f(j), back + 0.016)], 1.4, 8, 0.55) }
+    for i in 0..10 { for j in 0..3 { if (i + j) % 2 == 0 {
+        let o = v3(r.x0 + tile * (f(i) + 0.5), r.y0 + tile * (f(j) + 0.5), back + 0.016)
+        if (i + j) % 4 == 0 { k.lk_print(o, 0.10, 0.2, 8) } else { for q in 0..4 { let a = f(q) * PI * 0.5 + 0.78; k.touch([o.add(v3(cos(a) * 0.012, sin(a) * 0.012, 0.0)), o.add(v3(cos(a) * 0.042, sin(a) * 0.042, 0.0))], 6.0, 8, 1, 0.75) } }
+    } } }
+    let s = k.put(shift(6.22, r.y0, -1.02))
+    k.look = LK_ENAMEL
+    k.box(-0.33, 0.085, -0.24, 0.33, 0.40, 0.22)
+    k.box(-0.37, 0.40, -0.28, 0.37, 0.440, 0.26)
+    k.look = GOLD
+    for x in [-0.27f32, 0.27] { for z in [-0.17f32, 0.15] { k.turned(x, 0.0, z, [v2(0.0, 0.0), v2(0.038, 0.0), v2(0.024, 0.03), v2(0.042, 0.085)], 10) } }
+    k.rod(v3(-0.35, 0.345, 0.255), v3(0.35, 0.345, 0.255), 0.0150, 7)
+    for x in [-0.30f32, 0.30] { k.rod(v3(x, 0.345, 0.215), v3(x, 0.345, 0.255), 0.0135, 6) }
+    k.look = COALS
+    k.box(-0.24, 0.135, 0.205, 0.02, 0.265, 0.224)
+    k.look = IRON
+    for i in 0..4 { k.box(-0.225 + 0.065 * f(i), 0.135, 0.222, -0.207 + 0.065 * f(i), 0.265, 0.232) }
+    k.look = LK_ENAMEL
+    k.dye = SURF
+    k.box(0.07, 0.125, 0.21, 0.29, 0.285, 0.234)
+    k.look = GOLD
+    k.dye = 0
+    k.box(0.12, 0.200, 0.232, 0.24, 0.216, 0.250)
+    k.look = IRON
+    for x in [-0.17f32, 0.16] { k.turned(x, 0.440, 0.0, [v2(0.110, 0.0), v2(0.110, 0.012), v2(0.0, 0.012)], 18) }
+    k.look = LK_ENAMEL
+    k.tube([v3(0.24, 0.44, -0.20), v3(0.24, 1.02, -0.20), v3(0.24, 1.50, -0.20)], [0.055], 12)
+    k.look = GOLD
+    k.turned(0.24, 0.80, -0.20, [v2(0.062, 0.0), v2(0.062, 0.030)], 14)
+    k.look = FABRIC
+    for j in 0..5 { k.dye = if j % 2 == 0 { WHITE } else { CORAL }; k.sheet(2, 5, { u, v => v3(0.155 + 0.026 * (f(j) + u), 0.360 - 0.165 * v, 0.274 + 0.006 * sin(f(j) * 2.0 + v * 5.0)) }) }
+    k.dye = 0
+    k.look = COPPER
+    k.turned(0.16, 0.452, 0.02, [v2(0.0, 0.0), v2(0.095, 0.0), v2(0.105, 0.02), v2(0.105, 0.125), v2(0.112, 0.130), v2(0.0, 0.128)], 18)
+    k.at = s
+    let a = v3(r.x0 + 0.10, -1.700, -0.80)
+    let b = v3(r.x1 - 0.44, -1.660, -0.80)
+    k.touch([a, a.lerp(b, 0.5).add(v3(0.0, -0.05, 0.0)), b], 1.8, 7, 2, 1.0)
+    for i in 0..6 {
+        let q = (f(i) + 0.6) / 6.2
+        let p = a.lerp(b, q).add(v3(0.0, -0.05 * 4.0 * q * (1.0 - q), 0.0))
+        let e = k.put(shift(p.x, p.y - 0.115, p.z).then(turn_z(-PI * 0.5 + 0.06 * sin(f(i) * 2.0))).then(turn_x(0.0)))
+        k.lk_trout(0.21, [DUSK, PETROL, CORAL, DUSK, PETROL, DUSK][i], IVORY)
+        k.at = e
+    }
+    k.look = CASK
+    k.dye = NUT
+    k.turned(5.30, r.y0, -0.46, [v2(0.0, 0.0), v2(0.130, 0.0), v2(0.155, 0.13), v2(0.145, 0.27), v2(0.132, 0.27), v2(0.0, 0.22)], 18)
+    k.look = GOLD
+    k.dye = 0
+    for y in [0.055f32, 0.205] { k.turned(5.30, r.y0 + y, -0.46, [v2(0.150, 0.0), v2(0.156, 0.013), v2(0.150, 0.026)], 20) }
+    let d = dice(15)
+    for i in 0..13 { let an = f(i) * 2.4; let q = sqrt(f(i) / 13.0) * 0.115; k.lk_clam(shift(5.30 + cos(an) * q, r.y0 + 0.262 + 0.030 * (1.0 - q * 6.0) + 0.014 * f(i % 2), -0.46 + sin(an) * q).then(turn_y(d.span(0.0, TAU))).then(turn_x(-0.5)), 0.062, [DUSK, LAVENDER, HAZE, PETROL][i % 4]) }
+    k.look = LK_WOOD
+    k.box(5.20, -2.140, back + 0.01, 5.86, -2.115, back + 0.15)
+    for i in 0..4 { let x = 5.275 + 0.155 * f(i); k.look = PAINTED; k.dye = [CORAL, PETROL, IVORY, JADE][i]; k.turned(x, -2.115, back + 0.080, [v2(0.0, 0.0), v2(0.046, 0.0), v2(0.052, 0.03), v2(0.050, 0.095), v2(0.036, 0.110), v2(0.036, 0.118), v2(0.0, 0.118)], 14); k.look = LK_WOOD; k.dye = 0; k.turned(x, -2.0, back + 0.080, [v2(0.030, 0.0), v2(0.030, 0.022), v2(0.0, 0.026)], 12) }
+    k.lamp(v3(5.75, -1.78, -0.42), 3.0, 0.12, 3.0, v3(1.0, 0.80, 0.50))
+    k.lamp(v3(6.10, -2.58, -0.62), 0.9, 0.10, 1.5, v3(1.0, 0.55, 0.25))
+    k.dye = 0
+}
+
+fn Kit.lk_clam(mut k: Kit, m: Xf, s: f32, dye: u32) {
+    let e = k.put(m)
+    k.look = LK_PEBBLE
+    k.dye = dye
+    k.sheet(10, 5, { u, v => let a = PI * u; let q = PI * v; v3(cos(a) * s * 0.55 * sin(q * 0.5 + 0.02), 0.20 * s * sin(q), (sin(a) - 0.4) * s * 0.42 * sin(q * 0.5 + 0.02)) })
+    for i in 0..3 { let w = 0.5 + 0.22 * f(i); k.touch([v3(cos(PI * f(j) / 6.0) * s * 0.55 * w, 0.20 * s * (1.18 - w * 0.55), (sin(PI * f(j) / 6.0) - 0.4) * s * 0.42 * w) for j in 0..7], 1.1, 9, 2, 0.7) }
+    k.dye = 0
+    k.at = e
+}
+
+fn lk_fan(u: f32, v: f32) -> V3 {
+    let g = u * 2.0 - 1.0
+    let a = g * 1.16
+    let rib = cos(g * PI * 5.5)
+    let r = v * (0.580 - 0.050 * g * g) * (1.0 + 0.040 * abs(rib) * v)
+    v3(sin(a) * r * 1.04, cos(a) * r, -0.135 * sin(PI * v * 0.80) + 0.014 * abs(rib) * v)
+}
+
+fn Kit.lk_valve(mut k: Kit) {
+    k.skin(66, 12, { _, v => (if v > 0.90 { LK_PETAL } else { LK_PEARL + if v > 0.62 { 1 } else { 0 } }, 0) }, { u, v => v2(u, v) }, { u, v => lk_fan(u, v) })
+    k.look = LK_PETAL
+    k.sheet(66, 8, { u, v => lk_fan(1.0 - u, v).add(v3(0.0, 0.0, -0.022)) })
+    k.look = LK_PEARL
+    for s in [1.0f32, -1.0] { k.flat([v3(0.0, -0.015, 0.0), v3(0.165 * s, -0.005, 0.0), v3(0.150 * s, 0.075, 0.0), v3(0.0, 0.075, -0.02)]) }
+    for i in 0..12 { let u = (f(i) + 0.0) / 11.0; if i > 0 && i < 11 { k.touch([lk_fan(u, 0.14 + 0.84 * f(j) / 8.0).add(v3(0.0, 0.0, 0.006)) for j in 0..9], 1.7, 10, 3, 0.75) } }
+}
+
+fn Kit.lk_shell_bed(mut k: Kit) {
+    let e = k.put(turn_x(-0.16))
+    k.lk_valve()
+    k.at = e
+    let _ = k.put(turn_x(1.30).then(scale(0.98, 0.94, -0.92)))
+    k.lk_valve()
+    k.at = e
+    k.look = LK_WOOD
+    for z in [0.10f32, 0.38] {
+        k.tube(curve([v3(-0.40, -0.075, z), v3(-0.22, -0.148, z), v3(0.0, -0.170, z), v3(0.22, -0.148, z), v3(0.40, -0.075, z)], 4), [0.026], 7)
+        for s in [1.0f32, -1.0] { k.rod(v3(0.25 * s, -0.140, z), v3(0.20 * s, -0.02 + 0.10 * z, z), 0.020, 6) }
+    }
+    k.look = LK_SKYLINE
+    k.ball(v3(0.0, 0.075, 0.250), v3(0.330, 0.085, 0.175), 18)
+}
+const LK_CRADLE: V3 = V3 { x: 4.62, y: -4.205, z: -0.70 }
+
+fn Kit.lk_sleepers(mut k: Kit) {
+    let r = lk_nursery()
+    k.lk_shell(r, LK_CHALK, LK_BOARD, DUCK, PETROL)
+    let back = -r.deep
+    for row in 0..11 {
+        for col in 0..15 {
+            let x = r.x0 + 0.01 + 0.166 * f(col) + if row % 2 == 1 { 0.083 } else { 0.0 }
+            let y = r.y0 + 0.13 + 0.110 * f(row)
+            if x + 0.083 > r.x1 || y + 0.10 > min(r.over(x - 0.07), r.over(x + 0.07)) - 0.02 || x - 0.083 < r.x0 { continue }
+            for w in [0.080f32, 0.046] { k.touch([v3(x + cos(PI * f(j) / 8.0) * w, y + sin(PI * f(j) / 8.0) * w, back + 0.005) for j in 0..9], if w > 0.06 { 2.4 } else { 1.7 }, 14, 2, 0.95) }
+        }
+    }
+    let w = v3(5.56, r.y0 + 0.950, back + 0.030)
+    k.look = LK_DEEP + 6
+    k.prism([v2(w.x + cos(f(i) / 30.0 * TAU) * 0.190, w.y + sin(f(i) / 30.0 * TAU) * 0.190) for i in 0..30], w.z - 0.010, w.z)
+    k.look = LK_LIT + 5
+    k.lk_upright([v2(w.x - 0.10, w.y + 0.150), v2(w.x - 0.03, w.y - 0.170), v2(w.x + 0.06, w.y - 0.170), v2(w.x - 0.02, w.y + 0.178)], w.z + 0.004)
+    for i in 0..3 { k.look = LK_WEED + [1u32, 2, 1][i]; k.sheet(1, 6, { u, v => v3(w.x + 0.04 + 0.045 * f(i) + 0.02 * sin(v * 4.0 + f(i)) + 0.028 * (u - 0.5) * (1.0 - v), w.y - 0.165 + (0.20 - 0.05 * f(i)) * v, w.z + 0.007) }) }
+    k.look = GOLD
+    let e = k.put(shift(w.x, w.y, w.z))
+    k.prism_ring(0.178, 0.232, 0.0, 0.045, 32)
+    for i in 0..8 { let a = f(i) * PI / 4.0 + 0.39; k.ball(v3(cos(a) * 0.205, sin(a) * 0.205, 0.047), v3(0.014, 0.014, 0.010), 8) }
+    k.at = e
+    let b = LK_BED
+    k.look = LK_WOOD
+    k.box(b.x - 0.56, b.y + 0.10, b.z - 0.27, b.x + 0.56, b.y + 0.185, b.z + 0.27)
+    for x in [-0.56f32, 0.56] {
+        let h: f32 = if x > 0.0 { 0.60 } else { 0.40 }
+        k.box(b.x + x - 0.026, b.y, b.z - 0.29, b.x + x + 0.026, b.y + h, b.z + 0.29)
+        for z in [-0.29f32, 0.29] { k.ball(v3(b.x + x, b.y + h + 0.026, b.z + z), v3(0.040, 0.040, 0.040), 11) }
+    }
+    k.look = LK_SKYLINE
+    k.box(b.x - 0.53, b.y + 0.185, b.z - 0.255, b.x + 0.53, b.y + 0.265, b.z + 0.255)
+    k.ball(v3(b.x + 0.37, b.y + 0.325, b.z), v3(0.150, 0.075, 0.200), 14)
+    for i in 0..2 { let q = k.put(shift(5.62 + 0.13 * f(i), r.y0 + 0.02, -0.66 + 0.03 * f(i)).then(turn_y(0.35))); k.look = FABRIC; k.dye = CORAL; k.ball(v3(0.0, 0.012, 0.02), v3(0.042, 0.030, 0.075), 12); k.look = LK_SKYLINE; k.dye = 0; k.ball(v3(0.0, 0.030, 0.055), v3(0.026, 0.020, 0.022), 9); k.at = q }
+    k.dye = 0
+    k.lk_stool(5.17, r.y0, -0.62, 0.135, PETROL)
+    k.look = WICKER
+    k.turned(5.44, r.y0, -0.34, [v2(0.0, 0.0), v2(0.075, 0.0), v2(0.095, 0.075), v2(0.085, 0.075), v2(0.0, 0.055)], 16)
+    k.look = WOOL
+    for i in 0..3 { k.dye = [CORAL, WHITE, PETROL][i]; k.ball(v3(5.405 + 0.036 * f(i), r.y0 + 0.088 + 0.012 * f(i % 2), -0.335 + 0.02 * f(i % 2)), v3(0.040, 0.038, 0.038), 10) }
+    k.dye = 0
+    k.look = LK_WOOD
+    for z in [-0.62f32, -0.36] { k.rod(v3(6.26, r.y0, z), v3(6.16, r.y0 + 1.36, z), 0.020, 6) }
+    for i in 0..6 { let y = 0.14 + 0.20 * f(i); k.rod(v3(6.26 - 0.0735 * y, r.y0 + y, -0.62), v3(6.26 - 0.0735 * y, r.y0 + y, -0.36), 0.0160, 6) }
+    k.lamp(v3(5.05, -3.44, -0.30), 2.7, 0.12, 3.0, v3(1.0, 0.86, 0.66))
+    k.lamp(v3(5.56, -3.50, -1.10), 0.8, 0.15, 1.3, v3(0.60, 1.0, 0.95))
+    k.lamp(v3(4.62, -3.70, -0.10), 0.9, 0.30, 1.6, v3(1.0, 0.92, 0.82))
+}
+const LK_BED: V3 = V3 { x: 5.70, y: -4.40, z: -1.06 }
+
+fn Kit.lk_fossils(mut k: Kit) {
+    for q in [(3.42f32, -4.08f32, 0.150f32, 0.4f32), (-5.35, -4.62, 0.120, 2.2), (6.70, -3.62, 0.095, 1.0)] {
+        let line = [v3(q.0 + cos(q.3 + a) * q.2 * (0.10 + 0.90 * a / 15.0), q.1 + sin(q.3 + a) * q.2 * (0.10 + 0.90 * a / 15.0), 0.006) for a in [15.0 * f(i) / 60.0 for i in 0..61]]
+        k.touch(line, 2.4, 7, 3, 0.75)
+        for i in 0..22 { let a = 8.4 + 6.6 * f(i) / 22.0; let r1 = q.2 * (0.12 + 0.90 * a / 15.0); let r0 = q.2 * (0.08 + 0.90 * (a - TAU) / 15.0); k.touch([v3(q.0 + cos(q.3 + a) * r0, q.1 + sin(q.3 + a) * r0, 0.006), v3(q.0 + cos(q.3 + a + 0.10) * r1, q.1 + sin(q.3 + a + 0.10) * r1, 0.006)], 1.5, 7, 3, 0.55) }
+    }
+    for q in [(3.80f32, -4.58f32, 0.10f32, 0.5f32), (3.62, -4.66, 0.07, -0.4), (6.66, -4.52, 0.10, -0.3), (-6.35, -4.05, 0.08, 0.9)] {
+        for i in 0..7 { let a = q.3 + PI * 0.5 + (f(i) / 6.0 - 0.5) * 2.0; k.touch([v3(q.0, q.1, 0.006), v3(q.0 + cos(a) * q.2, q.1 + sin(a) * q.2, 0.006)], 1.5, 7, 3, 0.6) }
+        k.touch([v3(q.0 + cos(a) * q.2, q.1 + sin(a) * q.2, 0.006) for a in [q.3 + PI * 0.5 + (f(i) / 10.0 - 0.5) * 2.0 for i in 0..11]], 1.9, 7, 3, 0.7)
+    }
+    for q in [(-3.60f32, -4.80f32, 0.62f32, 0.05f32)] {
+        k.touch([v3(q.0 + q.2 * (f(i) / 12.0 - 0.5), q.1 + 0.03 * sin(f(i) * 0.4), 0.006) for i in 0..13], 2.2, 7, 3, 0.7)
+        for i in 0..11 { let x = q.0 + q.2 * (f(i) / 13.0 - 0.36); let h = q.2 * 0.17 * sin(PI * mix(0.95, 0.25, f(i) / 11.0)); for m in [1.0f32, -1.0] { k.touch([v3(x, q.1 + 0.02, 0.006), v3(x + 0.022, q.1 + 0.02 + h * m, 0.006)], 1.5, 7, 3, 0.6) } }
+    }
+}
+
+fn Kit.lk_den(mut k: Kit) {
+    k.lk_fossils()
+    k.lk_dine()
+    k.lk_chute()
+    k.lk_cook()
+    k.lk_sleepers()
+    k.look = 0
+    k.dye = 0
+}

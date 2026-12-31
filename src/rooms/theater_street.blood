@@ -1,0 +1,107 @@
+namespace town
+
+const TH_CORD: V3 = V3 { x: 5.80, y: 0.0, z: 0.865 }
+const TH_CORD_LOW: f32 = 0.70
+const TH_CORD_TOP: f32 = 3.30
+const TH_BOY_AT: V3 = V3 { x: 5.56, y: 3.15, z: 0.645 }
+const TH_GIRL_AT: V3 = V3 { x: 6.12, y: 0.0, z: 0.78 }
+fn th_haul(t: f32) -> f32 { let e = if t < 0.30 { 1.0 - t / 0.30 } else if t < 0.50 { 0.0 } else if t < 0.80 { (t - 0.50) / 0.30 } else { 1.0 }; e * e * (3.0 - 2.0 * e) }
+
+fn Kit.th_before_the_door(mut k: Kit) {
+    let c = TH_CORD
+    k.look = TH_TIMBER
+    k.dye = OCHRE
+    k.box(c.x - 0.022, 3.700, 0.36, c.x + 0.022, 3.745, c.z + 0.045)
+    k.th_gilt()
+    k.th_disc(c.x, 3.700, c.z + 0.010, 0.052, 0.014)
+    k.th_disc(c.x, 0.62, c.z, 0.052, 0.014)
+    k.look = TH_CARD
+    k.dye = CREAM
+    for s in [1.0f32, -1.0] { k.rod(v3(c.x + 0.047 * s, 0.62, c.z), v3(c.x + 0.047 * s, 3.70, c.z), 0.0145, 6) }
+    k.th_gilt()
+    k.turned(c.x, 0.335, c.z, [v2(0.0, 0.0), v2(0.022, 0.010), v2(0.050, 0.060), v2(0.062, 0.120), v2(0.050, 0.180), v2(0.066, 0.195), v2(0.030, 0.215), v2(0.0, 0.225)], 14)
+    k.potted(TH_TX - 0.80, 3.15, 0.285, 0.27, 5, WHITE, GREEN)
+    k.potted(TH_TX + 0.86, 3.15, 0.225, 0.24, 5, WHITE, GREEN)
+    k.flower_bucket(4.66, 0.0, 0.76, 0.62, CORAL, 5)
+    k.flower_bucket(4.93, 0.12, 0.84, 0.54, WHITE, 8)
+    k.flower_bucket(4.50, 0.0, 0.42, 0.66, YELLOW, 11)
+    for q in [(-5.97f32, 1.42f32, 0.27f32, 0.42f32, 0u64), (4.30, 1.72, 0.215, 0.34, 2)] { let e = k.put(shift(q.0, q.1, 0.182)); k.th_poster(q.2, q.3, q.4); k.at = e }
+    let e = k.put(shift(-5.97, 2.62, 0.172)); k.th_lantern(0.92); k.at = e
+}
+
+fn Kit.th_giraffe(mut k: Kit) {
+    k.look = TH_CARD
+    k.dye = AMBER
+    k.prism([v2(0.050, 0.0), v2(0.055, 0.30), v2(0.095, 0.62), v2(-0.030, 0.66), v2(-0.095, 0.34), v2(-0.165, 0.0)], 0.021, 0.025)
+    k.prism([v2(0.060 + 0.150 * cos(a) + 0.030 * cos(a) * abs(cos(a)), 0.690 + 0.078 * sin(a) - 0.045 * cos(a)) for a in [f(i) / 22.0 * TAU for i in 0..22]], 0.022, 0.027)
+    k.prism([v2(-0.055, 0.745), v2(-0.120, 0.790), v2(-0.150, 0.735), v2(-0.075, 0.700)], 0.021, 0.025)
+    k.dye = RUST
+    for s in [0.0f32, 0.055] { k.prism([v2(0.012 + s, 0.750), v2(0.006 + s, 0.830), v2(-0.012 + s, 0.830), v2(-0.012 + s, 0.750)], 0.021, 0.025); k.ball(v3(-0.003 + s, 0.840, 0.024), v3(0.017, 0.017, 0.005), 8) }
+    for q in [(-0.060f32, 0.075f32, 0.036f32), (0.012, 0.125, 0.030), (-0.040, 0.215, 0.034), (0.020, 0.285, 0.028), (-0.030, 0.375, 0.032), (0.038, 0.430, 0.026), (-0.005, 0.520, 0.030), (0.058, 0.560, 0.020)] {
+        k.prism([v2(q.0 + q.2 * cos(f(i) / 6.0 * TAU + q.0 * 9.0), q.1 + q.2 * 1.15 * sin(f(i) / 6.0 * TAU + q.0 * 9.0)) for i in 0..6], 0.024, 0.028)
+    }
+    k.dye = CREAM
+    k.prism([v2(0.165 + 0.062 * cos(f(i) / 14.0 * TAU), 0.650 + 0.048 * sin(f(i) / 14.0 * TAU)) for i in 0..14], 0.026, 0.030)
+    k.touch([v3(0.120, 0.632, 0.032), v3(0.160, 0.622, 0.032), v3(0.205, 0.640, 0.032)], 1.6, 7, 1, 1.0)
+    k.touch(curve([v3(0.038, 0.712, 0.030), v3(0.062, 0.728, 0.030), v3(0.086, 0.708, 0.030)], 4), 2.6, 7, 1, 1.0)
+    k.dye = 0
+}
+
+fn Kit.th_post(mut k: Kit, full: bool) {
+    k.look = WICKER
+    k.dye = 0
+    k.turned(0.0, -0.300, 0.0, [v2(0.0, 0.0), v2(0.070, 0.0), v2(0.088, 0.055), v2(0.100, 0.100), v2(0.106, 0.106), v2(0.098, 0.114), v2(0.0, 0.095)], 18)
+    k.tube(curve([v3(0.098, -0.195, 0.0), v3(0.072, -0.080, 0.0), v3(0.0, -0.018, 0.0), v3(-0.072, -0.080, 0.0), v3(-0.098, -0.195, 0.0)], 4), [0.0125], 7)
+    k.look = TH_CARD
+    k.dye = CRIMSON
+    k.ball(v3(0.0, -0.004, 0.0), v3(0.024, 0.030, 0.024), 9)
+    if full { let e = k.put(shift(0.0, -0.140, 0.020)); k.posy_of(1.05, 11, CORAL, WHITE); k.at = e }
+    k.dye = 0
+}
+
+fn Kit.th_hauler(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[TH_PAGE.to_u64()]
+    let place = shift(TH_BOY_AT.x, TH_BOY_AT.y, TH_BOY_AT.z).then(turn_y(0.40))
+    let busy = if t < 0.30 || (t >= 0.50 && t < 0.80) { 1.0 } else { 0.0 }
+    let w = sin(t / 0.30 * TAU * 1.5) * busy
+    let take = between_(t, 0.82, 0.96, 0.05)
+    let l = v3(0.115, 0.790 + 0.080 * w, 0.355)
+    let r = v3(0.055, 0.790 - 0.080 * w, 0.355)
+    let p = Pose { hips: v3(0.0, -0.010, -0.030), hip_turn: v3(0.0, 0.14, 0.0), chest: v3(-0.06 * w, 0.20 - 0.10 * take, 0.0), head: v3(0.02, mix(-0.02, -0.16, take), 0.05 * w), face: if t > 0.30 && t < 0.50 { .Laugh } else { .Glad }, foot_l: v3(0.080, ANKLE, 0.0), foot_r: v3(-0.080, ANKLE, -0.030), ..stand(t, 1.0) }.arms(
+        arm_so(l.x, l.y, l.z, v3(-0.2, 0.4, 0.9), v3(-0.7, -0.4, 0.2), 1), arm_so(r.x, r.y, r.z, v3(0.2, 0.4, 0.9), v3(0.7, -0.4, 0.2), 1))
+    let _ = k.th_pose(who, p, place)
+}
+
+fn Kit.th_flowergirl(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[TH_FLORA.to_u64()]
+    let place = shift(TH_GIRL_AT.x, TH_GIRL_AT.y, TH_GIRL_AT.z).then(turn_y(-0.86))
+    let give = between_(t, 0.32, 0.46, 0.08)
+    let wave = between_(t, 0.52, 0.84, 0.08)
+    let held = t < 0.42 || t > 0.90
+    let rest = v3(-0.030, 0.700, 0.235)
+    let r = rest.lerp(v3(-0.050, 0.930, 0.355), give).lerp(v3(-0.300 + 0.045 * sin(t * TAU * 6.0), 1.110, 0.110), wave)
+    let l = v3(0.085, 0.640, 0.225)
+    let up = max(wave, if t < 0.32 { 1.0 - give } else { 0.0 })
+    let p = Pose { hips: v3(0.0, -0.006, 0.030 * give), hip_turn: v3(0.0, 0.10 * give, 0.0), chest: v3(0.10 * give, 0.06 * give - 0.04 * wave, 0.0), head: v3(-0.05, -0.20 * up, 0.05), face: if wave > 0.5 { .Laugh } else if give > 0.4 { .Glad } else { .Calm }, foot_l: v3(0.075, ANKLE, 0.0), foot_r: v3(-0.075, ANKLE, 0.030), wind: v3(0.010 * sin(t * TAU), 0.0, 0.0), ..stand(t, 1.0) }.arms(
+        arm_so(l.x, l.y, l.z, v3(-0.7, 0.0, 0.5), v3(-0.2, 0.8, -0.3), 0), arm_so(r.x, r.y, r.z, v3(0.2, 0.5, 0.8), v3(0.7, 0.1, 0.2), if held { 1 } else { 0 }))
+    let q = k.th_pose(who, p, place)
+    let big = who.body.tall / TALL
+    let b = k.put(place.then(scale(big, big, big)))
+    let e = k.put(shift(0.120, 0.720, 0.175).then(turn_z(0.55)))
+    k.posy_of(1.15, 11, WHITE, YELLOW)
+    k.look = FABRIC
+    k.dye = CREAM
+    k.tube([v3(0.0, -0.110, 0.0), v3(0.0, 0.050, 0.004)], [0.022, 0.070], 11)
+    k.at = e
+    if held {
+        let h = grip_at(q, 1)
+        let e = k.put(shift(h.x, h.y + 0.035, h.z + 0.010))
+        k.posy_of(1.0, 11, CORAL, WHITE)
+        k.look = FABRIC
+        k.dye = CREAM
+        k.tube([v3(0.0, -0.075, 0.0), v3(0.0, 0.045, 0.004)], [0.018, 0.056], 11)
+        k.at = e
+    }
+    k.dye = 0
+    k.at = b
+}

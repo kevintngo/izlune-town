@@ -1,0 +1,36 @@
+namespace town
+
+pub const LUSTER_GLASS: u32 = DOWN
+
+fn Kit.crystal_beads(mut k: Kit, a: V3, b: V3, sag: f32, n: u64, r: f32) {
+    k.look = LUSTER_GLASS
+    for i in 0..n { let t = (f(i) + 0.5) / f(n); let q = r * (0.75 + 0.5 * sin(PI * t)); k.ball(slung(a, b, sag, t), v3(q, q * 1.2, q), 7) }
+}
+
+fn Kit.chandelier_light(mut k: Kit, p: V3, tall: f32, w: f32) {
+    k.look = GILT
+    k.dye = 0
+    k.turned(p.x, p.y - 0.05, p.z, [v2(0.0, -0.05), v2(0.035, -0.03), v2(0.03, 0.0), v2(0.10, 0.03), v2(0.11, 0.05), v2(0.035, 0.05)], 12)
+    k.look = WAX
+    k.turned(p.x, p.y, p.z, [v2(0.036, 0.0), v2(0.034, tall), v2(0.0, tall)], 10)
+    let up = 1.0 + 0.16 * sin(w)
+    let lean = v3(0.020 * cos(w), 0.0, 0.016 * sin(w * 2.0))
+    let y = p.y + tall
+    k.look = FLAME
+    k.tube([v3(p.x, y, p.z), v3(p.x, y + 0.045, p.z), v3(p.x, y + 0.09 * up, p.z).add(lean.mul(0.4)), v3(p.x, y + 0.15 * up, p.z).add(lean.mul(0.8)), v3(p.x, y + 0.22 * up, p.z).add(lean)], [0.012, 0.042, 0.046, 0.026, 0.002], 9)
+    k.look = GILT
+}
+
+pub fn Kit.tall_candelabrum(mut k: Kit, tall: f32, power: f32) {
+    k.look = GILT
+    k.dye = 0
+    k.lathe([v2(0.24, 0.0), v2(0.24, 0.05), v2(0.12, 0.10), v2(0.07, 0.16), v2(0.10, 0.24), v2(0.05, 0.34), v2(0.035, 0.60), v2(0.07, 0.66), v2(0.035, 0.72), v2(0.030, tall * 0.80), v2(0.085, tall * 0.84), v2(0.040, tall * 0.88), v2(0.030, tall)], 16)
+    for i in 0..5 {
+        let a = f(i) / 4.0 * TAU + 0.6
+        let o = if i == 4 { v3(0.0, 0.0, 0.0) } else { v3(cos(a), 0.0, sin(a)) }
+        let y = if i == 4 { tall + 0.16 } else { tall }
+        if i < 4 { k.tube(curve([v3(0.0, tall - 0.24, 0.0), v3(0.0, tall - 0.34, 0.0).go(o, 0.16), v3(0.0, tall - 0.24, 0.0).go(o, 0.30), v3(0.0, tall - 0.06, 0.0).go(o, 0.31)], 5), [0.020], 6) }
+        k.chandelier_light(v3(0.0, y, 0.0).go(o, 0.31), 0.20, f(i) * 1.9)
+    }
+    k.lamp(v3(0.0, tall + 0.40, 0.0), power, 0.14, 4.6, v3(1.0, 0.72, 0.38))
+}

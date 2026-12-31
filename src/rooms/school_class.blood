@@ -1,0 +1,573 @@
+namespace town
+
+const SC_TIER: f32 = 0.34
+const SC_BOARD_X0: f32 = -3.70
+const SC_BOARD_X1: f32 = -1.80
+
+fn sc_wound(move line: Vec<V2>) -> Vec<V2> {
+    let area: f32 = 0.0
+    for i in 0..line.len() { let a = line[i]; let b = line[(i + 1) % line.len()]; area += a.x * b.y - b.x * a.y }
+    if area >= 0.0 { return line }
+    [line[line.len() - 1 - i] for i in 0..line.len()]
+}
+
+fn Kit.sc_desk(mut k: Kit, paint: u32, seed: u32) {
+    let side: Vec<V2> = sc_wound([v2(-0.170, 0.455), v2(-0.215, 0.415), v2(-0.245, 0.330), v2(-0.330, 0.250), v2(-0.352, 0.170), v2(-0.335, 0.070), v2(-0.250, 0.040), v2(-0.235, 0.0), v2(-0.600, 0.0), v2(-0.585, 0.040), v2(-0.500, 0.070), v2(-0.470, 0.170), v2(-0.482, 0.270), v2(-0.540, 0.380), v2(-0.600, 0.515)])
+    for s in [-1.0f32, 1.0] {
+        let b = k.put(shift(s * 0.245, 0.0, 0.0).then(turn_y(PI * 0.5)))
+        k.sc_use(SC_PAINT, paint)
+        k.prism(side, -0.018, 0.018)
+        k.at = b
+    }
+    k.sc_use(SC_OAK, HONEY)
+    k.box(-0.245, 0.340, 0.220, 0.245, 0.356, 0.520)
+    let b = k.put(shift(0.0, 0.508, 0.335).then(turn_x(-0.19)))
+    k.box(-0.300, -0.030, -0.190, 0.300, 0.0, 0.190)
+    k.at = b
+    k.box(-0.300, 0.515, 0.520, 0.300, 0.545, 0.640)
+    k.sc_use(SC_WALL, WHITE)
+    k.turned(0.215, 0.540, 0.580, [v2(0.0, 0.0), v2(0.026, 0.0), v2(0.030, 0.026), v2(0.022, 0.032), v2(0.0, 0.026)], 12)
+    let d = dice(seed)
+    let up: f32 = 0.357
+    for i in 0..3 { k.sc_use(SC_PAINT, d.pick([CORAL, TEAL, YELLOW, WHITE, SKYBLUE, ROSE])); let h = d.span(0.022, 0.034); let x = d.sway(0.04); k.box(-0.15 + x, up, 0.27, 0.10 + x, up + h, 0.45); up += h + 0.001 }
+}
+
+fn Kit.sc_chair(mut k: Kit, paint: u32) {
+    k.sc_use(SC_PAINT, paint)
+    for q in [(-0.125f32, -0.115f32), (0.125, -0.115), (-0.135, 0.125), (0.135, 0.125)] { k.rod(v3(q.0 * 1.12, 0.0, q.1 * 1.12), v3(q.0, 0.300, q.1), 0.0165, 7) }
+    k.tube(curve([v3(-0.130, 0.300, -0.120), v3(-0.140, 0.520, -0.170), v3(-0.095, 0.655, -0.195), v3(0.0, 0.680, -0.200), v3(0.095, 0.655, -0.195), v3(0.140, 0.520, -0.170), v3(0.130, 0.300, -0.120)], 5), [0.0175], 8)
+    k.tube(curve([v3(-0.132, 0.500, -0.166), v3(0.0, 0.510, -0.185), v3(0.132, 0.500, -0.166)], 4), [0.0145], 7)
+    k.sc_use(SC_OAK, HONEY)
+    k.box(-0.155, 0.298, -0.140, 0.155, 0.320, 0.150)
+}
+fn sc_on(x: f32, y: f32) -> V3 { v3(x, y, 0.0) }
+fn sc_larger(from: V2, to: V2, q: f32) -> Xf { shift(to.x, to.y, 0.0).then(scale(q, q, 1.0)).then(shift(-from.x, -from.y, 0.0)) }
+
+fn Kit.sc_chalks(mut k: Kit, high: f32) {
+    let back = k.put(shift(0.0, 0.0, high))
+    let z: f32 = 0.0
+    let s = v2(-3.36, 2.52)
+    let g = k.put(sc_larger(s, v2(-3.38, 2.44), 1.25))
+    k.touch([v3(s.x + 0.115 * cos(f(i) / 20.0 * TAU), s.y + 0.115 * sin(f(i) / 20.0 * TAU), z) for i in 0..21], 3.4, 3, 2, 1.0)
+    for i in 0..11 { let a = f(i) / 11.0 * TAU + 0.2; let r: f32 = if i % 2 == 0 { 0.215 } else { 0.185 }; k.touch([sc_on(s.x + 0.148 * cos(a), s.y + 0.148 * sin(a)), sc_on(s.x + r * cos(a), s.y + r * sin(a))], 3.2, 3, 2, 1.0) }
+    for m in [-1.0f32, 1.0] { k.touch([sc_on(s.x + 0.040 * m, s.y + 0.030), sc_on(s.x + 0.040 * m, s.y + 0.012)], 3.4, 3, 2, 1.0) }
+    k.touch(curve([sc_on(s.x - 0.052, s.y - 0.024), sc_on(s.x, s.y - 0.056), sc_on(s.x + 0.052, s.y - 0.024)], 4), 2.8, 3, 2, 1.0)
+    k.at = g
+    let o = v2(-2.62, 2.48)
+    let g = k.put(sc_larger(o, v2(-2.57, 2.50), 1.35))
+    k.touch(curve([sc_on(o.x + 0.255, o.y), sc_on(o.x + 0.10, o.y + 0.125), sc_on(o.x - 0.12, o.y + 0.140), sc_on(o.x - 0.300, o.y + 0.010), sc_on(o.x - 0.14, o.y - 0.115), sc_on(o.x + 0.10, o.y - 0.105), sc_on(o.x + 0.255, o.y)], 6), 3.6, 1, 2, 1.0)
+    k.touch([sc_on(o.x + 0.255, o.y), sc_on(o.x + 0.400, o.y + 0.120), sc_on(o.x + 0.355, o.y), sc_on(o.x + 0.400, o.y - 0.120), sc_on(o.x + 0.255, o.y)], 3.4, 1, 2, 1.0)
+    k.touch([v3(o.x - 0.180 + 0.022 * cos(f(i) / 10.0 * TAU), o.y + 0.045 + 0.022 * sin(f(i) / 10.0 * TAU), z) for i in 0..11], 2.6, 1, 2, 1.0)
+    k.touch(curve([sc_on(o.x - 0.255, o.y - 0.030), sc_on(o.x - 0.215, o.y - 0.040), sc_on(o.x - 0.180, o.y - 0.015)], 4), 2.4, 13, 2, 1.0)
+    for i in 0..3 { for q in 0..2 { let x = o.x - 0.045 + 0.095 * f(i); let y = o.y + 0.035 - 0.075 * f(q); k.touch(curve([sc_on(x, y + 0.032), sc_on(x + 0.036, y), sc_on(x, y - 0.032)], 3), 2.2, 14, 2, 1.0) } }
+    for i in 0..3 { let r = 0.020 + 0.008 * f(i); let c = v2(o.x - 0.355 - 0.022 * f(i), o.y + 0.025 + 0.058 * f(i)); k.touch([v3(c.x + r * cos(f(j) / 10.0 * TAU), c.y + r * sin(f(j) / 10.0 * TAU), z) for j in 0..11], 2.0, 14, 2, 1.0) }
+    k.at = g
+    let h = v2(-2.20, 1.86)
+    let g = k.put(sc_larger(h, v2(-2.09, 1.785), 1.22))
+    k.touch([sc_on(h.x - 0.15, h.y), sc_on(h.x - 0.15, h.y + 0.17), sc_on(h.x, h.y + 0.30), sc_on(h.x + 0.15, h.y + 0.17), sc_on(h.x + 0.15, h.y), sc_on(h.x - 0.15, h.y)], 3.2, 1, 2, 1.0)
+    k.touch([sc_on(h.x - 0.19, h.y + 0.14), sc_on(h.x, h.y + 0.30), sc_on(h.x + 0.19, h.y + 0.14)], 3.2, 13, 2, 1.0)
+    k.touch([sc_on(h.x - 0.035, h.y), sc_on(h.x - 0.035, h.y + 0.10), sc_on(h.x + 0.030, h.y + 0.10), sc_on(h.x + 0.030, h.y)], 2.6, 3, 2, 1.0)
+    k.touch(curve([sc_on(h.x + 0.09, h.y + 0.30), sc_on(h.x + 0.06, h.y + 0.36), sc_on(h.x + 0.13, h.y + 0.40), sc_on(h.x + 0.10, h.y + 0.46)], 5), 2.2, 1, 2, 1.0)
+    k.at = g
+    let c = v2(-2.90, 1.92)
+    let g = k.put(sc_larger(c, v2(-2.86, 1.95), 1.45))
+    k.touch([v3(c.x + 0.112 * (1.0 - 0.036 * f(i)) * cos(f(i) * 0.55 - 0.6), c.y + 0.112 * (1.0 - 0.036 * f(i)) * sin(f(i) * 0.55 - 0.6), z) for i in 0..26], 3.0, 13, 2, 1.0)
+    k.touch(curve([sc_on(c.x + 0.215, c.y - 0.115), sc_on(c.x + 0.05, c.y - 0.120), sc_on(c.x - 0.11, c.y - 0.115), sc_on(c.x - 0.175, c.y - 0.050), sc_on(c.x - 0.195, c.y + 0.040), sc_on(c.x - 0.150, c.y + 0.045), sc_on(c.x - 0.125, c.y - 0.020)], 5), 3.0, 1, 2, 1.0)
+    for m in [0.0f32, 1.0] { k.touch([sc_on(c.x - 0.185 + 0.030 * m, c.y + 0.045), sc_on(c.x - 0.205 + 0.050 * m, c.y + 0.115)], 2.2, 1, 2, 1.0) }
+    k.at = g
+    k.at = back
+}
+
+fn Kit.sc_classroom(mut k: Kit) {
+    let x0 = -SC_IN
+    let x1 = SC_BAY0
+    let y = SC_FLOOR
+    let back = -SC_DEEP
+    let paper = k.print(.Sprigs, 0.30, 0.34, IVORY, YELLOW, SAGE, ORANGE)
+    let _ = k.sc_soft(paper, 0.45, 0.32, 13.0)
+    let floor = k.tiling(.Tiles, 0.42, 0.42, CREAM, DUCK, 0, 0)
+    let _ = k.sc_soft(floor, 0.6, 0.34, 12.0)
+    for q in [paper, floor] { let i = (q - k.first).to_u64(); k.own[i] = Look { lined: false, ..k.own[i] } }
+    let win = hole(-0.98, y + 1.20, 1.06, 1.18, .Shallow)
+    k.sc_use(paper, 0)
+    k.shell(x0, x1, y, SC_TOP + 0.02, SC_DEEP, false)
+    k.wall(x0 - 0.06, y, x1 + 0.06, SC_TOP + 0.02, back, 0.16, [win.clone()])
+    k.sash(-0.98, y + 1.20, 1.06, 1.18, back, .Shallow, 3, 2, DUCK, 0, 231)
+    k.wainscot(x0, x1, y, y + 0.92, back, 9, YELLOW)
+    k.side_wainscot(x0, 1.0, SC_DEEP, y, y + 0.92, 6, YELLOW)
+    k.side_wainscot(x1, -1.0, SC_DEEP, y, y + 0.92, 6, YELLOW)
+    k.molding(x0, x1, SC_TOP + 0.02, back, 2, IVORY)
+    for s in [1.0f32, -1.0] { k.side_molding(if s > 0.0 { x0 } else { x1 }, s, SC_DEEP, SC_TOP + 0.02, 2, IVORY) }
+    k.sc_use(floor, 0)
+    k.box(x0 - 0.06, y - 0.10, back, x1 + 0.06, y, -0.001)
+    k.ceiling(x0, x1, SC_TOP + 0.02, SC_DEEP, WALL, IVORY)
+
+    k.sc_use(SC_SHADY, HONEY)
+    k.box(-2.86, y, back, x1, y + SC_TIER - 0.03, -1.42)
+    k.sc_use(SC_BOARD, 0)
+    k.box(-2.90, y + SC_TIER - 0.03, back, x1, y + SC_TIER, -1.38)
+    k.sc_use(SC_OAK, HONEY)
+    for i in 0..5 { let a = -2.84 + 0.556 * f(i); k.raised(a + 0.03, y + 0.045, a + 0.525, y + SC_TIER - 0.065, -1.42, 0.012, 0.020) }
+
+    let z = back + 0.055
+    k.sc_use(SC_OAK, HONEY)
+    k.box(SC_BOARD_X0 - 0.055, y + 1.215, back, SC_BOARD_X1 + 0.055, y + 2.345, z - 0.008)
+    k.sc_use(SC_SLATE, 0)
+    k.box(SC_BOARD_X0, y + 1.27, back + 0.01, SC_BOARD_X1, y + 2.29, z)
+    k.sc_use(SC_OAK, HONEY)
+    k.bar([v2(SC_BOARD_X1 + 0.03, y + 1.24), v2(SC_BOARD_X1 + 0.03, y + 2.32), v2(SC_BOARD_X0 - 0.03, y + 2.32), v2(SC_BOARD_X0 - 0.03, y + 1.24)], z - 0.012, 0.060, 0.034, true)
+    k.box(SC_BOARD_X0 - 0.03, y + 1.190, back, SC_BOARD_X1 + 0.03, y + 1.215, back + 0.13)
+    for i in 0..5 { k.sc_use(PAINTED, [WHITE, YELLOW, WHITE, ROSE, SKYBLUE][i]); k.rod(v3(-3.2 + 0.21 * f(i), y + 1.226, back + 0.085), v3(-3.14 + 0.21 * f(i), y + 1.226, back + 0.090), 0.0135, 7) }
+    k.sc_chalks(z + 0.006)
+
+    let b = k.put(shift(-4.36, y, back + 0.02))
+    let tiles = k.tiling(.Tiles, 0.13, 0.13, DUCK, IVORY, 0, 0)
+    let _ = k.sc_ground(tiles, v3(0.40, 0.72, 0.77))
+    let _ = k.sc_soft(tiles, 0.6, 0.30, 12.0)
+    { let i = (tiles - k.first).to_u64(); k.own[i] = Look { lined: false, ..k.own[i] } }
+    k.tile_stove(0.54, 1.86, 0.40, tiles, IVORY)
+    for i in 0..2 { k.sc_use(FABRIC, CORAL); let x = -0.38 + 0.13 * f(i); k.ball(v3(x, 0.330, 0.48), v3(0.040, 0.036, 0.062), 10); k.ball(v3(x + 0.040, 0.322, 0.45), v3(0.016, 0.018, 0.026), 8) }
+    k.at = b
+    k.sc_use(SC_PAINT, IVORY)
+    k.rod(v3(-4.36, y + 1.84, back + 0.16), v3(-4.36, SC_TOP + 0.01, back + 0.16), 0.070, 14)
+
+    let t = k.put(shift(-4.22, y, -0.74))
+    k.farm_table(0.92, 0.48, 0.44, NUT)
+    k.world(v3(-0.18, 0.715, -0.02), 0.150, 71)
+    k.sc_use(GOLD, 0)
+    k.tube([v3(-0.18 + 0.172 * cos(a_), 0.715 + 0.172 * sin(a_), -0.02) for a_ in [f(i) / 24.0 * TAU for i in 0..25]], [0.0125], 7)
+    k.turned(-0.18, 0.480, -0.02, [v2(0.0, 0.0), v2(0.085, 0.0), v2(0.080, 0.014), v2(0.024, 0.030), v2(0.018, 0.066), v2(0.0, 0.066)], 16)
+    k.sc_use(PAINTED, SCARLET)
+    k.ball(v3(0.090, 0.530, 0.120), v3(0.054, 0.050, 0.054), 14)
+    k.sc_use(LEAF, GREEN)
+    k.leaf(v3(0.094, 0.576, 0.120), v3(0.8, 0.5, 0.1), v3(0.0, 0.3, 1.0), 0.060, 0.030)
+    k.touch([v3(0.090, 0.572, 0.125), v3(0.096, 0.602, 0.125)], 2.2, 7, 2, 1.0)
+    for i in 0..3 { k.sc_use(SC_PAINT, [TEAL, CORAL, WHITE][i]); k.box(0.19 - 0.01 * f(i), 0.480 + 0.036 * f(i), -0.13 + 0.01 * f(i), 0.41 + 0.01 * f(i % 2), 0.514 + 0.036 * f(i), 0.03) }
+    k.at = t
+
+    for i in 0..3 { let b = k.put(shift(x0 + 0.004, 0.0, -0.66 - 0.72 * f(i)).then(turn_y(PI * 0.5))); k.picture(0.0, y + 1.60, 0.0, 0.44, 0.58, 9, HONEY); k.at = b }
+    for i in 0..2 { let b = k.put(shift(x1 - 0.004, 0.0, -0.95 - 0.86 * f(i)).then(turn_y(-PI * 0.5))); k.picture(0.0, y + 1.62, 0.0, 0.48, 0.62, 9, HONEY); k.at = b }
+    for i in 0..4 { k.sc_use(SC_PAINT, [CORAL, WHITE, YELLOW, TEAL][i]); let x = -1.36 + 0.24 * f(i); k.turned(x, y + 1.205, back + 0.10, [v2(0.0, 0.0), v2(0.045, 0.0), v2(0.060, 0.085), v2(0.0, 0.085)], 14); k.look = LEAF; k.dye = GREEN; for j in 0..4 { let a = f(j) * 1.7 + f(i); k.leaf(v3(x, y + 1.29 + 0.020 * f(j), back + 0.10), v3(0.6 * cos(a), 0.8, 0.5 * sin(a) + 0.2).norm(), v3(0.0, 0.2, 1.0), 0.080 + 0.012 * f((i + j) % 3), 0.045) } }
+
+    for i in 0..6 {
+        let q = sc_seat(i)
+        let b = k.put(shift(q.x, q.y, q.z).then(turn_y(SC_FACING)))
+        k.sc_desk([DUCK, CORAL, DUCK, CORAL, DUCK, CORAL][i], 31 + i.to_u32() * 3)
+        if i != 0 { k.sc_chair([CORAL, DUCK, CORAL, DUCK, CORAL, DUCK][i]) }
+        k.at = b
+    }
+    for q in [(1u64, CORAL, 0.38f32), (4, CORAL, 0.38), (3, TEAL, 0.38)] { let o = sc_seat(q.0); let b = k.put(shift(o.x, o.y, o.z).then(turn_y(SC_FACING)).then(shift(-0.300, 0.03, q.2)).then(turn_y(-PI * 0.5))); k.sc_satchel(0.0, 0.0, 0.030, 0.0, q.1); k.at = b }
+
+    for x in [-3.3f32, -1.4] { k.pendant(x, SC_TOP + 0.02, -1.30, 0.20, 0, DUCK, 1.8) }
+    k.lamp(v3(-2.4, SC_TOP - 0.45, 0.35), 2.4, 0.40, 5.0, v3(1.0, 0.95, 0.84))
+}
+const SC_FACING: f32 = -0.92
+
+fn sc_seat(i: u64) -> V3 {
+    if i < 3 { v3([-2.46f32, -1.52, -0.62][i], SC_FLOOR, -0.72) } else { v3([-2.02f32, -1.16, -0.32][i - 3], SC_FLOOR + SC_TIER, -2.22) }
+}
+const SC_TEACHER: u32 = 8
+const SC_PUPIL: u32 = 9
+const SC_TEACHES: V3 = V3 { x: -3.46, y: 0.45, z: -1.56 }
+
+fn sc_class_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let he = s.dress((Body { tall: 1.55 }, Wear { garb: .Shirt, under: WHITE, vest: CORAL, legs: NAVY, shoes: UMBER, belt: UMBER, collar: 1, band: YELLOW, arms: 1, skin: BRONZE, hair: RAVEN, style: .Curls, glasses: true, beard: .Lip }))
+    assert he == SC_TEACHER
+    let _ = s.dress((Body { tall: 1.06, grown: 0.32 }, Wear { garb: .Shirt, under: TEAL, legs: NAVY, hose: WHITE, shoes: CORAL, band: YELLOW, hair: RUST, style: .Tousled, skin: FAIR, arms: 1 }))
+    let _ = s.dress((Body { tall: 1.02, woman: true, grown: 0.30 }, Wear { main: COBALT, band: WHITE, collar: 3, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 3, hair: BLOND, style: .Braids, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.08, grown: 0.32 }, Wear { garb: .Shirt, under: WHITE, vest: CRIMSON, legs: UMBER, hose: CREAM, shoes: CORAL, band: UMBER, hair: RAVEN, style: .Curls, skin: EBONY, arms: 1 }))
+    let _ = s.dress((Body { tall: 1.04, woman: true, grown: 0.30 }, Wear { main: EMERALD, band: YELLOW, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 4, hair: RAVEN, style: .Bob, skin: HONEY }))
+    let _ = s.dress((Body { tall: 1.00, woman: true, grown: 0.30 }, Wear { main: ROSE, band: WHITE, collar: 3, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 3, hair: CHESTNUT, style: .Twins, skin: PEACH, glasses: true }))
+    let _ = s.dress((Body { tall: 1.03, woman: true, grown: 0.30 }, Wear { main: VIOLET, band: CREAM, collar: 3, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 3, hair: AUBURN, style: .Long, hat: .Ribbon, hat_dye: CORAL, skin: FAIR }))
+    s.part(10, SC_TEACHES, 24, 2, FINER)
+    s.part(11, sc_seat(0), 16, 2, FINER)
+    s.part(12, sc_seat(1).lerp(sc_seat(2), 0.5), 16, 3, FINER)
+    s.part(14, sc_seat(4).lerp(sc_seat(5), 0.5), 16, 3, FINER)
+    let shots = [Shot { who: 13, part: 1, t: f(q) / 16.0, at: sc_seat(3) } for q in 0..16]
+    let track: Vec<Beat> = []
+    for i in 0..SC_FLIGHT { track.push(Beat { cel: if i < 24 { i / 2 } else { 12 + (i / 6) % 4 }.to_u32(), at: sc_seat(3) }) }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: FINER })
+    let wings = [Shot { who: 15, part: 1, t: f(q) / 12.0 } for q in 0..12]
+    let way: Vec<Beat> = []
+    for i in 0..SC_FLIGHT {
+        let u = f(i) / f(SC_FLIGHT)
+        let a = sc_flight(u)
+        let b = sc_flight(u + 0.01)
+        let turn = std.f32.atan2(b.x - a.x, b.z - a.z) / TAU
+        let q = turn - std.f32.floor(turn)
+        way.push(Beat { cel: ((q * 12.0 + 0.5).to_u64() % 12).to_u32(), at: a })
+    }
+    s.actors.push(Actor { shots: wings, track: way, fixed: false, ppm: FINER, airy: true })
+}
+const SC_FLIGHT: u64 = 144
+
+fn sc_flight(u: f32) -> V3 {
+    let p: [V3; 9] = [v3(-2.46, 1.86, -1.86), v3(-3.10, 2.42, -1.50), v3(-3.98, 2.62, -1.05), v3(-4.15, 2.42, -0.56), v3(-3.25, 2.66, -0.34), v3(-2.05, 2.46, -0.42), v3(-0.95, 2.62, -0.62), v3(-0.62, 2.40, -1.10), v3(-1.45, 2.16, -1.62)]
+    let q = (u - std.f32.floor(u)) * 9.0
+    let i = umin(q.to_u64(), 8)
+    let t = q - f(i)
+    let a = p[(i + 8) % 9]
+    let b = p[i]
+    let c = p[(i + 1) % 9]
+    let d = p[(i + 2) % 9]
+    b.mul(2.0).add(c.sub(a).mul(t)).add(a.mul(2.0).sub(b.mul(5.0)).add(c.mul(4.0)).sub(d).mul(t * t)).add(b.mul(3.0).sub(c.mul(3.0)).add(d).sub(a).mul(t * t * t)).mul(0.5)
+}
+
+fn Kit.sc_plane(mut k: Kit) {
+    let paper = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: v3(0.99, 0.985, 0.95), pitch: 12.0, ink: 9, edge: 9, line: 1.0, lined: false })
+    let shade = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: v3(0.74, 0.86, 0.90), pitch: 12.0, ink: 9, edge: 9, line: 1.0, lined: false })
+    let nose = v3(0.0, 0.0, 0.190)
+    for m in [-1.0f32, 1.0] {
+        let tip = v3(0.150 * m, 0.055, -0.150)
+        let fold = v3(0.018 * m, 0.022, -0.150)
+        let keel = v3(0.0, -0.052, -0.140)
+        k.sc_use(paper, 0)
+        k.flat([nose, fold, tip])
+        k.flat([nose, tip, fold])
+        k.sc_use(shade, 0)
+        k.flat([nose, keel, fold])
+        k.flat([nose, fold, keel])
+    }
+}
+
+fn Kit.sc_teacher(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[SC_TEACHER.to_u64()]
+    let place = shift(SC_TEACHES.x, SC_TEACHES.y, SC_TEACHES.z).then(turn_y(0.42))
+    let u = t * TAU
+    let wide = between_(t, 0.24, 0.94, 0.16)
+    let hop = between_(t, 0.26, 0.44, 0.08)
+    let wag = 0.020 * sin(u * 3.0) * wide
+    let l = v3(0.085, 0.860, 0.215).lerp(v3(0.385, 1.000 + wag, 0.090), wide)
+    let r = v3(-0.085, 0.850, 0.215).lerp(v3(-0.385, 0.960 - wag, 0.090), wide)
+    let p = Pose {
+        hips: v3(0.030 * wide, -0.050 + 0.045 * hop - 0.012 * sin(u * 2.0), 0.0), hip_turn: v3(-0.06, 0.02, 0.05 * wide), chest: v3(0.10 * wide, 0.12 - 0.20 * wide, -0.10 * wide), head: v3(0.05 + 0.10 * sin(u), 0.10 - 0.16 * wide, 0.08 * wide),
+        foot_l: v3(mix(0.085, 0.165, wide), ANKLE + 0.045 * hop, 0.045), foot_r: v3(-mix(0.085, 0.170, wide), ANKLE + 0.045 * hop, -0.030), tip: v2(0.20 * wide, 0.0), out_: v2(0.45, 0.40), knees: v3(0.35, 0.0, 1.0),
+        face: if wide > 0.5 { .Wow } else { .Talk }, beat: u,
+    }.arms(
+        arm_so(l.x, l.y, l.z, v3(mix(0.1, 0.75, wide), 0.75, 0.3), v3(-1.0, 0.0, mix(0.0, 0.9, wide)), 2),
+        arm_so(r.x, r.y, r.z, v3(-mix(0.1, 0.75, wide), 0.75, 0.3), v3(1.0, 0.0, mix(0.0, 0.9, wide)), 2))
+    let _ = k.sc_pose(who, p, place)
+}
+
+fn Kit.sc_eager(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[SC_PUPIL.to_u64()]
+    let o = sc_seat(0)
+    let u = t * TAU
+    let jig = sin(u * 2.0)
+    let tip = 0.23 + 0.045 * sin(u)
+    let base = shift(o.x, o.y, o.z).then(turn_y(SC_FACING))
+    let place = base.then(shift(0.0, 0.0, 0.140)).then(turn_x(tip)).then(shift(0.0, 0.0, -0.140))
+    let c = k.put(place)
+    k.sc_chair(CORAL)
+    k.at = c
+    let s = sc_sitting(who, t, 0.40 + 0.012 * jig)
+    let p = Pose { hips: v3(0.0, s.hips.y, 0.055), hip_turn: v3(0.10, 0.02, 0.06), chest: v3(0.50, -0.06, 0.24), head: v3(-0.22, -0.16, 0.16), foot_l: v3(0.080, 0.200, 0.235), foot_r: v3(-0.075, 0.150, 0.10), tip: v2(-0.5, -0.7), knees: v3(0.2, 0.6, 0.8), face: .Talk, ..s }
+    let h = sc_hip(who, p)
+    let q = p.arms(arm_so(0.225 + 0.016 * jig, h + 0.650, -0.030 + 0.020 * jig, v3(0.15, 1.0, 0.0), v3(-0.4, 0.0, 1.0), 2), arm_so(-0.140, h + 0.135, 0.265, v3(0.2, -0.1, 1.0), v3(0.0, -1.0, 0.0), 2))
+    let _ = k.sc_pose(who, q, place)
+}
+
+fn Kit.sc_whisper(mut k: Kit, t: f32, stage: Stage) {
+    let u = t * TAU
+    let her = stage.folk[(SC_PUPIL + 1).to_u64()]
+    let o = sc_seat(1)
+    let a = shift(o.x, o.y, o.z).then(turn_y(SC_FACING + 0.30))
+    let s = sc_sitting(her, t, 0.322)
+    let shake = 0.012 * sin(u * 4.0) * between_(t, 0.35, 0.95, 0.12)
+    let p = Pose { hips: v3(0.0, s.hips.y, -0.02), chest: v3(0.20, -0.16 + shake, 0.04), head: v3(0.42, 0.06 + shake, 0.10), face: if t > 0.35 && t < 0.95 { .Laugh } else { .Glad }, ..s }
+    let m = sc_at_head(her, p, -0.04, -0.30, 0.50)
+    let q = p.arms(arm_so(0.090, sc_hip(her, p) + 0.180, 0.200, v3(-0.4, -0.1, 0.9), v3(0.0, -1.0, 0.0), 0), arm_so(m.x - 0.030, m.y - 0.060, m.z + 0.010, v3(0.45, 0.85, 0.0), v3(0.1, 0.1, -1.0), 2))
+    let _ = k.sc_pose(her, q, a)
+    let him = stage.folk[(SC_PUPIL + 2).to_u64()]
+    let e = sc_seat(2)
+    let b = shift(e.x, e.y, e.z).then(turn_y(SC_FACING - 0.12)).then(shift(0.0, 0.0, 0.130))
+    let g = Pose { hips: v3(0.0, 0.010, 0.045), hip_turn: v3(0.0, 0.36, 0.0), chest: v3(0.14, 0.16, 0.0), head: v3(0.10, -0.40 + 0.03 * sin(u * 2.0), 0.06), foot_l: v3(0.080, ANKLE, -0.05), foot_r: v3(-0.075, ANKLE + 0.055, -0.185), tip: v2(0.0, -0.7), knees: v3(0.05, 0.0, 1.0), face: .Talk, beat: u + 1.0, ..Pose {} }
+    let n = sc_at_head(him, g, 0.27, -0.24, 0.44)
+    let w = g.arms(arm_so(n.x, n.y - 0.055, n.z, v3(-0.15, 0.95, 0.25), v3(-1.0, 0.0, -0.1), 2), arm_so(-0.130, 0.720, 0.330, v3(0.3, -0.1, 1.0), v3(0.0, -1.0, 0.0), 2))
+    let _ = k.sc_pose(him, w, b)
+}
+
+fn Kit.sc_thrower(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[(SC_PUPIL + 3).to_u64()]
+    let o = sc_seat(3)
+    let place = shift(o.x, o.y, o.z).then(turn_y(SC_FACING + 0.15))
+    let go = sat(t / 0.75)
+    let wind = between_(go, 0.0, 0.46, 0.22)
+    let out_ = step(0.38, 0.62, go)
+    let w = sin(sat((t - 0.75) * 4.0) * TAU)
+    let s = sc_sitting(who, 0.0, 0.322)
+    let p = Pose { hips: v3(0.0, s.hips.y, 0.0), chest: v3(mix(0.10, -0.12, out_) - 0.32 * wind, mix(0.0, 0.10, out_) - 0.06 * wind, 0.05 * out_), head: v3(0.12, -0.14 - 0.06 * out_ + 0.02 * w, 0.05 * w), face: if wind > 0.4 { .Glad } else { .Wow }, foot_l: s.foot_l, foot_r: s.foot_r, out_: s.out_, knees: s.knees, beat: t * TAU, ..Pose {} }
+    let h = sc_hip(who, p)
+    let hand = v3(0.200, h + 0.420, 0.185).lerp(v3(0.215, h + 0.560, -0.060), wind).lerp(v3(0.125, h + 0.560 + 0.012 * w, 0.250), out_)
+    let q = p.arms(arm_so(hand.x, hand.y, hand.z, v3(0.1, 0.8, mix(0.1, 0.7, out_)), v3(-0.3, 0.0, 1.0), if out_ > 0.5 { 2 } else { 1 }), arm_so(-0.120, h + 0.165, 0.250, v3(0.3, -0.1, 1.0), v3(0.0, -1.0, 0.0), 2))
+    let _ = k.sc_pose(who, q, place)
+}
+
+fn Kit.sc_quiet(mut k: Kit, t: f32, stage: Stage) {
+    let u = t * TAU
+    let o = sc_seat(4)
+    k.somebody(stage, SC_PUPIL + 4, Doing { act: .Write, high: 0.372, far: 0.505, dye: WHITE }, t, shift(o.x, o.y, o.z).then(turn_y(SC_FACING)))
+    k.folk = false
+    let who = stage.folk[(SC_PUPIL + 5).to_u64()]
+    let e = sc_seat(5)
+    let place = shift(e.x, e.y, e.z).then(turn_y(SC_FACING + 0.10))
+    let s = sc_sitting(who, t * 0.5, 0.322)
+    let p = Pose { hips: v3(0.0, s.hips.y, 0.020), hip_turn: v3(0.0, 0.06, 0.0), chest: v3(0.0, 0.20 + 0.012 * sin(u), 0.0), head: v3(0.05 + 0.05 * sin(u), -0.34 + 0.02 * sin(u), 0.12 + 0.03 * sin(u)), face: .Glad, foot_l: v3(0.060, s.foot_l.y, 0.20 + 0.035 * sin(u * 2.0)), foot_r: v3(-0.060, s.foot_r.y, 0.20 - 0.035 * sin(u * 2.0)), out_: v2(0.1, 0.1), knees: s.knees, beat: u, ..Pose {} }
+    let l = sc_at_head(who, p, 0.300, -0.400, 0.280)
+    let r = sc_at_head(who, p, -0.300, -0.400, 0.280)
+    let q = p.arms(arm_so(l.x, l.y - 0.050, l.z + 0.012, v3(-0.05, 0.95, -0.20), v3(-0.75, 0.0, -0.65), 2), arm_so(r.x, r.y - 0.050, r.z + 0.012, v3(0.05, 0.95, -0.20), v3(0.75, 0.0, -0.65), 2))
+    let _ = k.sc_pose(who, q, place)
+}
+const SC_POT: V3 = V3 { x: 3.23, y: 0.45, z: -1.66 }
+const SC_POT_RIM: f32 = 0.84
+const SC_TABLE: V3 = V3 { x: 4.20, y: 0.45, z: -0.62 }
+const SC_TABLE_H: f32 = 0.47
+
+fn Kit.sc_cauldron(mut k: Kit) {
+    let berry = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.86, 0.25, 0.40), pitch: 11.0, ink: 10, edge: 10, line: 0.85, most: 0.24, shine: 0.3 })
+    let b = k.put(shift(SC_POT.x, SC_POT.y, SC_POT.z))
+    k.sc_use(SC_BRICK, 0)
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.53, 0.0), v2(0.53, 0.235), v2(0.0, 0.235)], 26)
+    k.sc_use(SC_STONE, 0)
+    k.turned(0.0, 0.235, 0.0, [v2(0.0, 0.0), v2(0.565, 0.0), v2(0.565, 0.040), v2(0.36, 0.045), v2(0.0, 0.045)], 28)
+    let (embers, flame, heart) = k.sc_fires()
+    k.sc_use(embers, 0)
+    k.prism(hole(0.0, 0.030, 0.36, 0.175, .Round), 0.44, 0.530)
+    k.sc_use(flame, 0)
+    for q in [(-0.100f32, 0.036f32, 0.080f32, -0.008f32), (0.102, 0.034, 0.072, 0.008), (-0.040, 0.044, 0.110, -0.006), (0.036, 0.048, 0.135, 0.010)] { k.prism(sc_flame(q.0, 0.034, q.1, q.2, q.3), 0.530, 0.534 + abs(q.0) * 0.04) }
+    k.sc_use(heart, 0)
+    for q in [(-0.040f32, 0.022f32, 0.056f32), (0.036, 0.026, 0.074)] { k.prism(sc_flame(q.0, 0.036, q.1, q.2, 0.0), 0.538, 0.543) }
+    k.sc_use(SC_STONE, 0)
+    k.sweep([v3(q.x, q.y, 0.525) for q in hole(0.0, 0.030, 0.36, 0.175, .Round)], [v2(-0.042, 0.0), v2(-0.042, 0.022), v2(-0.010, 0.026), v2(0.004, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.sc_use(berry, 0)
+    let wall: [V2; 9] = [v2(0.0, 0.285), v2(0.27, 0.285), v2(0.375, 0.325), v2(0.445, 0.430), v2(0.470, 0.560), v2(0.462, 0.680), v2(0.430, 0.780), v2(0.425, 0.805), v2(0.450, SC_POT_RIM - 0.015)]
+    k.lathe(wall, 36)
+    k.sc_use(SC_WALL, WHITE)
+    k.tube([v3(0.448 * sin(f(i) / 34.0 * TAU), SC_POT_RIM - 0.008, 0.448 * cos(f(i) / 34.0 * TAU)) for i in 0..35], [0.020], 8)
+    k.sc_use(SC_DARK, 0)
+    k.lathe([v2(0.430, SC_POT_RIM - 0.010), v2(0.420, SC_POT_RIM - 0.10)], 34)
+    k.sc_use(SC_WALL, WHITE)
+    for j in 0..3 { for i in 0..9 {
+        let a = (f(i) - 4.0 + if j == 1 { 0.5 } else { 0.0 }) * 0.375
+        if abs(a) > 1.5 { continue }
+        let q = [v2(0.417, 0.395), v2(0.4735, 0.560), v2(0.4525, 0.720)][j]
+        let tilt_ = [-0.55f32, 0.02, 0.24][j]
+        let o = k.put(shift(q.x * sin(a), q.y, q.x * cos(a)).then(turn_y(a)).then(turn_x(-tilt_)))
+        k.prism(ring2(0.0, 0.0, 0.036, 14), -0.004, 0.005)
+        k.at = o
+    } }
+    for s in [-1.0f32, 1.0] { k.sc_use(GOLD, 0); k.tube(curve([v3(s * 0.455, 0.640, 0.055), v3(s * 0.560, 0.665, 0.055), v3(s * 0.560, 0.665, -0.055), v3(s * 0.455, 0.640, -0.055)], 5), [0.020], 8) }
+    let soup = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.66, 0.26), pitch: 12.0, ink: 7, edge: 7, line: 0.7, most: 0.10, lined: false })
+    k.sc_use(soup, 0)
+    k.turned(0.0, SC_POT_RIM - 0.075, 0.0, [v2(0.425, -0.004), v2(0.425, 0.0), v2(0.0, 0.0)], 32)
+    let d = dice(12)
+    for i in 0..20 { let a = d.roll() * TAU; let r = 0.36 * sqrt(d.roll()); k.sc_use(PAINTED, d.pick([ORANGE, GREEN, WHITE, ORANGE])); k.ball(v3(r * sin(a), SC_POT_RIM - 0.073, r * cos(a)), v3(0.022, 0.010, 0.018), 7) }
+    k.at = b
+    k.lamp(v3(SC_POT.x, SC_POT.y + 0.10, SC_POT.z + 0.78), 1.1, 0.10, 2.0, v3(1.0, 0.58, 0.24))
+}
+
+fn Kit.sc_lunchroom(mut k: Kit) {
+    let x0 = SC_BAY1
+    let x1 = SC_IN
+    let y = SC_FLOOR
+    let back = -SC_DEEP
+    let paper = k.print(.Harlequin, 0.27, 0.38, MEADOW, MINT, MEADOW, IVORY)
+    let _ = k.sc_ground(paper, v3(0.855, 0.925, 0.755))
+    let floor = k.tiling(.Octagons, 0.27, 0.27, CREAM, ROSE, 0, 0)
+    let ging = k.print(.Gingham, 0.095, 0.095, WHITE, ROSE, ROSE, 0)
+    for q in [paper, floor, ging] { let _ = k.sc_soft(q, 0.45, 0.32, 13.0); let i = (q - k.first).to_u64(); k.own[i] = Look { lined: false, ..k.own[i] } }
+    let win = hole(1.94, y + 1.28, 0.98, 1.02, .Shallow)
+    k.sc_use(paper, 0)
+    k.shell(x0, x1, y, SC_TOP + 0.02, SC_DEEP, false)
+    k.wall(x0 - 0.06, y, x1 + 0.06, SC_TOP + 0.02, back, 0.16, [win.clone()])
+    k.sash(1.94, y + 1.28, 0.98, 1.02, back, .Shallow, 2, 2, DUCK, 5, 87)
+    k.wainscot(x0, x1, y, y + 0.80, back, 8, WHITE)
+    k.side_wainscot(x0, 1.0, SC_DEEP, y, y + 0.80, 6, WHITE)
+    k.side_wainscot(x1, -1.0, SC_DEEP, y, y + 0.80, 6, WHITE)
+    k.sc_use(ging, 0)
+    k.box(x0, y + 0.80, back, x1, y + 0.99, back + 0.010)
+    for s in [1.0f32, -1.0] { let b = k.put(shift(if s > 0.0 { x0 } else { x1 }, 0.0, if s > 0.0 { 0.0 } else { back }).then(turn_y(s * PI * 0.5))); k.box(0.0, y + 0.80, 0.0, SC_DEEP, y + 0.99, 0.010); k.at = b }
+    k.molding(x0, x1, SC_TOP + 0.02, back, 2, IVORY)
+    for s in [1.0f32, -1.0] { k.side_molding(if s > 0.0 { x0 } else { x1 }, s, SC_DEEP, SC_TOP + 0.02, 2, IVORY) }
+    k.sc_use(floor, 0)
+    k.box(x0 - 0.06, y - 0.10, back, x1 + 0.06, y, -0.001)
+    k.ceiling(x0, x1, SC_TOP + 0.02, SC_DEEP, WALL, IVORY)
+    k.curtain(1.36, 1.66, y + 1.22, y + 2.36, back + 0.07, ging, 0, 0.55)
+    k.curtain(2.22, 2.52, y + 1.22, y + 2.36, back + 0.07, ging, 0, -0.55)
+    k.valance_strip(1.34, 2.54, y + 2.14, y + 2.40, back + 0.10, ging, 0, ROSE)
+    k.sc_use(SC_OAK, HONEY)
+    k.rod(v3(1.30, y + 2.385, back + 0.085), v3(2.58, y + 2.385, back + 0.085), 0.018, 8)
+
+    k.sc_cauldron()
+    k.sc_use(SC_OAK, HONEY)
+    k.box(SC_POT.x - 0.30, y, -2.62, SC_POT.x + 0.36, y + 0.30, -2.16)
+
+    let rows = k.shelves(3.72, 4.66, y + 1.16, y + 2.20, back, 0.26, 3, DUCK)
+    for i in 0..rows.len() {
+        let h = rows[i]
+        k.scallops(3.75, 4.63, h - 0.085, h - 0.004, back + 0.262, WHITE, ROSE)
+        for j in 0..4 {
+            let x = 3.87 + 0.215 * f(j)
+            match (i + j) % 4 {
+                0 => { for q in 0..3 { k.sc_use(CHINA, [WHITE, ROSE, WHITE][q]); k.turned(x, h + 0.038 * f(q), back + 0.13, [v2(0.0, 0.0), v2(0.034, 0.0), v2(0.082, 0.052), v2(0.074, 0.052), v2(0.0, 0.012)], 18) } }
+                1 => { k.sc_use(CHINA, WHITE); let b = k.put(shift(x, h + 0.095, back + 0.060).then(turn_x(-0.22))); k.prism(ring2(0.0, 0.0, 0.094, 24), 0.0, 0.010); k.dye = ROSE; k.prism_ring(0.062, 0.074, 0.010, 0.013, 24); k.at = b }
+                2 => { k.sc_use(CHINA, SKYBLUE); k.turned(x, h, back + 0.13, [v2(0.0, 0.0), v2(0.050, 0.0), v2(0.066, 0.060), v2(0.046, 0.120), v2(0.050, 0.150), v2(0.042, 0.150), v2(0.0, 0.140)], 16); k.tube(curve([v3(x + 0.055, h + 0.120, back + 0.13), v3(x + 0.100, h + 0.105, back + 0.13), v3(x + 0.062, h + 0.050, back + 0.13)], 4), [0.0135], 6) }
+                _ => { k.sc_use(CHINA, YELLOW); k.turned(x, h, back + 0.13, [v2(0.0, 0.0), v2(0.058, 0.0), v2(0.060, 0.115), v2(0.0, 0.115)], 16); k.sc_use(SC_OAK, NUT); k.turned(x, h + 0.115, back + 0.13, [v2(0.063, 0.0), v2(0.063, 0.020), v2(0.016, 0.024), v2(0.018, 0.046), v2(0.0, 0.050)], 14) }
+            }
+        }
+    }
+    k.herb_row(2.66, 3.62, y + 2.42, back + 0.20, 1.0)
+
+    let b = k.put(shift(1.36, y, -2.34))
+    k.farm_table(0.46, 0.70, 0.46, WHITE)
+    for q in [(-0.08f32, 0.16f32, 5u64), (0.10, -0.08, 4)] { for i in 0..q.2 { k.sc_use(CHINA, if i % 2 == 0 { WHITE } else { ROSE }); k.turned(q.0, 0.470 + 0.036 * f(i), q.1, [v2(0.0, 0.0), v2(0.034, 0.0), v2(0.084, 0.052), v2(0.076, 0.052), v2(0.0, 0.012)], 18) } }
+    k.at = b
+    let g = k.put(shift(1.28, y, -0.46))
+    k.hamper(0.0, 0.0, 0.0, 0.20, 0.17, false)
+    for i in 0..13 { let a = f(i) * 2.4; let e = 0.150 * sqrt((f(i) + 0.4) / 13.0); k.sc_use(PAINTED, if i % 3 == 0 { SCARLET } else { CRIMSON }); k.ball(v3(e * cos(a), 0.175 + 0.028 * f(i % 2) - e * 0.10, e * sin(a)), v3(0.048, 0.045, 0.048), 11) }
+    k.at = g
+    k.sc_loaves(2.60, y, -0.56)
+
+    let t = k.put(shift(SC_TABLE.x, y, SC_TABLE.z))
+    k.farm_table(1.02, 0.46, SC_TABLE_H - 0.008, WHITE)
+    k.tablecloth(1.02, 0.46, SC_TABLE_H - 0.008, 0.155, ging, 0)
+    for x in [-0.26f32, 0.24] { k.sc_use(CHINA, WHITE); k.turned(x, SC_TABLE_H, -0.030, [v2(0.0, 0.0), v2(0.036, 0.0), v2(0.088, 0.055), v2(0.080, 0.055), v2(0.0, 0.034)], 20); k.sc_use(PAINTED, ORANGE); k.turned(x, SC_TABLE_H + 0.046, -0.030, [v2(0.070, -0.001), v2(0.070, 0.0), v2(0.0, 0.0)], 18) }
+    k.sc_use(CHINA, SKYBLUE)
+    k.turned(0.0, SC_TABLE_H, 0.095, [v2(0.0, 0.0), v2(0.044, 0.0), v2(0.056, 0.055), v2(0.036, 0.105), v2(0.040, 0.125), v2(0.0, 0.120)], 16)
+    for i in 0..5 { let a = f(i) * 1.26; k.look = LEAF; k.dye = GREEN; k.touch([v3(0.0, SC_TABLE_H + 0.12, 0.095), v3(0.05 * cos(a), SC_TABLE_H + 0.20, 0.095 + 0.04 * sin(a))], 1.8, 6, 2, 1.0); k.look = PETAL; k.bloom(v3(0.055 * cos(a), SC_TABLE_H + 0.205 + 0.016 * f(i % 2), 0.100 + 0.045 * sin(a)), v3(0.4 * cos(a), 0.5, 0.8).norm(), 0.060, [CORAL, WHITE, YELLOW][i % 3], YELLOW, 6) }
+    k.at = t
+    k.sc_use(SC_OAK, HONEY)
+    k.box(SC_TABLE.x - 0.52, y + 0.260, -1.24, SC_TABLE.x + 0.50, y + 0.300, -0.98)
+    for x in [-0.44f32, 0.42] { k.box(SC_TABLE.x + x - 0.02, y, -1.22, SC_TABLE.x + x + 0.02, y + 0.26, -1.00) }
+    for i in 0..2 { let q = k.put(shift(x1 - 0.004, 0.0, -1.76 - 0.42 * f(i)).then(turn_y(-PI * 0.5))); k.sc_use(SC_OAK, HONEY); k.box(-0.13, y + 1.22, 0.0, 0.13, y + 1.27, 0.022); k.rod(v3(0.0, y + 1.235, 0.02), v3(0.0, y + 1.250, 0.085), 0.0145, 7); k.sc_satchel(0.0, y + 0.955, 0.060, 0.0, [CORAL, TEAL][i]); k.at = q }
+
+    for x in [1.96f32, 3.92] { k.pendant(x, SC_TOP + 0.02, -1.30, 0.20, 0, ROSE, 1.7) }
+    k.lamp(v3(2.9, SC_TOP - 0.45, 0.35), 2.4, 0.40, 5.0, v3(1.0, 0.97, 0.88))
+}
+
+fn Kit.sc_loaves(mut k: Kit, x: f32, y: f32, z: f32) {
+    let b = k.put(shift(x, y, z))
+    k.hamper(0.0, 0.0, 0.0, 0.135, 0.19, false)
+    for i in 0..5 {
+        let a = f(i) * 1.3 + 0.4
+        k.sc_use(PAINTED, [HONEY, OCHRE, HONEY, NUT, HONEY][i])
+        let o = v3(0.055 * cos(a), 0.10, 0.050 * sin(a))
+        let e = v3(0.120 * cos(a), 0.41 - 0.03 * f(i % 3), 0.080 * sin(a))
+        k.tube([o, o.lerp(e, 0.5), o.lerp(e, 0.88), e], [0.038, 0.040, 0.036, 0.010], 9)
+        for j in 0..3 { let p = o.lerp(e, 0.48 + 0.15 * f(j)); k.touch([p.add(v3(-0.022, -0.012, 0.038)), p.add(v3(0.020, 0.014, 0.038))], 2.2, 21, 3, 0.8) }
+    }
+    k.at = b
+}
+const SC_COOK: u32 = 15
+const SC_HUNGRY: u32 = 16
+const SC_EATS: u32 = 19
+
+fn sc_lunch_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let he = s.dress((Body { tall: 1.52, girth: 1.32 }, Wear { garb: .Tunic, main: WHITE, under: WHITE, band: ROSE, legs: sc_slateblue(), shoes: UMBER, long: 1.7, flare: 0.04, buttons: ROSE, collar: 1, arms: 1, apron: WHITE, hat: .Cook, hat_dye: WHITE, skin: FAIR, hair: RUST, style: .Short, beard: .Lip }))
+    assert he == SC_COOK
+    let _ = s.dress((Body { tall: 1.07, grown: 0.32 }, Wear { garb: .Shirt, under: YELLOW, legs: TEAL, hose: WHITE, shoes: CORAL, band: UMBER, hair: UMBER, style: .Tousled, skin: HONEY, arms: 1 }))
+    let _ = s.dress((Body { tall: 1.02, woman: true, grown: 0.30 }, Wear { main: LAPIS, band: WHITE, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 3, hair: RAVEN, style: .Twins, skin: EBONY, hat: .Ribbon, hat_dye: CORAL }))
+    let _ = s.dress((Body { tall: 0.93, grown: 0.26 }, Wear { garb: .Shirt, under: CORAL, legs: NAVY, hose: CREAM, shoes: CORAL, band: UMBER, hair: BLOND, style: .Short, skin: PEACH, arms: 1 }))
+    let _ = s.dress((Body { tall: 1.05, grown: 0.32 }, Wear { garb: .Shirt, under: SKYBLUE, vest: NAVY, legs: NAVY, hose: CREAM, shoes: CORAL, band: UMBER, hair: AUBURN, style: .Curls, skin: FAIR, arms: 1 }))
+    let _ = s.dress((Body { tall: 1.01, woman: true, grown: 0.30 }, Wear { main: PLUM, band: WHITE, collar: 3, long: 3.3, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 3, hair: CHESTNUT, style: .Bob, skin: PEACH }))
+    s.part(20, v3(SC_POT.x, SC_POT.y, -2.2), 20, 2, FINER)
+    s.part(21, v3(2.0, SC_FLOOR, -1.55), 16, 2, FINER)
+    s.part(22, v3(SC_TABLE.x, SC_FLOOR, -1.05), 16, 3, FINER)
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 0.84, dye: HONEY, side: -1.0 }, v3(3.47, SC_FLOOR, -0.38), 0.46, 12, 2)
+}
+fn sc_slateblue() -> u32 { DUSK }
+
+fn Kit.sc_bowl(mut k: Kit, full: bool, dye: u32) {
+    k.sc_use(CHINA, dye)
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.042, 0.0), v2(0.046, 0.010), v2(0.108, 0.070), v2(0.099, 0.070), v2(0.0, 0.020)], 20)
+    if full { k.sc_use(PAINTED, ORANGE); k.turned(0.0, 0.056, 0.0, [v2(0.082, -0.001), v2(0.082, 0.0), v2(0.0, 0.0)], 18) }
+}
+
+fn Kit.sc_cook(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[SC_COOK.to_u64()]
+    let u = t * TAU
+    let place = shift(SC_POT.x + 0.03, SC_POT.y + 0.302, -2.30).then(turn_y(-0.16))
+    let m = sc_in(who, place)
+    let go = between_(t, 0.30, 0.90, 0.17)
+    let up = between_(t, 0.16, 0.99, 0.16)
+    let tip = between_(t, 0.46, 0.76, 0.12)
+    let dip = v3(SC_POT.x - 0.10 + 0.05 * sin(u * 2.0) * (1.0 - up), SC_POT.y + SC_POT_RIM - 0.105, SC_POT.z - 0.10)
+    let cup = dip.lerp(v3(dip.x, SC_POT.y + SC_POT_RIM + 0.215, dip.z - 0.02), up).lerp(v3(2.665, SC_POT.y + SC_POT_RIM + 0.200, -1.50), go)
+    let hand = v3(SC_POT.x - 0.165, SC_POT.y + SC_POT_RIM + 0.185, -2.02).lerp(v3(SC_POT.x - 0.225, SC_POT.y + SC_POT_RIM + 0.365, -2.02), up)
+    let h = m.back(hand)
+    let p = Pose { hips: v3(0.0, -0.010, 0.02), chest: v3(-0.10 - 0.10 * go, 0.15 - 0.05 * up, 0.0), head: v3(-0.10 - 0.18 * go, 0.12 - 0.06 * up, 0.05), face: if tip > 0.3 { .Glad } else { .Sing }, foot_l: v3(0.085, ANKLE, 0.0), foot_r: v3(-0.085, ANKLE, 0.0), beat: u, ..Pose {} }.arms(arm_so(0.245, 0.565, 0.175, v3(-0.2, -0.3, 0.9), v3(0.0, -1.0, 0.0), 2), arm_so(h.x, h.y, h.z, v3(-0.6, -0.1, 0.8), v3(0.2, -0.9, 0.3), 1))
+    let q = k.sc_pose(who, p, place)
+    let g = m.point(grip_at(q, 1))
+    k.sc_use(SC_OAK, NUT)
+    let rim = cup.add(v3(0.045, 0.045, -0.02))
+    k.tube([g.add(g.sub(rim).norm().mul(0.09)), g, rim], [0.0165, 0.0165, 0.014], 7)
+    let c = k.put(shift(cup.x, cup.y, cup.z).then(turn_z(1.15 * tip)))
+    k.sc_use(GOLD, 0)
+    k.turned(0.0, -0.030, 0.0, [v2(0.0, 0.0), v2(0.034, 0.004), v2(0.062, 0.034), v2(0.066, 0.066), v2(0.060, 0.066), v2(0.0, 0.012)], 16)
+    if t > 0.10 && t < 0.60 { k.sc_use(PAINTED, ORANGE); k.turned(0.0, 0.020, 0.0, [v2(0.056, -0.001), v2(0.056, 0.0), v2(0.0, 0.0)], 14) }
+    k.at = c
+    if tip > 0.45 { k.touch(curve([cup.add(v3(-0.055, 0.0, 0.0)), cup.add(v3(-0.078, -0.060, 0.0)), cup.add(v3(-0.080, -0.150, 0.0))], 4), 5.5, 11, 2, 0.0); k.sc_use(PAINTED, ORANGE); k.tube(curve([cup.add(v3(-0.045, 0.010, 0.0)), cup.add(v3(-0.074, -0.045, 0.0)), cup.add(v3(-0.078, -0.165, 0.0))], 4), [0.018, 0.016, 0.014, 0.013, 0.012, 0.011, 0.010, 0.010, 0.009], 7) }
+    for i in 0..5 {
+        let a = f(i) * 1.9 + 0.6
+        let s = 0.5 + 0.5 * sin(u + f(i) * 2.1)
+        let o = v3(SC_POT.x + 0.30 * cos(a), SC_POT.y + SC_POT_RIM + 0.02, SC_POT.z + 0.20 * sin(a))
+        let line: Vec<V3> = [{ let v = f(j) / 15.0; o.add(v3(0.055 * v * sin(v * 8.0 - u + f(i) * 1.7) + 0.03 * v, v * (0.36 + 0.14 * f(i % 3)), 0.0)) } for j in 0..16]
+        k.faint_mark(line, 2.3, 4, 0.35 + 0.30 * s)
+    }
+}
+
+fn Kit.sc_queue(mut k: Kit, t: f32, stage: Stage) {
+    let u = t * TAU
+    let first = stage.folk[SC_HUNGRY.to_u64()]
+    let a = shift(2.34, SC_FLOOR, -1.58).then(turn_y(1.16))
+    let hop = 0.018 * abs(sin(u * 1.0))
+    let p = Pose { hips: v3(0.0, 0.030 + hop, 0.02), hip_turn: v3(0.0, 0.04, 0.0), chest: v3(-0.10, -0.06, 0.0), head: v3(-0.28, -0.32, 0.04), foot_l: v3(0.060, ANKLE + 0.035 + hop, 0.02), foot_r: v3(-0.060, ANKLE + 0.035 + hop, -0.02), tip: v2(-0.45, -0.45), face: .Glad, beat: u, ..Pose {} }.arms(arm_so(0.095, 0.850 + hop, 0.250, v3(-0.35, 0.15, 0.9), v3(-0.6, 0.6, 0.0), 0), arm_so(-0.095, 0.850 + hop, 0.250, v3(0.35, 0.15, 0.9), v3(0.6, 0.6, 0.0), 0))
+    let q = k.sc_pose(first, p, a)
+    let m = sc_in(first, a)
+    let o = m.point(grip_at(q, 0).lerp(grip_at(q, 1), 0.5))
+    let b = k.put(shift(o.x + 0.030, o.y - 0.018, o.z + 0.012))
+    k.sc_bowl(t > 0.62, WHITE)
+    k.at = b
+    let second = stage.folk[(SC_HUNGRY + 1).to_u64()]
+    let e = shift(1.87, SC_FLOOR, -1.50).then(turn_y(1.02))
+    let peek = 0.5 + 0.5 * sin(u - 0.6)
+    let n = Pose { hips: v3(0.030 * peek, -0.012, 0.0), hip_turn: v3(0.0, 0.03, -0.05 * peek), chest: v3(-0.10, 0.06, -0.20 * peek), head: v3(-0.15, -0.06, -0.10 * peek), foot_l: v3(0.080, ANKLE, 0.03), foot_r: v3(-0.050, ANKLE + 0.03 * peek, -0.05), tip: v2(0.0, -0.4 * peek), face: .Calm, beat: u + 2.0, ..Pose {} }.arms(arm_so(0.090, 0.625, 0.235, v3(-0.5, -0.05, 0.8), v3(-0.3, 0.8, 0.0), 0), arm_so(-0.080, 0.625, 0.235, v3(0.5, -0.05, 0.8), v3(0.3, 0.8, 0.0), 0))
+    let r = k.sc_pose(second, n, e)
+    let w = sc_in(second, e).point(grip_at(r, 0).lerp(grip_at(r, 1), 0.5))
+    let c = k.put(shift(w.x + 0.015, w.y - 0.018, w.z + 0.010).then(turn_z(-0.12)))
+    k.sc_bowl(false, ROSE)
+    k.at = c
+    let third = stage.folk[(SC_HUNGRY + 2).to_u64()]
+    let g = shift(1.45, SC_FLOOR, -1.38).then(turn_y(0.52))
+    let l = sin(u)
+    let v = Pose { hips: v3(0.016 * l, -0.010, 0.0), chest: v3(0.10 * l, 0.0, 0.05 * l), head: v3(0.14 * l, -0.04, 0.08 * l), foot_l: v3(0.070, ANKLE, 0.02), foot_r: v3(-0.070, ANKLE, 0.0), face: .Laugh, beat: u + 4.0, ..Pose {} }
+    let j = sc_at_head(third, v, 0.46, 0.12, 0.04)
+    let i = sc_at_head(third, v, -0.46, 0.12, 0.04)
+    let x = v.arms(arm_so(j.x, j.y - 0.05, j.z, v3(-0.2, 1.0, 0.1), v3(-1.0, 0.0, 0.0), 0), arm_so(i.x, i.y - 0.05, i.z, v3(0.2, 1.0, 0.1), v3(1.0, 0.0, 0.0), 0))
+    let y = k.sc_pose(third, x, g)
+    let h = third.body.head_size()
+    let z = k.put(sc_in(third, g).then(y.head).then(shift(0.0, 0.17 * h, -0.02 * h)).then(scale(h, h, h)))
+    k.sc_use(CHINA, WHITE)
+    k.lathe([v2(0.500, 0.0), v2(0.475, 0.020), v2(0.440, 0.140), v2(0.330, 0.285), v2(0.180, 0.350), v2(0.170, 0.400), v2(0.0, 0.400)], 26)
+    k.dye = ROSE
+    k.lathe([v2(0.492, 0.030), v2(0.482, 0.075)], 26)
+    k.at = z
+}
+
+fn Kit.sc_eaters(mut k: Kit, t: f32, stage: Stage) {
+    let u = t * TAU
+    let him = stage.folk[SC_EATS.to_u64()]
+    let a = shift(SC_TABLE.x - 0.33, SC_FLOOR, -1.06).then(turn_y(-0.10))
+    let s = sc_sitting(him, t, 0.300)
+    let p = Pose { hips: v3(0.0, s.hips.y, 0.0), chest: v3(0.0, 0.04, 0.12), head: v3(0.22 + 0.06 * sin(u), -0.02, -0.06), face: .Sing, foot_l: s.foot_l, foot_r: s.foot_r, out_: s.out_, knees: s.knees, beat: u, ..Pose {} }
+    let h = sc_hip(him, p)
+    let q = p.arms(arm_so(0.110, SC_TABLE_H / (him.body.tall / TALL) + 0.040, 0.235, v3(-0.5, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0), arm_so(-0.330, h + 0.140 + 0.015 * sin(u * 2.0), 0.120, v3(-0.35, -0.9, 0.2), v3(0.5, 0.0, 0.6), 1))
+    let b = k.sc_pose(him, q, a)
+    let g = sc_in(him, a).point(grip_at(b, 1))
+    k.sc_use(PAINTED, HONEY)
+    k.ball(g.add(v3(-0.012, -0.040, 0.012)), v3(0.040, 0.030, 0.030), 10)
+    k.dye = BUTTER
+    k.ball(g.add(v3(-0.022, -0.050, 0.024)), v3(0.028, 0.022, 0.022), 9)
+    k.somebody(stage, SC_EATS + 1, Doing { act: .Eat, high: 0.350, far: SC_TABLE_H + 0.055, dye: WHITE }, t, shift(SC_TABLE.x + 0.24, SC_FLOOR, -1.04).then(turn_y(-0.06)))
+    k.folk = false
+}

@@ -1,0 +1,246 @@
+namespace town
+
+const CT_IN: f32 = 2.60
+const CT_OUT: f32 = 2.98
+const CT_IN2: f32 = 2.34
+const CT_OUT2: f32 = 2.72
+const CT_DEEP: f32 = 3.4
+const CT_LOW: f32 = -4.72
+const CT_POST: f32 = 0.36
+const CT_POST_TOP: f32 = 3.20
+const CT_MAP: f32 = 3.58
+const CT_MAP_TOP: f32 = 6.46
+const CT_WORKS: f32 = 6.84
+const CT_WORKS_TOP: f32 = 9.90
+const CT_BELLS: f32 = 10.28
+const CT_BELLS_TOP: f32 = 12.98
+const CT_LOFT: f32 = 14.56
+const CT_LOFT_TOP: f32 = 16.12
+const CT_LOFT_IN: f32 = 1.06
+const CT_PIVOT: V3 = V3 { x: 0.0, y: 9.42, z: -1.35 }
+const CT_BED: f32 = -4.58
+const CT_SWAY: f32 = 0.80
+const CT_SWING: u64 = 88
+const CT_GOLDEN: u32 = COMMON
+const CT_ROSY: u32 = COMMON + 1
+const CT_CREAMY: u32 = COMMON + 2
+const CT_BRASS: u32 = COMMON + 3
+const CT_GREEN: u32 = COMMON + 4
+const CT_RIB: u32 = COMMON + 5
+const CT_VAULT: u32 = COMMON + 6
+const CT_BLUES: u32 = COMMON + 7
+const CT_SAND: u32 = COMMON + 8
+const CT_CORAL: u32 = COMMON + 9
+const CT_CHECKER: u32 = COMMON + 10
+const CT_LACQUER: u32 = COMMON + 11
+const CT_WAVES: u32 = COMMON + 12
+const CT_PARQUET: u32 = COMMON + 13
+const CT_PARCH: u32 = COMMON + 14
+const CT_GRAY: u32 = COMMON + 15
+const CT_MILK: u32 = COMMON + 16
+const CT_STEEL: u32 = COMMON + 17
+const CT_HERRING: u32 = COMMON + 18
+const CT_BRONZE: u32 = COMMON + 19
+const CT_TIMBER: u32 = COMMON + 20
+const CT_WHITE: u32 = COMMON + 21
+const CT_SLABS: u32 = COMMON + 22
+const CT_LEAF: u32 = COMMON + 23
+const CT_MOON: u32 = COMMON + 24
+const CT_NIGHT: u32 = COMMON + 25
+const CT_FAIRSKY: u32 = COMMON + 26
+const CT_SNOW: u32 = COMMON + 27
+const CT_WASH: u32 = COMMON + 28
+const CT_SHELL: u32 = COMMON + 29
+const CT_PALE: u32 = COMMON + 30
+const CT_COPPER: u32 = COMMON + 31
+const CT_GLASS: u32 = COMMON + 32
+fn ct_brass_look() -> Look { Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.77, 0.30), pitch: 8.0, ink: 7, edge: 7, line: 0.9, most: 0.30 } }
+
+fn Kit.ct_stuffs(mut k: Kit) {
+    let all: Vec<Look> = [
+        Look { lay: .Ashlar, w: 0.46, h: 0.21, pale: 0.99, bevel: 0.010, mixed: 0.09, motley: 0.35, rough: 0.02, wash: v3(0.98, 0.875, 0.645), pitch: 11.5, ink: 7, line: 0.75, most: 0.30 },
+        Look { pale: 0.99, rough: 0.02, wash: v3(0.95, 0.725, 0.64), pitch: 11.0, ink: 7, line: 0.8, most: 0.30 },
+        Look { pale: 1.0, rough: 0.01, wash: v3(0.99, 0.945, 0.83), pitch: 10.5, ink: 7, line: 0.85, most: 0.30 },
+        ct_brass_look(),
+        Look { lay: .Slate, w: 0.27, h: 0.25, pale: 0.97, bevel: 0.010, mixed: 0.14, motley: 0.55, wash: v3(0.44, 0.755, 0.655), pitch: 10.0, ink: 9, line: 0.8, most: 0.46 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.58, 0.85, 0.755), pitch: 9.5, ink: 9, line: 0.85, most: 0.40 },
+        Look { pale: 0.97, rough: 0.0, wash: v3(0.15, 0.26, 0.72), pitch: 13.5, ink: 8, line: 0.62, most: 0.17 },
+        Look { pale: 0.98, rough: 0.02, wash: v3(0.34, 0.47, 0.82), pitch: 11.0, ink: 8, line: 0.8, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.99, 0.95), pitch: 13.0, ink: 8, line: 0.5, most: 0.10, lined: false },
+        Look { pale: 0.97, rough: 0.0, wash: v3(0.93, 0.44, 0.35), pitch: 11.5, ink: 10, line: 0.75, most: 0.24 },
+        Look { lay: .Tiles, w: 0.34, h: 0.34, bevel: 0.010, pale: 0.97, mixed: 0.05, motley: 0.2, rough: 0.0, wash: v3(0.99, 0.95, 0.86), pair: SALMON, pitch: 11.0, ink: 7, line: 0.8, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.995, 0.955, 0.86), pitch: 10.0, ink: 7, line: 0.85, tinted: true, most: 0.32 },
+        Look { lay: .Scale, w: 0.30, h: 0.24, bevel: 0.008, pale: 0.97, mixed: 0.10, motley: 0.25, rough: 0.0, wash: v3(0.50, 0.785, 0.69), pitch: 12.5, ink: 9, line: 0.6, most: 0.09 },
+        Look { lay: .Herring, w: 0.085, h: 0.3, bevel: 0.006, pale: 0.95, mixed: 0.20, motley: 0.7, wash: v3(0.88, 0.66, 0.42), pitch: 11.0, ink: 7, line: 0.7, most: 0.24 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.99, 0.935, 0.80), pitch: 12.0, ink: 7, line: 0.6, most: 0.16 },
+        Look { lay: .Ashlar, w: 0.52, h: 0.26, pale: 0.98, bevel: 0.010, mixed: 0.10, motley: 0.25, rough: 0.02, wash: v3(0.66, 0.75, 0.86), pitch: 12.5, ink: 8, line: 0.6, most: 0.11 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.955, 0.985, 0.985), lined: false, ink: 8, edge: 8, line: 0.45 },
+        Look { pale: 0.96, rough: 0.0, wash: v3(0.38, 0.48, 0.62), pitch: 9.5, ink: 8, line: 0.8, most: 0.40 },
+        Look { lay: .Herring, w: 0.075, h: 0.3, bevel: 0.006, pale: 0.97, mixed: 0.14, motley: 0.45, wash: v3(0.93, 0.66, 0.56), pitch: 11.0, ink: 7, line: 0.7, most: 0.36 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.735, 0.38), pitch: 13.0, ink: 7, edge: 7, line: 0.6, most: 0.05 },
+        Look { pale: 0.97, rough: 0.03, wash: v3(0.80, 0.60, 0.40), pitch: 9.0, ink: 7, line: 0.8, tinted: true, most: 0.40 },
+        Look { pale: 1.0, rough: 0.01, wash: v3(1.0, 0.985, 0.94), pitch: 10.5, ink: 7, line: 0.8, most: 0.28 },
+        Look { lay: .Octagons, w: 0.42, h: 0.42, bevel: 0.012, pale: 0.97, mixed: 0.07, motley: 0.2, rough: 0.0, wash: v3(0.80, 0.86, 0.92), pair: LAPIS, pitch: 11.5, ink: 8, line: 0.75, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.62, wash: v3(1.0, 0.80, 0.36), lined: false, ink: 7, edge: 7, line: 0.45 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.72, wash: v3(1.0, 0.955, 0.80), lined: false, ink: 7, edge: 7, line: 0.45 },
+        Look { pale: 0.9, rough: 0.0, glow: 0.16, wash: v3(0.10, 0.16, 0.46), lined: false, ink: 8, edge: 8, line: 0.4 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.46, wash: v3(0.52, 0.80, 0.94), lined: false, ink: 8, edge: 8, line: 0.5 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.80, wash: v3(1.0, 0.995, 0.97), lined: false, ink: 8, edge: 8, line: 0.7 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.34, wash: v3(0.99, 0.94, 0.81), lined: false, tinted: true, ink: 7, edge: 7, line: 0.55, most: 0.04 },
+        Look { pale: 1.0, rough: 0.01, wash: v3(0.97, 0.765, 0.685), pitch: 13.0, ink: 7, line: 0.6, most: 0.09 },
+        Look { pale: 1.0, rough: 0.01, wash: v3(0.995, 0.945, 0.835), pitch: 13.0, ink: 7, line: 0.6, most: 0.09 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.345, 0.640, 0.585), pitch: 12.0, ink: 9, line: 0.6, most: 0.12 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.90, wash: v3(0.80, 0.915, 0.955), lined: false, ink: 8, edge: 8, line: 0.8 },
+    ]
+    for l in all { let _ = k.stuff(l) }
+}
+
+fn ct_wound(p: [V2]) -> Vec<V2> {
+    let area: f32 = 0.0
+    for i in 0..p.len() { let a = p[i]; let b = p[(i + 1) % p.len()]; area += a.x * b.y - b.x * a.y }
+    if area > 0.0 { [q for q in p] } else { [p[p.len() - 1 - i] for i in 0..p.len()] }
+}
+
+fn Kit.ct_shell(mut k: Kit, half: f32, h: f32, floor_: u32, sides: u32, back: u32, above: u32, left: bool) {
+    k.dye = 0
+    k.look = floor_
+    k.box(-half - 0.06, -0.10, -CT_DEEP - 0.06, half + 0.06, 0.0, -0.002)
+    k.look = sides
+    if left { k.box(-half - 0.06, 0.0, -CT_DEEP, -half, h, -0.002) }
+    k.box(half, 0.0, -CT_DEEP, half + 0.06, h, -0.002)
+    k.look = back
+    k.box(-half - 0.06, 0.0, -CT_DEEP - 0.06, half + 0.06, h, -CT_DEEP)
+    k.look = above
+    k.box(-half - 0.06, h, -CT_DEEP - 0.06, half + 0.06, h + 0.06, -0.002)
+}
+
+fn Kit.ct_slot(mut k: Kit, half: f32, y: f32, up: f32) {
+    let look = k.look
+    let dye = k.dye
+    let z = CT_PIVOT.z
+    k.dye = 0
+    k.look = CT_BRASS
+    k.box(-half - 0.045, min(y, y + 0.012 * up), z - 0.105, half + 0.045, max(y, y + 0.012 * up), z + 0.105)
+    k.look = VOID
+    k.box(-half, min(y, y + 0.016 * up), z - 0.060, half, max(y, y + 0.016 * up), z + 0.060)
+    k.look = look
+    k.dye = dye
+}
+fn ct_aside(y: f32, s: f32) -> f32 { s * CT_SWAY * (CT_PIVOT.y - y) / (CT_PIVOT.y - CT_BED) }
+fn ct_hang(s: f32) -> Xf { shift(CT_PIVOT.x, CT_PIVOT.y, CT_PIVOT.z).then(turn_z(s * CT_SWAY / (CT_PIVOT.y - CT_BED))) }
+
+fn Kit.ct_rod(mut k: Kit, y0: f32, y1: f32, s: f32) {
+    let b = k.put(ct_hang(s))
+    k.look = CT_BRASS
+    k.dye = 0
+    k.rod(v3(0.0, y1 - CT_PIVOT.y, 0.0), v3(0.0, y0 - CT_PIVOT.y, 0.0), 0.0185, 9)
+    k.at = b
+}
+
+fn ct_fronts() -> Vec<Front> {
+    [
+        Front { x0: -CT_IN, y0: CT_POST, x1: CT_IN, y1: CT_POST_TOP, eye: v3(0.0, CT_POST + 1.98, 8.0), mood: v3(0.56, 0.96, 1.02) },
+        Front { x0: -CT_IN, y0: CT_MAP, x1: CT_IN, y1: CT_MAP_TOP, eye: v3(0.0, CT_MAP + 1.98, 8.0), mood: v3(1.06, 0.62, 0.80) },
+        Front { x0: -CT_IN, y0: CT_WORKS, x1: CT_IN, y1: CT_WORKS_TOP, eye: v3(0.0, CT_WORKS + 1.98, 8.0), mood: v3(1.00, 0.80, 0.52) },
+        Front { x0: -CT_IN2, y0: CT_BELLS, x1: CT_IN2, y1: CT_BELLS_TOP, eye: v3(0.0, CT_BELLS + 1.90, 8.0), mood: v3(0.50, 0.74, 0.92) },
+        Front { x0: -CT_LOFT_IN, y0: CT_LOFT, x1: CT_LOFT_IN, y1: CT_LOFT_TOP, eye: v3(0.0, CT_LOFT + 1.10, 8.0), mood: v3(0.52, 0.62, 0.92) },
+        Front { x0: -CT_CRYPT, y0: CT_LOW, x1: CT_CRYPT, y1: CT_CROWN, eye: v3(0.0, CT_LOW + 2.60, 8.0), mood: v3(1.16, 0.96, 0.52) },
+    ]
+}
+
+pub fn clocktower() -> Room {
+    let k = Kit.new(138)
+    k.east = stands("clocktower")
+    k.ct_stuffs()
+    k.ct_cellar()
+    k.ct_post()
+    k.ct_maps()
+    k.ct_works()
+    k.ct_bells()
+    k.ct_loft()
+    k.cut_ground(-3.4, 3.4, -5.0, FLAGS, 0, [bay_hole(0.0, CT_LOW - 0.10, CT_CRYPT * 2.0 + 0.14, CT_SPRING - CT_LOW + 0.10, CT_CROWN - CT_SPRING + 0.07)], 48)
+    k.ct_facade()
+    k.ct_roofs()
+    k.ct_finery()
+    let r = k.as_room(morning(), 3.4, 3.4, 19.6, 5.6, ct_fronts())
+    r
+}
+
+pub fn clocktower_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if t < 0.0 { return }
+    let s = sin(t * TAU)
+    match i {
+        20 => k.ct_bob(s)
+        21 => k.ct_rod(CT_POST - 0.3, CT_POST_TOP + 0.3, s)
+        22 => k.ct_rod(CT_MAP - 0.3, CT_MAP_TOP + 0.3, s)
+        23 => k.ct_rod(CT_WORKS - 0.3, CT_PIVOT.y, s)
+        24 => k.ct_flower(t)
+        25 => k.ct_cat(s)
+        26 => k.ct_child(stage, 0, s)
+        27 => k.ct_child(stage, 1, s)
+        28 => k.ct_astronomer(stage, 2, s)
+        30 => k.ct_carrier(stage, 3, t)
+        31 => k.ct_bird_lady(stage, 4, t)
+        32 => k.ct_postdog(t)
+        33 => k.ct_clerk(stage, 5, t)
+        34 => k.ct_sorter(stage, 6, t)
+        35 => k.ct_poster(stage, 7, t)
+        36 => k.ct_mapmaker(stage, 8, t)
+        37 => k.ct_dreamer(stage, 9, t)
+        38 => k.ct_captain(stage, 10, t)
+        39 => k.ct_world(t)
+        40 => k.ct_tortoise(t)
+        41 => k.ct_train(t)
+        42 => k.ct_anchor(s)
+        43 => k.ct_star_hand(t)
+        44 => k.ct_oiler(stage, 11, t)
+        45 => k.ct_duster(stage, 12, t)
+        46 => k.ct_winder(stage, 13, t)
+        50 => k.ct_ringer(stage, 14, t, true)
+        51 => k.ct_ringer(stage, 15, t, false)
+        52 => k.ct_chimer(stage, 16, t)
+        53 => k.ct_ears(stage, 17, t)
+        54 => k.ct_howler(t)
+        55 => { let b = k.put(shift(0.40, CT_BELLS + 0.622, -3.36).then(turn_y(-0.8 + 0.25 * sin(t * TAU))).then(turn_x(0.55 * max(sin(t * TAU * 2.0), 0.0) * step(0.5, 0.55, t)))); k.ct_perch(0.0, 0.0, 0.0, 0.86, 0.0); k.at = b }
+        47 => k.ct_cuckoo(t)
+        56 => k.ct_granny(stage, 18, t)
+        57 => k.ct_guest(t)
+        60 => k.ct_vane(t)
+        61 => k.ct_owl(t)
+        62 => k.ct_snail(t)
+        63 => k.ct_capsule()
+        _ => {}
+    }
+}
+
+fn ct_busy(mut s: Stage, i: u32, at: V3, n: u64, hold: u64) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for q in 0..n { let cel = plan(mut shots, Shot { who: i, part: 1, t: f(q) / f(n), at }); for _ in 0..hold { track.push(Beat { cel, at }) } }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 270.0 })
+}
+
+fn ct_swinging(mut s: Stage, i: u32, at: V3, slide: f32) {
+    let shots: Vec<Shot> = [Shot { who: i, part: 1, t: -1.0, at }]
+    let track: Vec<Beat> = []
+    let n = CT_SWING / 4
+    for b in 0..CT_SWING {
+        let q = (b + 2) / 4 % n
+        let c = if q * 4 > n && q * 4 <= n * 3 { (n / 2 + n - q) % n } else { q }
+        let cel = plan(mut shots, Shot { who: i, part: 1, t: f(c) / f(n), at })
+        let on = if slide > 100.0 { 0.0 } else { ct_aside(slide, sin(f(b) / f(CT_SWING) * TAU)) - ct_aside(slide, sin(f(c) / f(n) * TAU)) }
+        track.push(Beat { cel, at: at.add(v3(on, 0.0, 0.0)) })
+    }
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 270.0 })
+}
+
+pub fn clocktower_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(138)
+    ct_cellar_folk(mut s)
+    ct_post_folk(mut s)
+    ct_map_folk(mut s)
+    ct_works_folk(mut s)
+    ct_bells_folk(mut s)
+    ct_out_folk(mut s)
+    s
+}

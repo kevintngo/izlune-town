@@ -1,0 +1,162 @@
+namespace town
+
+fn Kit.bs_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32, tall: f32, fat: f32, shades: [u32], seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed * 31 + 7)
+    let x = x0 + d.span(0.0, 0.012)
+    let from = d.roll() * 9.0
+    let last = shades[0]
+    while x < x1 - fat * 0.75 {
+        let left = x1 - x
+        let roll = d.roll()
+        let at = (from + (x - x0) * 1.7 + d.roll() * 1.5).to_u64() % shades.len()
+        if shades[at] == last { at = (at + 1) % shades.len() }
+        let color = shades[at]
+        last = color
+        k.look = BOOK
+        k.dye = color
+        let fair = color == CREAM || color == IVORY || color == SAND || color == BUTTER || color == BLUSH || color == PINE
+        let gilt: u32 = if fair { 2 } else { 3 }
+        if roll < 0.13 && left > 0.34 {
+            let wide = d.span(0.17, 0.24)
+            let h: f32 = 0.0
+            for i in 0..3 {
+                let t = fat * d.span(0.70, 1.05)
+                if h + t > tall { break }
+                k.dye = shades[(at + i) % shades.len()]
+                let in_ = d.span(0.0, 0.02)
+                k.box(x + in_, y + h, z - deep * 0.8, x + wide - in_ * 0.4, y + h + t, z - d.span(0.0, 0.015))
+                h += t
+            }
+            x += wide + d.span(0.01, 0.03)
+        } else if roll < 0.24 && left > 0.30 {
+            let h = tall * d.span(0.78, 0.90)
+            let w = fat * 0.9
+            let a = d.span(0.16, 0.26)
+            let b = k.put(shift(x + 0.004, y, 0.0).then(turn_z(a)).then(shift(w * sin(a) * 0.2, 0.0, 0.0)))
+            k.at = b
+            let c = k.put(shift(x + h * sin(a) + 0.006, y + 0.001, 0.0).then(turn_z(a)))
+            k.box(0.0, 0.0, z - deep, w, h, z - 0.012)
+            k.mark([v3(0.006, h * 0.80, z - 0.008), v3(w - 0.006, h * 0.80, z - 0.008)], 1.5, gilt)
+            k.at = c
+            x += h * sin(a) + w * cos(a) + 0.010
+        } else {
+            let n = 1 + (d.roll() * d.roll() * 7.0 + d.roll() * 1.6).to_u64()
+            let w = fat * d.span(0.72, 1.28)
+            let h = tall * d.span(0.70, 0.97)
+            n = umax(umin(n, (left / w).to_u64()), 1)
+            let wide = min(w * f(n), left)
+            let face = z - d.span(0.0, 0.014)
+            k.box(x, y, z - deep, x + wide, y + h, face)
+            for i in 1..n { let q = x + w * f(i); k.touch([v3(q, y + 0.006, face + 0.002), v3(q, y + h - 0.004, face + 0.002)], 1.7, 7, 2, 0.95) }
+            let hi = h * d.span(0.74, 0.86)
+            k.mark([v3(x + 0.007, y + hi, face + 0.003), v3(x + wide - 0.007, y + hi, face + 0.003)], 1.9, gilt)
+            if d.roll() < 0.6 { k.mark([v3(x + 0.007, y + h * 0.17, face + 0.003), v3(x + wide - 0.007, y + h * 0.17, face + 0.003)], 1.5, gilt) }
+            x += wide + if d.roll() < 0.2 { d.span(0.02, 0.05) } else { 0.002 }
+        }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bs_pile(mut k: Kit, x: f32, y: f32, z: f32, n: u64, s: f32, shades: [u32], turn: f32, seed: u32) -> f32 {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed * 17 + 3)
+    let h: f32 = 0.0
+    for i in 0..n {
+        let t = s * d.span(0.040, 0.066)
+        let w = s * mix(0.150, 0.105, f(i) / f(n)) * d.span(0.92, 1.08)
+        let color = shades[(i + seed.to_u64()) % shades.len()]
+        let shown = i % 3 != 1
+        let b = k.put(shift(x + d.sway(0.010), y + h, z + d.sway(0.008)).then(turn_y(turn * 0.5 + d.sway(0.22) + if shown { PI * 0.5 } else { 0.0 })))
+        if shown {
+            k.tome(w * 0.74, t, w, color)
+            k.mark([v3(-w * 0.745, t * 0.5, -w * 0.72), v3(-w * 0.745, t * 0.5, -w * 0.50)], 1.6, if color == CREAM { 2 } else { 3 })
+            k.mark([v3(-w * 0.745, t * 0.5, w * 0.50), v3(-w * 0.745, t * 0.5, w * 0.72)], 1.6, if color == CREAM { 2 } else { 3 })
+        } else { k.tome(w, t, w * 0.72, color) }
+        k.at = b
+        h += t
+    }
+    k.look = look
+    k.dye = dye
+    h
+}
+fn Kit.bs_joinery(mut k: Kit, paint: u32) { if paint == DEEP_GREEN { k.look = BS_BOTTLE; k.dye = 0 } else { k.look = BS_JOINER; k.dye = paint } }
+
+fn Kit.bs_case(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, rows: u64, paint: u32, fat: f32, shades: [u32], seed: u32) {
+    k.bs_empty_case(x0, x1, y0, y1, z, deep, rows, paint)
+    let h = (y1 - y0) / f(rows)
+    for i in 0..rows { k.bs_row(x0 + 0.006, x1 - 0.006, y0 + h * f(i), z + deep - 0.045, deep - 0.075, h - 0.024 - 0.045, fat, shades, seed * 13 + i.to_u32()) }
+}
+
+fn Kit.bs_empty_case(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, rows: u64, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.bs_joinery(paint)
+    k.box(x0, y0, z, x1, y1, z + 0.02)
+    let t: f32 = 0.024
+    k.box(x0 - t, y0, z, x0, y1, z + deep)
+    k.box(x1, y0, z, x1 + t, y1, z + deep)
+    let h = (y1 - y0) / f(rows)
+    for i in 0..rows + 1 {
+        let y = y0 + h * f(i)
+        k.bs_joinery(paint)
+        k.box(x0, y - t, z, x1, y, z + deep - 0.002)
+        k.mark([v3(x0 + 0.004, y - t * 0.5, z + deep + 0.002), v3(x1 - 0.004, y - t * 0.5, z + deep + 0.002)], 1.9, 3)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bs_pilaster(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, w: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    let a = w * 0.5
+    k.bs_joinery(paint)
+    k.box(x - a, y0, z - 0.03, x + a, y1, z + 0.030)
+    k.box(x - a - 0.018, y0, z - 0.03, x + a + 0.018, y0 + 0.10, z + 0.050)
+    k.box(x - a - 0.022, y1 - 0.045, z - 0.03, x + a + 0.022, y1, z + 0.060)
+    for q in [-0.26f32, 0.26] { k.mark([v3(x + q * w, y0 + 0.15, z + 0.033), v3(x + q * w, y1 - 0.19, z + 0.033)], 1.5, 3) }
+    k.look = GOLD
+    k.dye = 0
+    k.box(x - a - 0.008, y1 - 0.135, z, x + a + 0.008, y1 - 0.050, z + 0.046)
+    k.box(x - a - 0.006, y1 - 0.165, z, x + a + 0.006, y1 - 0.150, z + 0.040)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bs_base(mut k: Kit, x0: f32, x1: f32, h: f32, z0: f32, z: f32, n: u64, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.bs_joinery(paint)
+    k.box(x0, 0.0, z0, x1, h - 0.03, z)
+    k.box(x0 - 0.012, 0.0, z0, x1 + 0.012, 0.055, z + 0.020)
+    k.box(x0 - 0.015, h - 0.03, z0, x1 + 0.015, h, z + 0.030)
+    let w = (x1 - x0) / f(n)
+    for i in 0..n {
+        let a = x0 + w * f(i) + 0.05
+        let b = x0 + w * f(i + 1) - 0.05
+        k.raised(a, 0.10, b, h - 0.075, z, 0.012, 0.022)
+        k.mark([v3(a + 0.03, 0.13, z + 0.016), v3(b - 0.03, 0.13, z + 0.016), v3(b - 0.03, h - 0.105, z + 0.016), v3(a + 0.03, h - 0.105, z + 0.016), v3(a + 0.03, 0.13, z + 0.016)], 1.3, 3)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bs_cover(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, dye_: u32, kind: u64) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(turn_x(-0.13)))
+    k.look = BOOK
+    k.dye = dye_
+    k.box(-w * 0.5, 0.0, -0.022, w * 0.5, h, 0.0)
+    k.mark([v3(-w * 0.41, h * 0.07, 0.003), v3(w * 0.41, h * 0.07, 0.003), v3(w * 0.41, h * 0.93, 0.003), v3(-w * 0.41, h * 0.93, 0.003), v3(-w * 0.41, h * 0.07, 0.003)], 1.5, if dye_ == CREAM || dye_ == BUTTER { 2 } else { 3 })
+    let e = k.put(shift(0.0, h * 0.54, 0.002))
+    k.bs_emblem(kind, w * 0.27)
+    k.at = e
+    k.at = back
+    k.look = look
+    k.dye = dye
+}

@@ -1,0 +1,322 @@
+namespace town
+
+const HB_LENS: f32 = 6.67
+const HB_BASE: f32 = 0.44
+const HB_FLOORS: [f32; 5] = [0.58, 2.44, 4.24, 5.98, 7.50]
+const HB_THICK: f32 = 0.24
+const HB_GALLERY: f32 = 1.66
+fn hb_round(y: f32) -> f32 { mix(1.50, 1.24, sat((y - HB_BASE) / 5.5)) }
+fn hb_inner(y: f32) -> f32 { hb_round(y) - HB_THICK }
+
+fn Kit.hb_half(mut k: Kit, y: f32, r: f32, thick: f32) {
+    let b = k.put(shift(HB_CX, y, 0.0).then(turn_x(-PI * 0.5)))
+    k.prism([v2(r * cos(PI * f(i) / 28.0), r * sin(PI * f(i) / 28.0)) for i in 0..29], -thick, 0.0)
+    k.at = b
+}
+
+fn Kit.hb_curve(mut k: Kit, y0: f32, y1: f32) {
+    k.sheet(44, 2, { u, v => let a = PI * (1.0 - u); let y = mix(y0, y1, v); let r = hb_inner(y); v3(HB_CX + r * cos(a), y, -r * sin(a)) })
+}
+fn hb_against(y: f32, a: f32, off: f32) -> Xf { let r = hb_inner(y) - off; shift(HB_CX + r * cos(a), y, -r * sin(a)).then(turn_y(PI * 0.5 - a + PI)) }
+
+fn hb_rooms() -> Vec<Front> {
+    [Front { x0: HB_CX - hb_inner(HB_FLOORS[i]), y0: HB_FLOORS[i] - 0.004, x1: HB_CX + hb_inner(HB_FLOORS[i]), y1: HB_FLOORS[i + 1] - 0.15, eye: v3(HB_CX, HB_FLOORS[i] + 1.02, 7.0), mood: [v3(0.86, 0.80, 0.62), v3(0.86, 0.66, 0.80), v3(0.62, 0.86, 0.72), v3(0.62, 0.80, 1.10)][i], half: 1.4 } for i in 0..4]
+}
+
+fn Kit.hb_tower(mut k: Kit) {
+    let coat = k.stuff(Look { lay: .Ashlar, w: 0.40, h: 0.20, pale: 0.98, bevel: 0.012, mixed: 0.07, rough: 0.03, wash: v3(0.97, 0.93, 0.85), pitch: 10.0, ink: 7, most: 0.45 })
+    let scales = k.print(.Scale, 0.15, 0.13, SURF, TEAL, MINT, AMBER)
+    let stripes = k.print(.Stripes, 0.150, 0.150, BLUSH, ROSE, WHITE, CORAL)
+    let hexes = k.tiling(.Hexes, 0.17, 0.17, CREAM, GRAPHITE, SKYBLUE, 0)
+    let boards = k.stuff(Look { lay: .Plank, w: 0.80, h: 0.10, pale: 0.96, bevel: 0.005, mixed: 0.12, rough: 0.02, wash: v3(0.95, 0.78, 0.56), pitch: 9.0, ink: 7, most: 0.5 })
+    let n: u64 = 8
+    for i in 0..n {
+        let y0 = mix(HB_BASE, HB_FLOORS[3] - 0.13, f(i) / f(n))
+        let y1 = mix(HB_BASE, HB_FLOORS[3] - 0.13, f(i + 1) / f(n))
+        k.look = PAINTED
+        k.dye = if i % 2 == 0 { CREAM } else { CORAL }
+        for m in [-1.0f32, 1.0] {
+            let p: Vec<V2> = [v2(HB_CX + m * hb_inner(y0), y0), v2(HB_CX + m * hb_round(y0), y0), v2(HB_CX + m * hb_round(y1), y1), v2(HB_CX + m * hb_inner(y1), y1)]
+            let turned_: Vec<V2> = [p[1], p[0], p[3], p[2]]
+            k.prism(if m > 0.0 { p } else { turned_ }, -0.02, 0.050)
+            for q in 1..3 { let y = mix(y0, y1, f(q) / 3.0); k.touch([v3(HB_CX + m * hb_inner(y), y, 0.052), v3(HB_CX + m * hb_round(y), y, 0.052)], 1.2, 0, 1, 0.7) }
+            for q in 0..3 { let y = mix(y0, y1, f(q) / 3.0); let x = HB_CX + m * (hb_inner(y) + if (q + i) % 2 == 0 { 0.09 } else { 0.15 }); k.touch([v3(x, y, 0.052), v3(x, y + (y1 - y0) / 3.0, 0.052)], 1.2, 0, 1, 0.7) }
+        }
+        k.sheet(30, 2, { u, v => let a = PI * u; let y = mix(y0, y1, v); v3(HB_CX + hb_round(y) * cos(a), y, -hb_round(y) * sin(a)) })
+    }
+    for i in 0..4 {
+        let y = HB_FLOORS[i]
+        k.look = [hexes, boards, boards, KERB][i]
+        k.dye = 0
+        k.hb_half(y, if i == 3 { HB_GALLERY } else { hb_inner(y) + 0.10 }, 0.14)
+        k.look = PAINTED
+        k.dye = CREAM
+        let r = if i == 3 { HB_GALLERY } else { hb_round(y) + 0.03 }
+        k.box(HB_CX - r, y - 0.145, -0.02, HB_CX + r, y - 0.004, 0.075)
+        k.dye = if i == 3 { TEAL } else { CORAL }
+        k.box(HB_CX - r - 0.02, y - 0.045, -0.02, HB_CX + r + 0.02, y - 0.004, 0.095)
+    }
+    k.dye = 0
+    k.look = coat
+    k.hb_curve(HB_FLOORS[0], HB_FLOORS[1] - 0.13)
+    k.look = scales
+    k.hb_curve(HB_FLOORS[1] + 0.62, HB_FLOORS[2] - 0.13)
+    k.look = PAINTED
+    k.dye = CREAM
+    k.hb_curve(HB_FLOORS[1], HB_FLOORS[1] + 0.62)
+    k.look = stripes
+    k.dye = 0
+    k.hb_curve(HB_FLOORS[2], HB_FLOORS[3] - 0.13)
+    for i in 1..3 { k.lamp(v3(HB_CX, HB_FLOORS[i] + 1.10, 0.06), 1.7, 0.30, 3.0, v3(1.0, 0.93, 0.82)) }
+    k.hb_stair()
+    k.hb_kitchen()
+    k.hb_nook()
+    k.hb_lamp_room()
+    k.dye = 0
+}
+
+fn Kit.hb_stair(mut k: Kit) {
+    let y = HB_FLOORS[0]
+    let up = (HB_FLOORS[1] - y) / 10.0
+    for i in 0..9 {
+        let a0 = mix(0.16, 2.55, f(i) / 9.0)
+        let a1 = mix(0.16, 2.55, f(i + 1) / 9.0) + 0.03
+        let b = k.put(shift(HB_CX, y + up * f(i + 1), 0.0).then(turn_x(-PI * 0.5)))
+        let r0: f32 = 0.66
+        let r1 = hb_inner(y + up * f(i + 1)) + 0.02
+        k.look = KERB
+        k.dye = 0
+        k.prism([v2(r1 * cos(a0), r1 * sin(a0)), v2(r1 * cos((a0 + a1) * 0.5), r1 * sin((a0 + a1) * 0.5)), v2(r1 * cos(a1), r1 * sin(a1)), v2(r0 * cos(a1), r0 * sin(a1)), v2(r0 * cos(a0), r0 * sin(a0))], -up - 0.05, 0.0)
+        k.at = b
+        k.look = IRON
+        k.rod(v3(HB_CX + 0.68 * cos(a0 + 0.13), y + up * f(i + 1), -0.68 * sin(a0 + 0.13)), v3(HB_CX + 0.68 * cos(a0 + 0.13), y + up * f(i + 1) + 0.46, -0.68 * sin(a0 + 0.13)), 0.010, 5)
+    }
+    k.look = OAK
+    k.dye = NUT
+    k.tube([v3(HB_CX + 0.68 * cos(mix(0.29, 2.42, f(i) / 16.0)), y + up * (1.0 + 8.0 * f(i) / 16.0) + 0.47, -0.68 * sin(mix(0.29, 2.42, f(i) / 16.0))) for i in 0..17], [0.022], 7)
+    let w = k.put(shift(HB_CX - 0.98, y, -0.34).then(turn_y(0.22)))
+    k.look = OAK
+    k.dye = NUT
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.135, 0.0), v2(0.120, 0.035), v2(0.030, 0.060), v2(0.018, 0.12), v2(0.018, 1.22), v2(0.030, 1.25), v2(0.0, 1.30)], 12)
+    k.dye = 0
+    for i in 0..2 {
+        let m: f32 = if i == 0 { -1.0 } else { 1.0 }
+        k.look = GOLD
+        k.dye = 0
+        k.tube(curve([v3(0.0, 1.16, 0.0), v3(0.05 * m, 1.14, 0.03), v3(0.085 * m, 1.17, 0.05), v3(0.090 * m, 1.21, 0.05)], 4), [0.009], 6)
+        k.look = LEATHER
+        k.dye = [LEMON, TEAL][i]
+        k.sheet(14, 10, { u, v =>
+            let v1 = 1.0 - v
+            let wide = mix(0.034, 0.115, power(v1, 0.50))
+            v3(0.090 * m + (u - 0.5) * 2.0 * wide, 1.17 - 0.66 * v1, 0.055 + 0.045 * sin(PI * u) + 0.012 * sin(u * 15.0 + f(i)) * v1)
+        })
+        k.touch([v3(0.090 * m, 1.10, 0.106), v3(0.092 * m, 0.80, 0.108), v3(0.090 * m, 0.52, 0.104)], 1.4, 7, 1, 0.9)
+        k.ball(v3(0.090 * m, 1.185, 0.060), v3(0.062, 0.046, 0.044), 12)
+    }
+    k.dye = LEMON
+    k.turned(0.0, 1.27, 0.0, [v2(0.130, -0.022), v2(0.086, 0.004), v2(0.074, 0.055), v2(0.038, 0.090), v2(0.0, 0.095)], 18)
+    k.at = w
+    for i in 0..2 {
+        let b = k.put(shift(HB_CX - 0.70 + 0.12 * f(i), y, -0.74 - 0.03 * f(i)).then(turn_y(0.3)))
+        k.look = LEATHER
+        k.dye = CORAL
+        k.turned(0.0, 0.0, 0.0, [v2(0.048, 0.0), v2(0.048, 0.10), v2(0.056, 0.23), v2(0.046, 0.23), v2(0.042, 0.12)], 12)
+        k.ball(v3(0.0, 0.040, 0.052), v3(0.042, 0.038, 0.082), 10)
+        k.at = b
+    }
+    k.lamp(v3(HB_CX - 0.10, y + 1.15, 0.05), 1.7, 0.30, 3.0, v3(1.0, 0.92, 0.80))
+    let q = k.put(hb_against(y + 1.10, 0.62, 0.05))
+    k.hb_wheel(0.23)
+    k.at = q
+    k.rag_rug(HB_CX + 0.10, y + 0.004, -0.36, 0.44, 0.22, [LAPIS, CREAM, CORAL, CREAM])
+    let c = k.put(shift(HB_CX + 0.98, y, -0.40).then(scale(0.56, 0.56, 0.56)))
+    k.barrel(0.0, 0.0, 0.0, 0.78)
+    k.at = c
+    k.oil_lamp(HB_CX + 0.98, y + 0.545, -0.40, 0.75, CORAL, 1.1)
+    k.dye = 0
+}
+
+fn Kit.hb_wheel(mut k: Kit, r: f32) {
+    k.look = OAK
+    k.dye = WALNUT
+    for j in 0..2 { let q = r * [0.98f32, 0.74][j]; k.tube([v3(cos(f(i) / 24.0 * TAU) * q, sin(f(i) / 24.0 * TAU) * q, 0.0) for i in 0..25], [[0.020f32, 0.014][j]], 7) }
+    for i in 0..8 { let a = (f(i) + 0.5) / 8.0 * TAU; k.rod(v3(cos(a) * 0.04, sin(a) * 0.04, 0.0), v3(cos(a) * r * 1.34, sin(a) * r * 1.34, 0.0), 0.012, 6); k.ball(v3(cos(a) * r * 1.30, sin(a) * r * 1.30, 0.0), v3(0.019, 0.019, 0.019), 7) }
+    k.look = GOLD
+    k.dye = 0
+    k.ball(V3 {}, v3(0.046, 0.046, 0.034), 12)
+}
+
+fn Kit.hb_kitchen(mut k: Kit) {
+    let y = HB_FLOORS[1]
+    let r = hb_inner(y + 0.9)
+    k.look = OAK
+    k.dye = HONEY
+    k.tube([v3(HB_CX + (hb_inner(y + 0.62) - 0.012) * cos(PI * f(i) / 28.0), y + 0.625, -(hb_inner(y + 0.62) - 0.012) * sin(PI * f(i) / 28.0)) for i in 0..29], [0.024], 7)
+    for i in 1..14 { let a = PI * f(i) / 14.0; let q = hb_inner(y + 0.3) - 0.006; k.touch([v3(HB_CX + q * cos(a), y + 0.04, -q * sin(a)), v3(HB_CX + q * cos(a), y + 0.59, -q * sin(a))], 1.3, 7, 1, 0.8) }
+    k.hb_port(HB_CX, y + 0.98, -r + 0.05, 0.21, y + 0.93, 0)
+    k.ledge(HB_CX - 0.42, HB_CX + 0.42, y + 1.35, -r + 0.12, 0.13, HONEY)
+    k.plate_row(HB_CX - 0.40, HB_CX + 0.40, y + 1.352, -r + 0.13, 0.066, [CORAL, LAPIS, AMBER])
+    let s = k.put(hb_against(y, 0.52, 0.02))
+    k.tile_stove(0.46, 1.02, 0.30, k.tiling(.Tiles, 0.10, 0.10, WHITE, CORAL, LEMON, 0), CREAM)
+    k.at = s
+    let d = k.put(hb_against(y, 2.60, 0.03))
+    k.drawers(0.50, 0.60, 0.24, 3, 2, TEAL)
+    k.look = CHINA
+    k.dye = LEMON
+    k.turned(-0.10, 0.60, 0.12, [v2(0.0, 0.0), v2(0.045, 0.0), v2(0.068, 0.05), v2(0.060, 0.11), v2(0.034, 0.14), v2(0.040, 0.16), v2(0.0, 0.15)], 14)
+    k.at = d
+    k.potted(HB_CX - 0.86, y + 0.60, -0.50, 0.11, 4, CORAL, 0)
+    let b = k.put(shift(0.0, y, 0.0))
+    k.parlor_table(HB_CX - 0.05, -0.50, 0.27, 0.47, WHITE, 0.08, k.print(.Gingham, 0.07, 0.07, WHITE, LAPIS, LAPIS, LAPIS), 0)
+    k.at = b
+    k.dye = 0
+    k.pendant(HB_CX - 0.04, HB_FLOORS[2] - 0.14, -0.52, 0.34, 0, CORAL, 2.0)
+    k.milk_stool(HB_CX - 0.56, y, -0.54, 0.29, 0.13, CORAL)
+    k.milk_stool(HB_CX + 0.46, y, -0.58, 0.29, 0.13, CORAL)
+    k.dye = 0
+}
+
+fn Kit.hb_nook(mut k: Kit) {
+    let y = HB_FLOORS[2]
+    let r = hb_inner(y + 0.8)
+    k.hb_port(HB_CX + 0.16, y + 0.98, -r + 0.05, 0.22, y + 0.86, 0)
+    k.look = GOLD
+    k.dye = 0
+    k.rod(v3(HB_CX - 0.22, y + 1.28, -r + 0.11), v3(HB_CX + 0.54, y + 1.28, -r + 0.11), 0.010, 6)
+    k.look = FABRIC
+    for m in [-1.0f32, 1.0] { k.dye = LAPIS; k.sheet(18, 8, { u, v => let v1 = 1.0 - v; v3(HB_CX + 0.16 + m * (0.31 + 0.02 * v1) + (u - 0.5) * mix(0.10, 0.15, v1), y + 1.28 - 0.62 * v1, -r + 0.11 + 0.018 * sin(u * 20.0)) }) }
+    let c = k.put(hb_against(y, 2.30, 0.03))
+    let shelf = k.shelves(-0.30, 0.30, 0.28, 1.12, 0.0, 0.17, 3, WALNUT)
+    for j in 0..2 {
+        let x: f32 = -0.265
+        let i: u64 = 0
+        while x < if j == 0 { 0.22f32 } else { 0.02 } {
+            let w = 0.028 + 0.010 * f(i * 3 % 4)
+            k.look = PAINTED
+            k.dye = [CRIMSON, OCHRE, TEAL, PLUM, SAGE, LAPIS, CORAL][(i + j * 3) % 7]
+            k.box(x, shelf[j], 0.020, x + w - 0.004, shelf[j] + 0.17 + 0.016 * f(i * 5 % 4), 0.135)
+            x += w
+            i += 1
+        }
+    }
+    k.look = BOTTLE
+    k.dye = SKYBLUE
+    k.ball(v3(0.14, shelf[1] + 0.065, 0.085), v3(0.095, 0.062, 0.062), 14)
+    k.rod(v3(0.22, shelf[1] + 0.065, 0.085), v3(0.285, shelf[1] + 0.065, 0.085), 0.020, 9)
+    k.look = PAINTED
+    k.dye = CREAM
+    k.prism([v2(0.175, shelf[1] + 0.045), v2(0.135, shelf[1] + 0.110), v2(0.105, shelf[1] + 0.045)], 0.150, 0.154)
+    k.at = c
+    k.rag_rug(HB_CX - 0.05, y + 0.004, -0.44, 0.62, 0.30, [CORAL, WHITE, LEMON, WHITE])
+    let o = k.put(shift(HB_CX + 0.80, y, -0.34).then(turn_y(0.70)).then(scale(0.60, 0.60, 0.60)))
+    k.dye = AMBER
+    k.telescope(0.95)
+    k.dye = 0
+    k.at = o
+    k.oil_lamp(HB_CX - 0.70, y + 1.13, -0.66, 0.60, AMBER, 1.0)
+    k.dye = 0
+}
+
+fn Kit.hb_lamp_room(mut k: Kit) {
+    let y = HB_FLOORS[3]
+    let top = HB_FLOORS[4]
+    let pane_ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: v3(0.90, 0.96, 0.96), lined: false, ink: 8, edge: 8, line: 0.4 })
+    let r: f32 = 0.98
+    k.look = PAINTED
+    k.dye = CREAM
+    k.sheet(24, 2, { u, v => let a = PI * (1.0 - u); v3(HB_CX + r * cos(a), mix(y, y + 0.34, v), -r * sin(a)) })
+    k.look = pane_
+    k.dye = 0
+    k.sheet(24, 2, { u, v => let a = PI * (1.0 - u); v3(HB_CX + (r + 0.01) * cos(a), mix(y + 0.34, top - 0.15, v), -(r + 0.01) * sin(a)) })
+    k.look = PAINTED
+    k.dye = TEAL
+    for i in 0..9 { let a = PI * f(i) / 8.0; k.rod(v3(HB_CX + r * cos(a), y + 0.30, -r * sin(a)), v3(HB_CX + r * cos(a), top - 0.12, -r * sin(a)), 0.022, 7) }
+    for h in [y + 0.35, (y + 0.35 + top - 0.15) * 0.5, top - 0.15] { k.tube([v3(HB_CX + r * cos(PI * f(i) / 24.0), h, -r * sin(PI * f(i) / 24.0)) for i in 0..25], [0.020], 7) }
+    k.look = GOLD
+    k.dye = 0
+    k.turned(HB_CX, y, -0.10, [v2(0.26, 0.0), v2(0.26, 0.05), v2(0.13, 0.09), v2(0.10, 0.20), v2(0.20, 0.26), v2(0.22, 0.30), v2(0.0, 0.30)], 18)
+    k.lamp(v3(HB_CX, y + 0.75, 0.10), 5.0, 0.20, 5.0, v3(1.0, 0.82, 0.44))
+    k.look = PAINTED
+    k.dye = CREAM
+    for m in [-1.0f32, 1.0] {
+        let x = HB_CX + m * hb_round(y - 0.2)
+        let p: Vec<V2> = [v2(x, y - 0.52), v2(x + m * 0.20, y - 0.30), v2(HB_CX + m * (HB_GALLERY - 0.04), y - 0.14), v2(x, y - 0.14)]
+        let turned_: Vec<V2> = [p[3], p[2], p[1], p[0]]
+        k.prism(if m > 0.0 { p } else { turned_ }, -0.06, 0.060)
+    }
+    k.look = IRON
+    k.dye = 0
+    let g = HB_GALLERY - 0.05
+    for i in 0..15 { let a = PI * f(i) / 14.0; k.rod(v3(HB_CX + g * cos(a), y, -g * sin(a)), v3(HB_CX + g * cos(a), y + 0.52, -g * sin(a)), if i % 7 == 0 { 0.018 } else { 0.009 }, 6) }
+    for h in [0.26f32, 0.52] { k.tube([v3(HB_CX + g * cos(PI * f(i) / 28.0), y + h, -g * sin(PI * f(i) / 28.0)) for i in 0..29], [if h > 0.4 { 0.018f32 } else { 0.010 }], 6) }
+    k.look = GOLD
+    for m in [-1.0f32, 1.0] { k.ball(v3(HB_CX + m * g, y + 0.555, 0.0), v3(0.034, 0.034, 0.034), 9) }
+    k.standing_gull(HB_CX + g, y + 0.54, -0.26, 0.55, -0.9)
+    k.look = PAINTED
+    k.dye = CREAM
+    k.turned(HB_CX, top - 0.15, 0.0, [v2(0.90, 0.0), v2(1.06, 0.0), v2(1.12, 0.05), v2(1.12, 0.12), v2(1.04, 0.15), v2(0.90, 0.15)], 40)
+    let dome: [V2; 8] = [v2(1.05, 0.0), v2(1.02, 0.12), v2(0.90, 0.36), v2(0.68, 0.60), v2(0.42, 0.76), v2(0.20, 0.84), v2(0.16, 0.92), v2(0.10, 0.96)]
+    k.dye = TEAL
+    k.turned(HB_CX, top, 0.0, dome, 40)
+    k.dye = CREAM
+    for i in 0..9 { let a = PI * f(i) / 8.0; k.tube([v3(HB_CX + (q.x + 0.006) * cos(a), top + q.y, (q.x + 0.006) * sin(a)) for q in dome], [0.020, 0.018, 0.016, 0.014, 0.012, 0.010], 6) }
+    k.look = GOLD
+    k.dye = 0
+    k.ball(v3(HB_CX, top + 1.02, 0.0), v3(0.085, 0.085, 0.085), 14)
+    k.rod(v3(HB_CX, top + 1.05, 0.0), v3(HB_CX, top + 1.52, 0.0), 0.013, 6)
+    let v = k.put(shift(HB_CX, top + 1.52, 0.0))
+    k.prism([v2(0.26 * cos(f(i) / 20.0 * TAU), 0.085 * sin(f(i) / 20.0 * TAU)) for i in 0..20], -0.012, 0.012)
+    k.prism([v2(-0.22, 0.0), v2(-0.40, 0.11), v2(-0.34, 0.0), v2(-0.40, -0.11)], -0.012, 0.012)
+    k.touch([v3(0.17, 0.018, 0.014), v3(0.173, 0.018, 0.014)], 4.6, 0, 3, 1.0)
+    k.touch(curve([v3(0.10, 0.065, 0.014), v3(0.075, 0.0, 0.014), v3(0.10, -0.062, 0.014)], 4), 1.6, 7, 1, 1.0)
+    k.at = v
+    k.dye = 0
+}
+
+fn Kit.hb_lens(mut k: Kit, t: f32) {
+    let glass = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.62, wash: v3(0.80, 0.95, 0.88), pitch: 8.0, ink: 9, edge: 0, line: 0.9, most: 0.35 })
+    k.look = glass
+    k.dye = 0
+    k.turned(0.0, 0.0, 0.0, [v2(0.16, -0.31), v2(0.24, -0.25), v2(0.20, -0.235), v2(0.275, -0.17), v2(0.235, -0.155), v2(0.30, -0.085), v2(0.30, 0.085), v2(0.235, 0.155), v2(0.275, 0.17), v2(0.20, 0.235), v2(0.24, 0.25), v2(0.16, 0.31)], 28)
+    k.look = GOLD
+    for y in [-0.33f32, 0.33] { k.turned(0.0, y, 0.0, [v2(0.0, -0.022), v2(0.20, -0.022), v2(0.20, 0.022), v2(0.0, 0.022)], 24) }
+    k.turned(0.0, 0.35, 0.0, [v2(0.10, 0.0), v2(0.05, 0.05), v2(0.0, 0.09)], 14)
+    for i in 0..4 {
+        let a = (f(i) + t) / 4.0 * TAU
+        k.look = GOLD
+        k.rod(v3(sin(a + PI * 0.25) * 0.31, -0.32, cos(a + PI * 0.25) * 0.31), v3(sin(a + PI * 0.25) * 0.31, 0.32, cos(a + PI * 0.25) * 0.31), 0.012, 6)
+        let b = k.put(turn_y(a).then(shift(0.0, 0.0, 0.305)))
+        k.look = LAMP_GLASS
+        k.dye = 0
+        k.ball(V3 {}, v3(0.105, 0.105, 0.030), 16)
+        k.look = GOLD
+        k.dye = 0
+        for r in [0.112f32, 0.070] { k.tube([v3(cos(f(q) / 18.0 * TAU) * r, sin(f(q) / 18.0 * TAU) * r, 0.012) for q in 0..19], [0.007], 5) }
+        k.at = b
+    }
+    k.dye = 0
+}
+
+fn hb_tower_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y0 = HB_FLOORS[0]
+    let up = (HB_FLOORS[1] - y0) / 10.0
+    let toy = s.dress(collared(boy(3, SAGE, UMBER), 2, WHITE))
+    let a = mix(0.16, 2.55, 3.5 / 9.0)
+    s.stay(toy, v3(HB_CX + 0.80 * cos(a), y0 + up * 3.0, -0.80 * sin(a) + 0.03), 0.10, Doing { act: .Play, high: up + 0.01, hold: .Boat, dye: CORAL }, 20, 3)
+    let home = s.dress(hatted(cloaked(maid(5, LEMON, WHITE, CREAM), TEAL), .Bonnet, CREAM, CORAL))
+    s.stay(home, v3(HB_CX - 0.42, y0, -0.42), 0.55, holding(.Chat, .Basket, 0), 24, 2)
+    s.rest(Doing { act: .Dog, gait: 0.0, dye: CHESTNUT }, v3(HB_CX + 0.34, y0, -0.30), -0.8, 12, 3)
+    let y1 = HB_FLOORS[1]
+    let old = s.dress(hatted(grandpa(8, NAVY, CREAM), .Cap, LAPIS, WHITE))
+    s.stay(old, v3(HB_CX - 0.56, y1, -0.54), 1.15, Doing { act: .Sip, high: 0.30, far: 0.49, dye: CORAL }, 24, 3)
+    let small = s.dress(haired(girl(8, ROSE, WHITE), .Curls, AUBURN))
+    s.stay(small, v3(HB_CX + 0.46, y1, -0.58), -1.15, sitting(.Write, 0.30, 0.49, WHITE), 24, 2)
+    let y2 = HB_FLOORS[2]
+    let tired = s.dress(hatted(gentleman(5, TEAL, CREAM, NAVY), .Night, LEMON, CREAM))
+    s.stay(tired, v3(HB_CX - 0.34, y2, -0.48), 0.42, Doing { act: .Doze, high: 0.30, on: .Rocker }, 24, 3)
+    let looks = s.dress(haired(girl(4, MUSTARD, CORAL), .Bob, RAVEN))
+    s.stay(looks, v3(HB_CX + 0.56, y2, -0.50), 0.72, Doing { act: .Spy }, 24, 3)
+    let keeps = s.dress(haired(aproned(maid(8, LAPIS, WHITE, WHITE), WHITE), .Braid, BLOND))
+    s.stay(keeps, v3(HB_CX - 0.56, HB_FLOORS[3], -0.30), 1.05, Doing { act: .Wipe, far: 0.62, high: 0.0, dye: CORAL }, 16, 2)
+}

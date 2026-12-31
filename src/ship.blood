@@ -1,0 +1,17 @@
+namespace town
+
+pub fn Kit.streamer(mut k: Kit, p: V3, way: V3, long: f32, wide: f32, one: u32, two: u32, seed: u32, t: f32) {
+    let look = k.look
+    let side = v3(0.0, 1.0, 0.0).cross(way).norm()
+    let ph = unit(hash(seed)) * TAU - t * TAU
+    for h in 0..2 {
+        let s: f32 = if h == 0 { 1.0 } else { -1.0 }
+        k.cloth(60, 5, 1.0, 0, { _, _ => (SAIL, if h == 0 { one } else { two }) }, { u, v =>
+            let outer = wide * 0.5 * (1.0 - 0.30 * u)
+            let inner = outer * step(0.66, 1.0, u)
+            let y = s * mix(inner, outer, v)
+            p.go(way, long * u * (1.0 - 0.03 * sin(u * 9.0))).go(side, 0.30 * u * sin(u * 8.5 + ph) * long * 0.22).add(v3(0.0, y - 0.10 * long * u * u + 0.16 * u * sin(u * 7.0 + ph + 1.2), 0.0))
+        })
+    }
+    k.look = look
+}

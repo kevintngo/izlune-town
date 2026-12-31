@@ -1,0 +1,181 @@
+namespace town
+
+const SQUARE: u64 = 1200
+const RATE: u64 = 60
+const HELD: u64 = 5
+const LARGER: u64 = 2
+const GRIP: u64 = 8
+struct Take { bars: u64, name: str, x: f32, y: f32, wide: f32, from: u64 = 0, go: f32 = 0.0, stop: bool = false }
+
+fn takes() -> Vec<Take> {
+    [
+        Take { bars: 4, name: "homes", x: -3.0, y: 4.7, wide: 19.0, go: 4.2 }
+        Take { bars: 2, name: "homes", x: -2.7, y: 2.1, wide: 5.4, from: 390 }
+        Take { bars: 2, name: "falls", x: 1.1, y: 4.9, wide: 13.2 }
+        Take { bars: 2, name: "bookshop", x: 0.0, y: 5.8, wide: 8.2 }
+        Take { bars: 2, name: "courtyard", x: 0.0, y: 3.15, wide: 8.4, from: 970 }
+        Take { bars: 2, name: "windmill", x: 0.3, y: -2.75, wide: 4.9 }
+        Take { bars: 2, name: "garden", x: 0.0, y: 3.2, wide: 8.6, from: 600 }
+        Take { bars: 2, name: "station", x: 0.0, y: 6.95, wide: 16.8 }
+        Take { bars: 2, name: "park", x: 0.0, y: 5.2, wide: 7.8 }
+        Take { bars: 1, name: "vet", x: 2.6, y: 3.85, wide: 6.8, from: 520 }
+        Take { bars: 1, name: "falls", x: 1.0, y: -2.85, wide: 4.0 }
+        Take { bars: 1, name: "homes", x: 2.62, y: 2.32, wide: 4.0, from: 145 }
+        Take { bars: 1, name: "orchard", x: 0.75, y: -3.0, wide: 4.1 }
+        Take { bars: 1, name: "sweets", x: -0.35, y: -2.85, wide: 4.5, from: 44 }
+        Take { bars: 1, name: "palmhouse", x: 0.0, y: -3.0, wide: 4.3 }
+        Take { bars: 1, name: "birches", x: 0.45, y: -3.35, wide: 3.7 }
+        Take { bars: 1, name: "park", x: -0.35, y: -3.0, wide: 4.4 }
+        Take { bars: 8, name: "lake", x: -2.2, y: 4.7, wide: 19.0, go: 4.2 }
+        Take { bars: 2, name: "music", x: 0.0, y: 5.1, wide: 8.0 }
+        Take { bars: 2, name: "theater", x: -1.4, y: 2.8, wide: 7.4, from: 200 }
+        Take { bars: 2, name: "palmhouse", x: 0.0, y: 5.4, wide: 15.0 }
+        Take { bars: 2, name: "makers", x: 0.0, y: 4.9, wide: 9.6 }
+        Take { bars: 2, name: "bookshop", x: 0.0, y: 10.4, wide: 8.0 }
+        Take { bars: 2, name: "school", x: 0.0, y: 5.6, wide: 10.8 }
+        Take { bars: 2, name: "museum", x: 0.0, y: 5.7, wide: 14.2 }
+        Take { bars: 2, name: "orchard", x: 0.0, y: 4.0, wide: 12.6 }
+        Take { bars: 6, name: "orchard", x: 9.0, y: 4.7, wide: 19.0, go: 2.7, stop: true }
+    ]
+}
+
+pub struct Film {
+    leaves: Leaves
+    takes: Vec<Take>
+    cuts: Vec<u64>
+    shot: u64 = 9999
+    sheets: Vec<Vec<u8>> = []
+    sheet: View = View { x: 0.0, y: 0.0, w: 0, h: 0, zoom: 1.0 }
+    tick: u64 = 999999
+    laid: Vec<u8> = []
+    band: Vec<f32> = []
+    band_at: f32 = 0.0
+    light: Vec<f32>
+}
+
+pub fn open_film(folder: str, seconds: f64) -> Film needs { std.sys.Fs } fails { std.sys.IoError } {
+    let film = Film { leaves: open_leaves(folder)?, takes: takes(), cuts: [0], light: [from_screen(f(i) / 255.0) for i in 0..256] }
+    let bar: u64 = 1
+    for t in film.takes {
+        bar += t.bars
+        film.cuts.push(if bar > 58 { (seconds * 60.0).to_u64() } else { (town.music.time_of(f(bar)) * 60.0 + 0.5).to_u64() })
+    }
+    film
+}
+pub fn Film.len(t: Film) -> u64 { t.cuts[t.cuts.len() - 1] }
+
+fn Take.gone(t: Take, s: f32, long: f32) -> f32 {
+    if !t.stop { return t.go * s }
+    let slow = long * 0.42
+    let calm = long * 0.36
+    if s <= calm { return t.go * s }
+    let u = min((s - calm) / slow, 1.0)
+    t.go * (calm + slow * (u - u * u * u + u * u * u * u * 0.5))
+}
+
+fn develop(mut px: Vec<u8>) needs { std.tasks.Tasks } {
+    let paper: f32 = 0.82
+    let more: f32 = 1.10
+    std.tasks.par_for_chunks_mut(mut px, SQUARE * 3, { _, mut row =>
+        for i in 0..SQUARE {
+            let r = paper + (row[i * 3].to_f32() / 255.0 - paper) * more
+            let g = paper + (row[i * 3 + 1].to_f32() / 255.0 - paper) * more
+            let b = paper + (row[i * 3 + 2].to_f32() / 255.0 - paper) * more
+            let gray = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            row[i * 3] = (sat(mix(gray, r, more)) * 255.0 + 0.5).to_u8()
+            row[i * 3 + 1] = (sat(mix(gray, g, more)) * 255.0 + 0.5).to_u8()
+            row[i * 3 + 2] = (sat(mix(gray, b, more)) * 255.0 + 0.5).to_u8()
+        }
+    })
+}
+
+fn narrow(x: f32) -> f32 {
+    let a = abs(x)
+    if a < 1.0 { return (7.8 * a * a * a - 13.2 * a * a + 5.6) / 6.0 }
+    if a < 2.0 { return (-2.6 * a * a * a + 13.2 * a * a - 21.6 * a + 11.2) / 6.0 }
+    0.0
+}
+
+fn weights(part: f32) -> [f32; 8] {
+    let w = [0.0f32; 8]
+    let sum: f32 = 0.0
+    for i in 0..GRIP { w[i] = narrow((f(i) - 3.0 - part) / f(LARGER)); sum += w[i] }
+    for i in 0..GRIP { w[i] = w[i] / sum }
+    w
+}
+
+fn Film.turn_to(mut t: Film, k: u64) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let s = t.takes[k]
+    let long = f(t.cuts[k + 1] - t.cuts[k]) / f(RATE)
+    let v = t.leaves.aim(s.name, s.x, s.y, s.wide, SQUARE, SQUARE)
+    if s.go > 0.0 {
+        let way = s.gone(long, long) * DOTS
+        let zoom = v.zoom * f(LARGER)
+        v = View { x: v.x - 6.0 / zoom, y: v.y - 6.0 / zoom, w: (way * zoom).to_u64() + SQUARE * LARGER + 24, h: SQUARE * LARGER + 12, zoom }
+    }
+    t.leaves.need(v.x, v.x + f(v.w) / v.zoom)?
+    t.sheets = [t.leaves.sheet(v, b.to_u32()) for b in 0..3]
+    t.sheet = v
+    t.shot = k
+    t.tick = 999999
+}
+
+pub fn Film.show(mut t: Film, i: u64) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let k: u64 = 0
+    while k + 2 < t.cuts.len() && i >= t.cuts[k + 1] { k += 1 }
+    if k != t.shot { t.turn_to(k)? }
+    let s = t.takes[k]
+    let past = i - t.cuts[k]
+    let tick = past / HELD
+    let beat = s.from + tick
+    let own = tick / 2 % 3
+    if s.go <= 0.0 {
+        if tick != t.tick {
+            t.laid = t.sheets[own].clone()
+            t.leaves.people(mut t.laid, t.sheet, t.sheet.zoom, beat)
+            develop(mut t.laid)
+            t.tick = tick
+        }
+        return t.laid.clone()
+    }
+    let v = t.sheet
+    let long = f(t.cuts[k + 1] - t.cuts[k]) / f(RATE)
+    let at = s.gone(f(past) / f(RATE), long) * DOTS * v.zoom
+    if tick != t.tick {
+        let from = at.to_u64()
+        let w = umin((s.gone(f(tick * HELD + HELD) / f(RATE), long) * DOTS * v.zoom).to_u64() + SQUARE * LARGER + 20, v.w) - from
+        let piece = Vec.filled<u8>(w * v.h * 3, 0)
+        let whole = t.sheets[own]
+        std.tasks.par_for_chunks_mut(mut piece, w * 3, { y, mut row => let q = (y * v.w + from) * 3; for x in 0..w * 3 { row[x] = whole[q + x] } })
+        t.leaves.people(mut piece, View { x: v.x + f(from) / v.zoom, y: v.y, w, h: v.h, zoom: v.zoom }, v.zoom / f(LARGER), beat)
+        let light = t.light
+        let down = weights(0.5)
+        let band = Vec.filled<f32>(w * SQUARE * 3, 0.0)
+        std.tasks.par_for_chunks_mut(mut band, w * 3, { y, mut row =>
+            for q in 0..GRIP {
+                let line = (y * LARGER + 6 + q - 3) * w * 3
+                let a = down[q]
+                for x in 0..w * 3 { row[x] += light[piece[line + x].to_u64()] * a }
+            }
+        })
+        t.band = band
+        t.band_at = f(from)
+        t.tick = tick
+    }
+    let shift_ = at - t.band_at + 6.5
+    let first = shift_.to_u64()
+    let side = weights(shift_ - f(first))
+    let band = t.band
+    let w = band.len() / SQUARE / 3
+    let out = Vec.filled<u8>(SQUARE * SQUARE * 3, 0)
+    std.tasks.par_for_chunks_mut(mut out, SQUARE * 3, { y, mut row =>
+        for x in 0..SQUARE { for c in 0..3 {
+            let sum: f32 = 0.0
+            let q = (y * w + x * LARGER + first - 3) * 3 + c
+            for e in 0..GRIP { sum += band[q + e * 3] * side[e] }
+            row[x * 3 + c] = (to_screen(sum) * 255.0 + 0.5).to_u8()
+        } }
+    })
+    develop(mut out)
+    out
+}

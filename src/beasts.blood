@@ -1,0 +1,19 @@
+namespace town
+
+pub fn Kit.sitting_dove(mut k: Kit, x: f32, y: f32, z: f32, s: f32, turn: f32, bow: f32) {
+    let look = k.look
+    let back = k.put(shift(x, y, z).then(turn_y(turn)).then(scale(s, s, s)))
+    k.look = DOVE
+    let b = k.put(shift(0.0, 0.125, 0.0).then(turn_x(bow)))
+    k.ball(v3(0.0, 0.0, 0.0), v3(0.080, 0.078, 0.150), 12)
+    k.ball(v3(0.0, 0.085, 0.115), v3(0.046, 0.075, 0.050), 10)
+    k.ball(v3(0.0, 0.150, 0.130), v3(0.045, 0.044, 0.052), 10)
+    k.sheet(4, 2, { u, v => v3((u - 0.5) * (0.06 + 0.07 * v), 0.01 - 0.03 * v, -0.12 - 0.17 * v) })
+    for q in [1.0f32, -1.0] { k.ball(v3(0.052 * q, 0.012, -0.045), v3(0.034, 0.050, 0.150), 10) }
+    k.look = GOLD
+    k.taper(0.0, 0.140, 0.195, 0.022, 0.030, 0.014, 0.008, 0.040)
+    k.at = b
+    k.mark([v3(0.03, 0.05, 0.03), v3(0.03, 0.0, 0.035), v3(0.03, 0.002, 0.07)], 1.5, 2)
+    k.at = back
+    k.look = look
+}

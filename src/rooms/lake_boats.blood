@@ -1,0 +1,498 @@
+namespace town
+
+const LKP_ROW: u64 = 9
+const LKP_LOVERS: u64 = 10
+const LKP_ECHO: u64 = 11
+const LKP_SWAN: u64 = 12
+const LKP_DRIFT: u64 = 13
+const LK_ROWER: u32 = 11
+const LK_EATER: u32 = 12
+const LK_POET: u32 = 13
+const LK_LISTENER: u32 = 14
+const LK_FATHER: u32 = 15
+const LK_ECHOER: u32 = 16
+const LK_TRAILER: u32 = 17
+const LK_MIRROR: u32 = 198
+fn lk_mirrored() -> [u32; 30] { [WHITE, CREAM, CORAL, SALMON, SCARLET, PETROL, TEAL, SURF, MINT, SAGE, GROVE, HONEY, PINE, NUT, UMBER, RAVEN, LAVENDER, LILAC, PLUM, NAVY, DUSK, SILVER, BLUSH, FAIR, CLAY, LEMON, BUTTER, GRAPHITE, JADE, MUSTARD] }
+const LK_SWAN: u32 = 228
+const LK_DOWNY: u32 = 229
+
+fn Kit.lk_boat_stuff(mut k: Kit) {
+    let paints = dyes()
+    for q in lk_mirrored() { let _ = k.lk_glow(paints[q.to_u64()].lerp(v3(0.50, 0.75, 0.75), 0.44), 0.10, 9) }
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(0.97, 0.99, 1.0), pitch: 7.5, ink: 14, edge: 8, line: 0.8, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.25, wash: v3(0.80, 0.80, 0.82), pitch: 7.0, ink: 11, edge: 11, line: 0.7, most: 0.42 })
+}
+
+fn lk_break(mut out: Vec<Tri>, t: Tri, deep: u64, tall: f32, now: f32, high_: f32) {
+    let ab = t.a.sub(t.b).len()
+    let bc = t.b.sub(t.c).len()
+    let ca = t.c.sub(t.a).len()
+    let top = max(ab, max(bc, ca))
+    let high = max(t.a.y, max(t.b.y, t.c.y)) - min(t.a.y, min(t.b.y, t.c.y))
+    if deep == 0 || top < 0.060 || (high < 0.020 && top < 0.20) {
+        let y = (t.a.y + t.b.y + t.c.y) / 3.0
+        if y < 0.0 || y > high_ { return }
+        let x = (t.a.x + t.b.x + t.c.x) / 3.0
+        if sin(y * 58.0 - now * TAU + 2.6 * noise2(x * 1.6, y * 2.2, 29)) > 1.30 - 1.15 * y { return }
+        let a = t.a.add(v3((0.006 + 0.050 * t.a.y) * sin(t.a.y * 36.0 + now * TAU + t.a.x), 0.0, 0.0))
+        let b = t.b.add(v3((0.006 + 0.050 * t.b.y) * sin(t.b.y * 36.0 + now * TAU + t.b.x), 0.0, 0.0))
+        let c = t.c.add(v3((0.006 + 0.050 * t.c.y) * sin(t.c.y * 36.0 + now * TAU + t.c.x), 0.0, 0.0))
+        out.push(Tri { a: v3(a.x, -a.y * tall, a.z), b: v3(b.x, -b.y * tall, b.z), c: v3(c.x, -c.y * tall, c.z), ..t })
+        return
+    }
+    if ab == top { let m = t.a.lerp(t.b, 0.5); lk_break(mut out, Tri { b: m, ..t }, deep - 1, tall, now, high_); lk_break(mut out, Tri { a: m, ..t }, deep - 1, tall, now, high_) }
+    else if bc == top { let m = t.b.lerp(t.c, 0.5); lk_break(mut out, Tri { c: m, ..t }, deep - 1, tall, now, high_); lk_break(mut out, Tri { b: m, ..t }, deep - 1, tall, now, high_) }
+    else { let m = t.c.lerp(t.a, 0.5); lk_break(mut out, Tri { a: m, ..t }, deep - 1, tall, now, high_); lk_break(mut out, Tri { c: m, ..t }, deep - 1, tall, now, high_) }
+}
+
+fn Kit.lk_in_water(mut k: Kit, from: u64, high: f32, tall: f32, t: f32) {
+    let looks = all_looks()
+    let paints = dyes()
+    let list = lk_mirrored()
+    let seen: Vec<(u32, u32, u32)> = []
+    let out: Vec<Tri> = []
+    let part = k.fresh()
+    let face = v3(0.0, 0.0, 1.0)
+    for i in from..k.tris.len() {
+        let q = k.tris[i]
+        if min(q.a.y, min(q.b.y, q.c.y)) > high || max(q.a.y, max(q.b.y, q.c.y)) < 0.0 { continue }
+        let mine: u32 = 0
+        for s in seen { if s.0 == q.look && s.1 == q.dye { mine = s.2; break } }
+        if mine == 0 {
+            let lk = if q.look >= LK_GRASS { k.own[(q.look - LK_GRASS).to_u64()] } else { looks[q.look.to_u64()] }
+            let own = color_of(lk, paints, q.dye, 0)
+            let best: f32 = 99.0
+            for j in 0..list.len() { let d = paints[list[j].to_u64()].sub(own).len(); if d < best { best = d; mine = LK_MIRROR + j.to_u32() } }
+            seen.push((q.look, q.dye, mine))
+        }
+        lk_break(mut out, Tri { na: face, nb: face, nc: face, part, look: mine, dye: 0, ..q }, 9, tall, t, high)
+    }
+    for q in out { k.tris.push(q) }
+    let _ = k.fresh()
+}
+
+fn Kit.lk_waterline(mut k: Kit, long: f32, wide: f32) {
+    for s in [1.0f32, -1.0] {
+        k.faint_mark([boat_at(mix(0.02, 0.985, f(i) / 24.0), lk_above(mix(0.02, 0.985, f(i) / 24.0), 0.0, true), s, long, wide).add(v3(0.022 * s, 0.006, 0.0)) for i in 0..25], 2.4, 1, 0.95)
+        k.faint_mark([boat_at(mix(0.06, 0.95, f(i) / 24.0), lk_above(mix(0.06, 0.95, f(i) / 24.0), 0.0, true), s, long, wide).add(v3(0.050 * s, -0.012, 0.0)) for i in 0..25], 1.2, 9, 0.8)
+    }
+}
+
+fn lk_oar_way(s: f32, sweep: f32, low: f32, reach_: f32, lock: V3) -> V3 {
+    let d = (low - lock.y) / reach_
+    let c = sqrt(max(1.0 - d * d, 0.0))
+    v3(s * cos(sweep) * c, d, sin(sweep) * c)
+}
+
+fn Kit.lk_oar(mut k: Kit, h: V3, l: V3, out_: f32, flat: bool, tip: u32) {
+    let way = l.sub(h).norm()
+    k.look = LK_WOOD
+    k.dye = 0
+    k.rod(h.go(way, -0.055), l.go(way, out_ - 0.27), 0.0165, 8)
+    k.rod(l.go(way, -0.035), l.go(way, 0.035), 0.026, 8)
+    k.look = GOLD
+    k.rod(l.add(v3(0.0, -0.055, 0.0)), l.add(v3(0.0, 0.0, 0.0)), 0.016, 6)
+    let across = way.cross(UP).norm()
+    let up = across.cross(way).norm()
+    let x = if flat { up } else { across }
+    let y = if flat { across } else { up }
+    let e = k.put(Xf { o: l.go(way, out_ - 0.155), x, y, z: way })
+    k.look = LK_WHITE
+    k.ball(V3 {}, v3(0.012, 0.056, 0.165), 14)
+    k.look = LK_ROOF
+    k.dye = tip
+    k.ball(v3(0.0, 0.0, 0.075), v3(0.014, 0.053, 0.092), 14)
+    k.dye = 0
+    k.at = e
+}
+
+fn lk_rowing(pull: f32, l: V3, r: V3, high: f32, beat: f32, look_: f32, face: Face) -> Pose {
+    let a = mix(0.50, -0.26, pull)
+    Pose {
+        hips: v3(0.0, high + 0.064 - HIPS, 0.0), hip_turn: v3(0.0, a * 0.55, 0.0), chest: v3(0.0, a * 0.50 + 0.03, 0.0), head: v3(look_, -a * 0.75, 0.0),
+        foot_l: v3(0.075, ANKLE, 0.330), foot_r: v3(-0.075, ANKLE, 0.330), tip: v2(0.25, 0.25), out_: v2(0.15, 0.15), knees: v3(0.10, 1.0, 0.40),
+        left: arm_so(l.x, l.y + 0.022, l.z - 0.055, v3(0.05, 0.05, 1.0), v3(0.0, -1.0, 0.05), 1), right: arm_so(r.x, r.y + 0.022, r.z - 0.055, v3(-0.05, 0.05, 1.0), v3(0.0, -1.0, 0.05), 1),
+        beat, face
+    }
+}
+const LK_STROKE: u64 = 16
+const LK_PIVOT: u64 = 11
+const LK_GAIN: f32 = 1.56
+fn lk_frac(a: f32) -> f32 { a - std.f32.floor(a) }
+
+fn Kit.lk_crossing(mut k: Kit, code: u64, stage: Stage) {
+    let turns = code >= 2 * LK_STROKE
+    let c = if turns { code - 2 * LK_STROKE } else { code % LK_STROKE }
+    let way = if turns { PI * 0.5 - PI * f(c + 1) / f(LK_PIVOT + 1) } else if code < LK_STROKE { PI * 0.5 } else { -PI * 0.5 }
+    let t = if turns { lk_frac(f(c) / f(LK_PIVOT) * 1.5 + 0.1) } else { f(c) / f(LK_STROKE) }
+    let long: f32 = 2.74
+    let wide: f32 = 1.04
+    let from = k.tris.len()
+    let e = k.put(turn_y(way + PI).then(turn_x(0.012 * sin(t * TAU))))
+    k.lk_hull(long, wide, LK_WHITE, 0, CORAL, true)
+    let lock = v3(0.492, 0.425, 0.43)
+    let out_: f32 = 0.98
+    let ways: [V3; 2] = [V3 {}; 2]
+    let lifts: [f32; 2] = [0.0; 2]
+    let pulls: [f32; 2] = [0.0; 2]
+    for i in 0..2 {
+        let s: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let u = if turns && i == 1 { lk_frac(1.45 - t) } else { t }
+        pulls[i] = step(0.0, 0.42, u) * (1.0 - step(0.48, 0.96, u))
+        lifts[i] = step(0.42, 0.52, u) * (1.0 - step(0.91, 1.0, u))
+        ways[i] = lk_oar_way(s, mix(-0.44, 0.50, pulls[i]), mix(-0.075, 0.18, lifts[i]), out_, v3(lock.x * s, lock.y, lock.z))
+    }
+    let rower = stage.folk[LK_ROWER.to_u64()]
+    let big = rower.body.tall / TALL
+    let seat = shift(0.0, 0.03, 0.10)
+    let inner: f32 = 0.415
+    let hl = v3(lock.x, lock.y, lock.z).go(ways[0], -inner)
+    let hr = v3(-lock.x, lock.y, lock.z).go(ways[1], -inner)
+    let glance = 0.42 * sin(way)
+    let q = k.person(rower, lk_rowing((pulls[0] + pulls[1]) * 0.5, hl.sub(seat.o).mul(1.0 / big), hr.sub(seat.o).mul(1.0 / big), 0.180 / big, t * TAU, glance, .Glad), seat)
+    k.lk_oar(gd_in_room(seat, rower, grip_at(q, 0)), lock, out_, lifts[0] > 0.5, CORAL)
+    k.lk_oar(gd_in_room(seat, rower, grip_at(q, 1)), v3(-lock.x, lock.y, lock.z), out_, lifts[1] > 0.5, CORAL)
+    k.somebody(stage, LK_EATER, Doing { glance: -0.40 * sin(way), ..sitting(.Eat, 0.250, 0.31, CORAL) }, lk_frac(t + 0.3), shift(0.0, 0.065, 1.0).then(turn_y(PI)))
+    k.beast(Doing { act: .Dog, dye: NUT, side: -1.0, high: 1.0, gait: 0.0 }, t, shift(0.0, 0.375, -0.80).then(turn_y(0.66 * sin(way))))
+    k.at = e
+    k.lk_in_water(from, 1.15, 0.86, t)
+    let e2 = k.put(turn_y(way + PI))
+    k.lk_waterline(long, wide)
+    if !turns {
+        for s in [1.0f32, -1.0] {
+            k.faint_mark(curve([v3(0.03 * s, 0.010, -1.36), v3(0.24 * s, 0.010, -1.10), v3(0.50 * s, 0.008, -0.62), v3(0.74 * s, 0.006, 0.05), v3(0.92 * s, 0.004, 0.75)], 4), 2.6, 1, 0.9)
+            k.faint_mark(curve([v3(0.10 * s, 0.006, -1.36), v3(0.36 * s, 0.006, -1.02), v3(0.62 * s, 0.004, -0.50), v3(0.84 * s, 0.002, 0.10)], 4), 1.2, 9, 0.8)
+            for n in 0..2 {
+                let age = lk_frac(t - 0.45) + f(n)
+                if age > 1.7 { continue }
+                let b = v3(lock.x * s, 0.0, lock.z).go(lk_oar_way(s, 0.50, 0.0, out_, v3(0.0, 0.0, 0.0)), out_ - 0.12)
+                let r = 0.060 + 0.105 * age
+                k.faint_mark([v3(b.x + r * sin(f(j) / 14.0 * TAU), 0.004, b.z + LK_GAIN * age + r * cos(f(j) / 14.0 * TAU)) for j in 0..15], 1.9 - 0.7 * age, 1, 0.95 - 0.45 * age)
+            }
+        }
+        for i in 0..5 { for m in [1.0f32, -1.0] {
+            let far = (f(i) + lk_frac(t + if m > 0.0 { 0.0 } else { 0.5 })) / 5.0
+            let l = 0.10 + 0.16 * sin(PI * min(far + 0.12, 1.0))
+            let z = 1.46 + 5.0 * LK_GAIN * 0.30 * far
+            let x = m * (0.10 + 0.52 * far)
+            k.faint_mark([v3(x + 0.012 * sin(f(j) * 1.5 + f(i)), 0.004, z + l * (f(j) / 3.0 - 1.0)) for j in 0..7], 2.2 - 1.2 * far, if (i + if m > 0.0 { 0 } else { 1 }) % 3 == 0 { 9 } else { 1 }, 0.95 - 0.60 * far)
+        } }
+    }
+    for i in 0..2 { if lifts[i] > 0.6 {
+        let s: f32 = if i == 0 { 1.0 } else { -1.0 }
+        for n in 0..3 {
+            let p = v3(lock.x * s, lock.y, lock.z).go(ways[i], out_ - 0.05 - 0.10 * f(n))
+            let y = p.y * lk_frac(0.8 * f(n) + t * 5.0)
+            k.touch([v3(p.x, y + 0.030, p.z), v3(p.x, y, p.z)], 2.8, 1, 1, 0.95)
+        }
+    } }
+    k.at = e2
+}
+
+fn Stage.lk_ferry(mut s: Stage, x0: f32, x1: f32, z: f32) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    let strokes = ((x1 - x0) / LK_GAIN + 0.5).to_u64()
+    let n = strokes * LK_STROKE * 2
+    for leg in 0..2 {
+        for b in 0..n {
+            let u = f(b) / f(n)
+            let g = u + 0.018 * sin(u * TAU * f(strokes) - 0.6) + 0.018 * sin(0.6)
+            let x = if leg == 0 { mix(x0, x1, g) } else { mix(x1, x0, g) }
+            track.push(Beat { cel: plan(mut shots, Shot { who: LKP_ROW.to_u32(), part: 1, t: f((b / 2) % LK_STROKE + leg * LK_STROKE) / 256.0 }), at: v3(x, 0.0, z) })
+        }
+        for c in 0..LK_PIVOT { for q in 0..4 {
+            let i = if leg == 0 { c } else { LK_PIVOT - 1 - c }
+            track.push(Beat { cel: plan(mut shots, Shot { who: LKP_ROW.to_u32(), part: 1, t: f(2 * LK_STROKE + i) / 256.0 }), at: v3(if leg == 0 { x1 } else { x0 }, 0.0, z) })
+        } }
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 150.0, airy: true })
+}
+
+fn Kit.lk_lovers(mut k: Kit, t: f32, stage: Stage) {
+    let b = sin(t * TAU)
+    let from = k.tris.len()
+    let way = PI * 0.5 - 0.40
+    let e = k.put(turn_y(way + PI).then(turn_z(0.018 * b)))
+    k.lk_hull(2.66, 1.06, LK_WHITE, 0, PETROL, true)
+    let lock = v3(0.500, 0.425, 0.43)
+    for s in [1.0f32, -1.0] {
+        let l = v3(lock.x * s, lock.y, lock.z)
+        k.lk_oar(l.go(lk_oar_way(s, 0.95, -0.06, 1.0, l), -0.42), l, 1.0, false, PETROL)
+    }
+    let poet = stage.folk[LK_POET.to_u64()]
+    let at = shift(0.0, 0.03, 0.10)
+    let big = poet.body.tall / TALL
+    let p = seated(t, 0.180 / big)
+    let o = p.hips.y
+    let up = step(0.05, 0.40, t) * (1.0 - step(0.62, 0.98, t))
+    let pose = Pose { face: .Sing, chest: v3(-0.05, -0.02 - 0.05 * up, 0.0), head: v3(0.80, -0.08 - 0.06 * up, 0.05 * b),
+        foot_l: v3(0.075, ANKLE, 0.33), foot_r: v3(-0.075, ANKLE, 0.31),
+        right: arm_so(-0.105, 0.690 + o, 0.205, v3(0.30, 0.35, 0.85), v3(0.5, 0.8, -0.3), 0), left: arm_so(mix(0.090, 0.270, up), mix(0.720, 0.930, up) + o, mix(0.130, 0.170, up), v3(mix(-0.9, 0.5, up), 0.45, mix(0.2, 0.6, up)), v3(-0.2, mix(0.0, 0.9, up), mix(-1.0, 0.2, up)), 0), ..p }
+    let q = k.person(poet, pose, at)
+    let h = gd_in_room(at, poet, grip_at(q, 1))
+    let r = k.put(shift(h.x + 0.05, h.y + 0.045, h.z + 0.015).then(turn_x(-0.70)).then(turn_y(PI)))
+    k.open_book(0.25, 0.17, CORAL)
+    k.at = r
+    let muse = stage.folk[LK_LISTENER.to_u64()]
+    let sit = shift(0.0, 0.065, 0.99).then(turn_y(PI))
+    let tall = muse.body.tall / TALL
+    let m = seated(t, 0.250 / tall)
+    let u = m.hips.y
+    let hers = Pose { face: .Glad, hip_turn: v3(0.0, -0.16, 0.0), chest: v3(0.0, -0.02, 0.04), head: v3(-0.30, 0.02, 0.14 + 0.05 * b),
+        right: arm_so(-0.120, 0.720 + u, 0.150, v3(0.25, 0.75, 0.55), v3(0.5, 0.0, 0.8), 1), left: arm_so(0.060, 0.380 + u, 0.170, v3(-0.6, -0.2, 0.7), v3(0.0, -1.0, 0.1), 0), ..m }
+    let g = k.person(muse, hers, sit)
+    let c = gd_in_room(sit, muse, grip_at(g, 1))
+    k.sunshade(c, v3(0.02 + 0.02 * b, 1.60, 0.62), 0.66, CORAL, WHITE)
+    k.at = e
+    k.dye = 0
+    k.lk_in_water(from, 0.66, 1.0, t)
+    let e2 = k.put(turn_y(way + PI))
+    k.lk_waterline(2.66, 1.06)
+    k.lk_rings(v3(0.0, 0.0, 0.0), 0.95, 1.75, t)
+    k.at = e2
+}
+
+fn Kit.lk_rings(mut k: Kit, c: V3, x: f32, z: f32, t: f32) {
+    for i in 0..2 {
+        let far = (f(i) + t) * 0.5
+        let w = 1.0 + 0.55 * far
+        for q in 0..4 {
+            let a = (if q < 2 { 0.0 } else { PI }) + [-0.86f32, 0.10, -0.62, 0.30][q] + 0.16 * f(i)
+            k.faint_mark([v3(c.x + x * w * sin(a + 0.09 * f(j)), 0.004, c.z + z * w * cos(a + 0.09 * f(j))) for j in 0..8], 1.8 - 0.8 * far, if (q + i) % 3 == 0 { 9 } else { 1 }, 0.85 * sin(PI * min(far + 0.15, 1.0)))
+        }
+    }
+}
+
+fn Kit.lk_echo(mut k: Kit, t: f32, stage: Stage) {
+    let b = sin(t * TAU)
+    let place = v3(8.72, 0.0, -7.20)
+    let from = k.tris.len()
+    let way: f32 = -1.10
+    let e = k.put(shift(place.x, 0.0, place.z).then(turn_y(way + PI)).then(turn_z(0.016 * b)))
+    k.lk_hull(2.40, 1.06, LK_ENAMEL, 0, WHITE, true)
+    let lock = v3(0.500, 0.425, -0.24)
+    let dad = stage.folk[LK_FATHER.to_u64()]
+    let sit = shift(0.0, 0.03, 0.09).then(turn_y(PI))
+    let big = dad.body.tall / TALL
+    let hands: [V3; 2] = [V3 {}; 2]
+    for i in 0..2 { let s: f32 = if i == 0 { -1.0 } else { 1.0 }; let l = v3(lock.x * s, lock.y, lock.z); hands[i] = l.go(lk_oar_way(s, -0.10, 0.12 + 0.02 * b, 0.94, l), -0.415) }
+    let back = lk_undo(sit)
+    let hl = back.point(hands[0]).mul(1.0 / big)
+    let hr = back.point(hands[1]).mul(1.0 / big)
+    let q = k.person(dad, Pose { head: v3(0.10 + 0.10 * b, -0.10, 0.06), ..lk_rowing(0.55, hl, hr, 0.175 / big, t * TAU, 0.0, .Laugh) }, sit)
+    k.lk_oar(gd_in_room(sit, dad, grip_at(q, 0)), v3(-lock.x, lock.y, lock.z), 0.94, true, CORAL)
+    k.lk_oar(gd_in_room(sit, dad, grip_at(q, 1)), v3(lock.x, lock.y, lock.z), 0.94, true, CORAL)
+    let boy_ = stage.folk[LK_ECHOER.to_u64()]
+    let call = step(0.05, 0.16, t) * (1.0 - step(0.52, 0.62, t))
+    let bow = shift(0.02, 0.238, -0.80).then(turn_y(PI + 0.10))
+    let cry = Pose { face: if call > 0.5 { .Sing } else { .Wow }, chest: v3(0.0, -0.02 - 0.06 * call, 0.0), head: v3(0.10 * (1.0 - call), -0.20, 0.10 * (1.0 - call)),
+        left: arm_so(mix(0.150, 0.085, call), mix(0.80, 0.885, call), mix(0.12, 0.185, call), v3(-0.15, 0.9, 0.35), v3(-0.9, 0.0, 0.3), 2), right: arm_so(mix(-0.150, -0.085, call), mix(0.80, 0.885, call), mix(0.12, 0.185, call), v3(0.15, 0.9, 0.35), v3(0.9, 0.0, 0.3), 2), ..kneeling(t) }
+    let _ = k.person(boy_, cry, bow)
+    let sis = stage.folk[LK_TRAILER.to_u64()]
+    let aft = shift(-0.06, 0.300, 0.80).then(turn_y(-PI * 0.5 - 0.30))
+    let g = k.person(sis, Pose { face: .Glad, hip_turn: v3(0.0, 0.10, 0.0), chest: v3(0.0, 0.16, 0.10), head: v3(-0.12, -0.24 + 0.04 * b, 0.12),
+        left: arm_so(0.120, 0.430, 0.200, v3(-0.7, -0.1, 0.5), v3(0.0, -1.0, 0.0), 0), right: arm_so(-0.150, 0.500, 0.270, v3(0.1, -0.20, 0.9), v3(0.3, -0.9, 0.0), 1), ..kneeling(t) }, aft)
+    let h = gd_in_room(aft, sis, grip_at(g, 1))
+    let tip = v3(-0.92, 0.0, 0.74 + 0.05 * b)
+    let twig = curve([h.add(v3(0.06, 0.04, 0.0)), h, h.lerp(tip, 0.5).add(v3(-0.05, 0.08, 0.0)), tip], 5)
+    k.look = LK_LEAF + 4
+    k.tube(twig, [0.0125, 0.012, 0.012, 0.011, 0.011, 0.010, 0.010, 0.009, 0.009, 0.008, 0.008, 0.008, 0.008, 0.007, 0.007, 0.007], 5)
+    k.look = LK_BLADE
+    for i in 3..15 { let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }; let d = twig[i].sub(twig[i - 1]).norm(); k.dye = [0u32, MEADOW, SAGE][i % 3]; k.leaf(twig[i], d.add(v3(0.5 * s, 0.25, 0.5 * s)).norm(), v3(-0.5, 0.6, 0.5).norm(), 0.115, 0.038) }
+    k.dye = 0
+    k.at = e
+    k.lk_in_water(from, 0.66, 1.0, t)
+    let e2 = k.put(shift(place.x, 0.0, place.z).then(turn_y(way + PI)))
+    k.lk_waterline(2.40, 1.06)
+    k.lk_rings(v3(0.0, 0.0, 0.0), 0.92, 1.62, t)
+    for m in [1.0f32, -1.0] { k.faint_mark([v3(-0.92 + m * 0.10 * f(j) / 4.0, 0.006, 0.74 + 0.34 * f(j) / 4.0) for j in 0..5], 1.8, 1, 0.9) }
+    k.at = e2
+}
+
+fn lk_undo(m: Xf) -> Xf {
+    let x = v3(m.x.x, m.y.x, m.z.x)
+    let y = v3(m.x.y, m.y.y, m.z.y)
+    let z = v3(m.x.z, m.y.z, m.z.z)
+    Xf { o: v3(-m.o.dot(m.x), -m.o.dot(m.y), -m.o.dot(m.z)), x, y, z }
+}
+
+fn Kit.lk_float(mut k: Kit, from: u64) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        k.tris[i] = Tri { a: v3(t.a.x, max(t.a.y, 0.0), t.a.z), b: v3(t.b.x, max(t.b.y, 0.0), t.b.z), c: v3(t.c.x, max(t.c.y, 0.0), t.c.z), ..t }
+    }
+}
+fn lk_slender(g: f32) -> f32 { through([v2(0.0, 0.105), v2(0.14, 0.074), v2(0.32, 0.053), v2(0.60, 0.043), v2(1.0, 0.042)], g) }
+
+fn lk_swan(nod: f32) -> Kit {
+    let k = Kit.new(11)
+    k.look = LK_SWAN
+    k.loose = true
+    let neck_ = curve([v3(0.0, 0.16, 0.24), v3(0.0, 0.26, 0.41), v3(0.0, 0.42, 0.475), v3(0.0, 0.58, 0.435 + 0.01 * nod), v3(0.0, 0.73, 0.350 + 0.02 * nod), v3(0.0, 0.87, 0.315 + 0.03 * nod), v3(0.0, 0.965, 0.365 + 0.04 * nod), v3(0.0, 0.985, 0.445 + 0.05 * nod)], 3)
+    let m = neck_.len() - 1
+    k.carve(v3(-0.34, -0.04, -0.74), v3(0.34, 1.12, 0.70), 0.0205, { p =>
+        let q = v3(abs(p.x), p.y, p.z)
+        let body = egg(p, v3(0.0, 0.085, -0.04), v3(0.205, 0.185, 0.43))
+        let tail = cap(p, v3(0.0, 0.16, -0.36), v3(0.0, 0.27, -0.66), 0.085, 0.012)
+        let breast = egg(p, v3(0.0, 0.14, 0.25), v3(0.145, 0.165, 0.18))
+        let w1 = egg(turn_x(-0.30).dir(q.sub(v3(0.165, 0.30, -0.14))), V3 {}, v3(0.050, 0.170, 0.350))
+        let w2 = cap(q, v3(0.150, 0.36, -0.20), v3(0.085, 0.555, -0.50), 0.085, 0.022)
+        let w3 = cap(q, v3(0.165, 0.28, -0.28), v3(0.095, 0.400, -0.66), 0.075, 0.018)
+        let neck: f32 = 9.0
+        for i in 0..m { let g0 = f(i) / f(m); let g1 = f(i + 1) / f(m); neck = blend(neck, cap(p, neck_[i], neck_[i + 1], lk_slender(g0), lk_slender(g1)), 0.012) }
+        let head = egg(p, v3(0.0, 0.975, 0.445 + 0.05 * nod), v3(0.050, 0.050, 0.080))
+        max(blend(blend(blend(body, tail, 0.08), breast, 0.08), blend(blend(blend(w1, w2, 0.06), w3, 0.04), blend(neck, head, 0.03), 0.02), 0.03), -p.y - 0.012)
+    })
+    for s in [1.0f32, -1.0] { for i in 0..5 {
+        let q = f(i) / 4.0
+        k.touch(curve([v3((0.218 - 0.02 * q) * s, 0.235 + 0.10 * q, 0.10 - 0.20 * q), v3((0.226 - 0.03 * q) * s, 0.270 + 0.12 * q, -0.14 - 0.12 * q), v3((0.160 - 0.02 * q) * s, 0.350 + 0.15 * q, -0.44 - 0.04 * q)], 4), 1.5, 14, 0, 0.75)
+    } }
+    k.look = PETAL
+    k.dye = ORANGE
+    let h = v3(0.0, 0.965, 0.445 + 0.05 * nod)
+    k.tube([h.add(v3(0.0, 0.004, 0.055)), h.add(v3(0.0, -0.022, 0.115)), h.add(v3(0.0, -0.052, 0.180))], [0.034, 0.026, 0.009], 8)
+    k.look = LK_ENAMEL
+    k.dye = RAVEN
+    k.ball(h.add(v3(0.0, 0.026, 0.070)), v3(0.022, 0.022, 0.024), 8)
+    for s in [1.0f32, -1.0] { k.ball(h.add(v3(0.042 * s, 0.014, 0.034)), v3(0.012, 0.014, 0.014), 7) }
+    k.dye = 0
+    k
+}
+
+fn Kit.lk_cygnet(mut k: Kit, s: f32, nod: f32) {
+    let e = k.put(scale(s, s, s))
+    k.look = LK_DOWNY
+    k.dye = 0
+    k.carve(v3(-0.34, -0.03, -0.62), v3(0.34, 0.86, 0.60), 0.040, { p =>
+        let body = egg(p, v3(0.0, 0.13, -0.06), v3(0.25, 0.23, 0.40))
+        let tail = cap(p, v3(0.0, 0.20, -0.36), v3(0.0, 0.31, -0.52), 0.08, 0.02)
+        let neck = blend(cap(p, v3(0.0, 0.22, 0.20), v3(0.0, 0.46, 0.27 + 0.03 * nod), 0.12, 0.085), cap(p, v3(0.0, 0.46, 0.27 + 0.03 * nod), v3(0.0, 0.62, 0.25 + 0.05 * nod), 0.085, 0.085), 0.06)
+        let head = egg(p, v3(0.0, 0.68, 0.29 + 0.05 * nod), v3(0.115, 0.110, 0.130))
+        max(blend(blend(body, tail, 0.08), blend(neck, head, 0.05), 0.06), -p.y - 0.01)
+    })
+    let h = v3(0.0, 0.68, 0.29 + 0.05 * nod)
+    k.look = LK_ENAMEL
+    k.dye = GRAPHITE
+    k.tube([h.add(v3(0.0, -0.020, 0.105)), h.add(v3(0.0, -0.045, 0.185)), h.add(v3(0.0, -0.060, 0.235))], [0.052, 0.042, 0.018], 7)
+    k.dye = RAVEN
+    for m in [1.0f32, -1.0] { k.ball(h.add(v3(0.094 * m, 0.026, 0.070)), v3(0.022, 0.026, 0.024), 7) }
+    k.dye = 0
+    k.at = e
+}
+
+fn Kit.lk_swans(mut k: Kit, code: u64) {
+    let child = code >= 128
+    let c = code % 128
+    let way = f(c / 4) / 16.0 * TAU
+    let t = f(c % 4) / 4.0
+    let nod = sin(t * TAU)
+    let from = k.tris.len()
+    let e = k.put(turn_y(way).then(shift(0.0, 0.006 * nod, 0.0)))
+    let s: f32 = if child { 0.42 } else { 0.94 }
+    if child { k.lk_cygnet(s, nod) }
+    else {
+        let all = lk_swan(nod)
+        let w = k.put(scale(s, s, s))
+        k.stamp_all(all)
+        k.at = w
+        let g = k.put(shift(0.0, 0.265 * s, -0.09).then(turn_y(0.50)))
+        k.lk_cygnet(0.35, 0.5 - nod)
+        k.at = g
+    }
+    k.at = e
+    k.lk_float(from)
+    k.lk_in_water(from, 1.2 * s, 0.92, t)
+    let g = k.put(turn_y(way))
+    for m in [1.0f32, -1.0] {
+        k.faint_mark(curve([v3(0.03 * m, 0.008, 0.46 * s), v3(0.17 * m * s, 0.008, 0.36 * s), v3(0.29 * m * s, 0.006, 0.02), v3(0.40 * m * s, 0.004, -0.50 * s), v3((0.50 + 0.03 * nod) * m * s, 0.004, -1.00 * s)], 4), if child { 1.6 } else { 2.2 }, 1, 0.9)
+        k.faint_mark(curve([v3(0.12 * m * s, 0.004, 0.47 * s), v3(0.30 * m * s, 0.004, 0.18 * s), v3(0.46 * m * s, 0.002, -0.34 * s)], 4), 1.1, 9, 0.75)
+    }
+    if !child { for i in 0..3 { let far = (f(i) + t) / 3.0; for m in [1.0f32, -1.0] { k.faint_mark([v3(m * (0.08 + 0.26 * far) * s, 0.004, (-0.62 - 0.75 * far - 0.055 * f(j)) * s) for j in 0..5], 1.7 - 0.8 * far, 1, 0.9 - 0.6 * far) } } }
+    k.at = g
+}
+
+fn Stage.lk_family(mut s: Stage, x0: f32, x1: f32, far: f32, near: f32, pace: f32, gaps: [f32]) {
+    let r = (near - far) * 0.5
+    let run = x1 - x0
+    let bend = PI * r
+    let all = 2.0 * (run + bend)
+    let n = (all / pace + 0.5).to_u64()
+    for i in 0..gaps.len() {
+        let shots: Vec<Shot> = []
+        let track: Vec<Beat> = []
+        for b in 0..n {
+            let q = lk_frac(f(b) / f(n) - gaps[i] / all) * all
+            let turn: f32 = PI * 0.5
+            let at = v3(x0 + q, 0.0, far)
+            if q > 2.0 * run + bend { let a = (q - 2.0 * run - bend) / r; turn = -PI * 0.5 - a; at = v3(x0 - sin(a) * r, 0.0, (far + near) * 0.5 + cos(a) * r) }
+            else if q > run + bend { turn = -PI * 0.5; at = v3(x1 - (q - run - bend), 0.0, near) }
+            else if q > run { let a = (q - run) / r; turn = PI * 0.5 - a; at = v3(x1 + sin(a) * r, 0.0, (far + near) * 0.5 - cos(a) * r) }
+            let way = (lk_frac(turn / TAU + 1.0) * 16.0 + 0.5).to_u64() % 16
+            let straight = way == 4 || way == 12
+            let code = way * 4 + if straight { (b / 6 + i) % 4 } else { 0 } + if i > 0 { 128 } else { 0 }
+            track.push(Beat { cel: plan(mut shots, Shot { who: LKP_SWAN.to_u32(), part: 1, t: f(code) / 256.0 }), at })
+        }
+        s.actors.push(Actor { shots, track, fixed: false, ppm: 190.0, airy: true })
+    }
+}
+
+fn Kit.lk_scallop(mut k: Kit, m: Xf, s: f32, dye: u32) {
+    let e = k.put(m.then(scale(s, s, s)))
+    k.look = LK_PETAL
+    k.dye = dye
+    k.sheet(44, 7, { u, v => lk_fan(1.0 - u, v).mul(1.0).add(v3(0.0, 0.0, 0.10)) })
+    k.sheet(44, 7, { u, v => let p = lk_fan(u, v); v3(p.x, p.y, -p.z - 0.03) })
+    k.dye = 0
+    for i in 1..8 { let u = f(i) / 8.0; k.touch([v3(lk_fan(u, 0.16 + 0.76 * f(j) / 5.0).x, lk_fan(u, 0.16 + 0.76 * f(j) / 5.0).y, -lk_fan(u, 0.16 + 0.76 * f(j) / 5.0).z - 0.012) for j in 0..6], 1.6, 12, 3, 0.85) }
+    k.at = e
+}
+
+fn Kit.lk_drifter(mut k: Kit, t: f32, stage: Stage) {
+    let b = sin(t * TAU)
+    let c = lk_afloat(1.80, 0.575)
+    let from = k.tris.len()
+    let e = k.put(shift(c.x, 0.004 * b, c.z).then(turn_y(0.10)).then(turn_x(0.05 * b)))
+    let up = v3(0.0, 1.0, 0.30)
+    let line = [v3(-0.30, 0.060, 0.0), v3(-0.16, 0.045, 0.0), v3(0.02, 0.040, 0.0), v3(0.18, 0.030, 0.0), v3(0.36, 0.022, 0.02), v3(0.56, 0.024, 0.05 + 0.03 * b), v3(0.76, 0.020, 0.02 + 0.07 * b)]
+    k.lk_sleek_body(line, 1.12, up, NUT, 0)
+    for s in [1.0f32, -1.0] { let g = 0.030 * b * s; k.lk_paw(v3(0.22, 0.060, 0.055 * s), v3(0.33, 0.135 + g, 0.075 * s), v3(0.375 + g, 0.215 + g, 0.075 * s), v3(-0.75, 0.55, 0.35), 1.05, NUT, true) }
+    let knock = if t < 0.60 { max(sin(t / 0.60 * TAU * 3.0), 0.0) } else { 0.0 }
+    k.lk_scallop(shift(0.030, 0.112, 0.055).then(turn_z(-0.16)).then(turn_x(-0.30)), 0.285, LILAC)
+    k.lk_paw(v3(-0.185, 0.115, 0.085), v3(-0.130, 0.165, 0.165), v3(-0.045, 0.165, 0.120), v3(0.9, -0.2, -0.3), 1.0, NUT, false)
+    let hit = v3(-0.045, 0.325 + 0.085 * knock, 0.030)
+    k.lk_paw(v3(-0.190, 0.120, -0.040), v3(-0.165, 0.270 + 0.05 * knock, -0.030), hit, v3(0.4, -0.9, 0.2), 1.0, NUT, false)
+    k.look = ROCK
+    k.dye = DUSK
+    k.ball(hit.add(v3(0.060, -0.004, 0.020)), v3(0.052, 0.036, 0.040), 11)
+    k.dye = 0
+    k.lk_put_head(stage.folk[LK_DRIFTER.to_u64()].head, v3(-0.385, 0.185 + 0.006 * b, 0.030), v3(0.52, 0.10, 0.84), v3(-0.30, 0.95, 0.0), 0.56, if t > 0.70 && t < 0.88 { 2 } else { 0 }, if t > 0.62 { 1 } else { 0 })
+    k.at = e
+    k.lk_float(from)
+    k.lk_in_water(from, 0.6, 0.90, t)
+    k.lk_rings(v3(c.x + 0.05, 0.0, c.z), 0.72, 0.30, t)
+}
+
+fn Stage.lk_adrift(mut s: Stage, i: u32, at: V3, sway: V3, cels: u64, hold: u64, loops: u64) {
+    let shots = [Shot { who: i, part: 1, t: f(q) / f(cels) } for q in 0..cels]
+    let track: Vec<Beat> = []
+    let n = cels * hold * loops
+    for b in 0..n { track.push(Beat { cel: (b / hold % cels).to_u32(), at: at.go(sway, sin(f(b) / f(n) * TAU)) }) }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 130.0, airy: true, bright: true })
+}
+
+fn Stage.lk_water_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(hatted(collared(granny(3, CORAL, WHITE), 2, WHITE), .Straw, CREAM, PETROL))
+    let _ = s.dress(hatted(collared(grandpa(5, CREAM, PETROL), 1, WHITE), .Straw, CREAM, CORAL))
+    let _ = s.dress(hatted(collared(haired(gentleman(9, WHITE, PETROL, CREAM), .Tousled, CHESTNUT), 1, CORAL), .Straw, CREAM, PETROL))
+    let _ = s.dress(hatted(lady(8, WHITE, LILAC), .Ribbon, LILAC, LILAC))
+    let _ = s.dress(collared(workman(8, CORAL, NAVY, NAVY), 1, NAVY))
+    let _ = s.dress(hatted(boy(3, WHITE, PETROL), .Straw, CREAM, CORAL))
+    let _ = s.dress(skinned(girl(6, BUTTER, CORAL), HONEY))
+    s.lk_ferry(-1.50, 3.18, -3.55)
+    s.lk_adrift(LKP_LOVERS.to_u32(), lk_afloat(-0.24, 2.34), v3(0.42, 0.0, 0.10), 12, 5, 6)
+    s.part(LKP_ECHO.to_u32(), v3(8.72, 0.4, -7.20), 12, 5, FINER)
+    s.lk_family(-0.45, 3.80, -1.93, -1.61, 0.0215, [0.0, 0.90, 1.30, 1.74])
+    s.part(LKP_DRIFT.to_u32(), lk_afloat(1.80, 0.575), 14, 3, 220.0)
+}

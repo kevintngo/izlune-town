@@ -1,0 +1,450 @@
+namespace town
+
+const GD_DEN: f32 = -4.22
+const GD_DEEP: f32 = -2.50
+const GD_SHALLOW: f32 = -1.45
+const GD_MID: V2 = V2 { x: 1.72, y: -3.18 }
+const GD_WIDE: V2 = V2 { x: 1.82, y: 1.46 }
+const GD_NOOK: V2 = V2 { x: -2.35, y: -3.80 }
+const GD_NOOK_R: V2 = V2 { x: 0.84, y: 0.80 }
+const GD_PASS: f32 = -3.34
+
+fn gd_round(c: V2, r: V2, s: f32, n: u64) -> Vec<V2> {
+    let a0 = std.f32.asin((GD_DEN - c.y) / (r.y * s))
+    let out: Vec<V2> = []
+    for i in 0..n + 1 { let a = mix(a0, PI - a0, f(i) / f(n)); out.push(v2(c.x + r.x * s * cos(a), c.y + r.y * s * sin(a))) }
+    out
+}
+fn gd_bulge(y: f32) -> f32 { let q = (y - GD_MID.y) / GD_WIDE.y; GD_MID.x - GD_WIDE.x * sqrt(max(1.0 - q * q, 0.0)) }
+
+fn gd_parlor_line() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for p in gd_round(GD_MID, GD_WIDE, 1.0, 56) { if p.x > GD_MID.x - 1.0 || p.y > GD_PASS + 0.02 { out.push(p) } }
+    out.push(v2(gd_bulge(GD_PASS), GD_PASS))
+    out
+}
+const GD_NEST: V2 = V2 { x: -0.74, y: -2.42 }
+const GD_NEST_R: V2 = V2 { x: 0.60, y: 0.55 }
+const GD_NEST_FLOOR: f32 = -2.76
+const GD_NEST_DEEP: f32 = -0.95
+const GD_HATCH: V2 = V2 { x: -1.10, y: -0.84 }
+fn gd_pass_end() -> f32 { let q = (GD_PASS - GD_NOOK.y) / GD_NOOK_R.y; GD_NOOK.x + GD_NOOK_R.x * sqrt(1.0 - q * q) }
+fn gd_ceiling(x: f32) -> f32 { let a = gd_bulge(GD_PASS); GD_PASS + 0.045 * sin(PI * (a - x) / (a - gd_pass_end())) }
+
+fn gd_pass_line() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..4 { let x = mix(gd_bulge(GD_PASS), GD_HATCH.y, f(i) / 3.0); out.push(v2(x, gd_ceiling(x))) }
+    out
+}
+
+fn gd_cellar_line() -> Vec<V2> {
+    let end = gd_pass_end()
+    let out: Vec<V2> = []
+    for i in 0..5 { let x = mix(GD_HATCH.x, end, f(i) / 4.0); out.push(v2(x, gd_ceiling(x))) }
+    for p in gd_round(GD_NOOK, GD_NOOK_R, 1.0, 34) { if p.x < end - 0.02 { out.push(p) } else { if p.y > GD_PASS + 0.02 && p.x < end { out.push(p) } } }
+    out
+}
+
+fn gd_nest_line() -> Vec<V2> {
+    let out: Vec<V2> = [v2(GD_HATCH.y, GD_NEST_FLOOR)]
+    let a0 = std.f32.asin((GD_NEST_FLOOR - GD_NEST.y) / GD_NEST_R.y)
+    for i in 0..33 { let a = mix(a0, PI - a0, f(i) / 32.0); out.push(v2(GD_NEST.x + GD_NEST_R.x * cos(a), GD_NEST.y + GD_NEST_R.y * sin(a))) }
+    out.push(v2(GD_HATCH.x, GD_NEST_FLOOR))
+    out
+}
+
+fn gd_den_hole() -> Vec<V2> {
+    let out = gd_parlor_line()
+    let more = gd_pass_line()
+    for i in 1..more.len() { out.push(more[i]) }
+    for p in gd_nest_line() { out.push(p) }
+    for p in gd_cellar_line() { out.push(p) }
+    out
+}
+
+fn Kit.gd_bent(mut k: Kit, line: [V2], z0: f32, z1: f32, look: u32, dye: u32) {
+    let n = line.len()
+    let run: Vec<f32> = [0.0]
+    for i in 1..n { run.push(run[i - 1] + line[i].sub(line[i - 1]).len()) }
+    let deep = umax((abs(z1 - z0) / 0.4).to_u64(), 2)
+    k.skin(n - 1, deep, { _, _ => (look, dye) }, { u, v => v2(mix(z0, z1, v), run[(u * f(n - 1) + 0.5).to_u64()]) }, { u, v => let p = line[(u * f(n - 1) + 0.5).to_u64()]; v3(p.x, p.y, mix(z0, z1, v)) })
+}
+struct GdRoot { line: Vec<V3>, prof: Vec<V2>, kind: u64 }
+
+fn gd_roots() -> Vec<GdRoot> {
+    [
+        GdRoot { kind: 0, line: curve([v3(-2.35, -1.20, 0.0), v3(-2.36, -2.00, 0.0), v3(-2.33, -2.80, 0.0), v3(-2.35, -3.30, 0.0), v3(-2.30, -3.62, 0.0), v3(-2.04, -3.74, -0.10)], 6), prof: [v2(0.0, 0.40), v2(0.20, 0.405), v2(0.45, 0.350), v2(0.60, 0.275), v2(0.70, 0.195), v2(0.77, 0.110), v2(0.82, 0.050), v2(0.90, 0.030), v2(1.0, 0.012)] },
+        GdRoot { kind: 1, line: curve([v3(-4.10, -1.20, 0.0), v3(-4.12, -1.75, 0.0), v3(-4.12, -2.20, 0.0), v3(-4.10, -2.65, 0.0), v3(-4.00, -3.10, 0.0), v3(-4.06, -3.62, 0.0)], 6), prof: [v2(0.0, 0.15), v2(0.14, 0.17), v2(0.22, 0.27), v2(0.30, 0.38), v2(0.40, 0.435), v2(0.50, 0.38), v2(0.57, 0.24), v2(0.63, 0.11), v2(0.72, 0.050), v2(1.0, 0.010)] },
+        GdRoot { kind: 2, line: curve([v3(-3.24, -1.20, 0.0), v3(-3.22, -1.60, 0.0), v3(-3.22, -2.00, 0.0), v3(-3.20, -2.35, 0.0), v3(-3.26, -2.65, 0.0), v3(-3.20, -2.96, 0.0)], 6), prof: [v2(0.0, 0.10), v2(0.12, 0.12), v2(0.22, 0.22), v2(0.34, 0.295), v2(0.44, 0.305), v2(0.54, 0.255), v2(0.63, 0.145), v2(0.70, 0.065), v2(0.80, 0.030), v2(1.0, 0.008)] },
+        GdRoot { kind: 3, line: curve([v3(4.20, -1.20, 0.0), v3(4.20, -1.60, 0.0), v3(4.20, -2.00, 0.0), v3(4.20, -2.40, 0.0), v3(4.20, -2.80, 0.0)], 6), prof: [v2(0.0, 0.10), v2(0.18, 0.115), v2(0.32, 0.20), v2(0.46, 0.36), v2(0.60, 0.455), v2(0.74, 0.44), v2(0.86, 0.33), v2(0.94, 0.19), v2(1.0, 0.07)] },
+    ]
+}
+
+fn GdRoot.bed(r: GdRoot) -> Vec<V2> {
+    let out: Vec<V2> = []
+    let n: u64 = 24
+    for i in 0..n { let t = 0.12 + 0.70 * f(i) / f(n - 1); let c = through3(r.line, t); out.push(v2(c.x - max(through(r.prof, t) * 0.80, 0.004), c.y)) }
+    for i in 0..n { let t = 0.82 - 0.70 * f(i) / f(n - 1); let c = through3(r.line, t); out.push(v2(c.x + max(through(r.prof, t) * 0.80, 0.004), c.y)) }
+    out
+}
+
+fn GdRoot.at(r: GdRoot, a: f32, v: f32, seed: u32) -> V3 {
+    let c = through3(r.line, v)
+    let w = through(r.prof, v)
+    let e = w * (1.0 + 0.022 * sin(a * 3.0 + v * 9.0) + 0.030 * noise2(v * 34.0, 2.0, seed) * step(0.02, 0.10, w))
+    v3(c.x + e * sin(a), c.y, c.z + e * cos(a) * 0.82)
+}
+
+fn GdRoot.dye(r: GdRoot, a: f32, v: f32) -> u32 {
+    match r.kind {
+        0 => 0
+        1 => WINE
+        2 => if v > 0.5584 { IVORY } else { RUBY }
+        _ => if v < 0.17 { SAGE } else { AMBER }
+    }
+}
+
+fn Kit.gd_root(mut k: Kit, r: GdRoot, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    let skin = k.gd(if r.kind == 0 { GD_ORANGE } else { GD_SKIN })
+    k.skin(26, 60, { u, v => (skin, r.dye(u * TAU, v)) }, { u, v => v2(u * 1.6, v * 2.6) }, { u, v => r.at(u * TAU, v, seed) })
+    let ink: u32 = if r.kind == 1 { 10 } else if r.kind == 2 { 10 } else { 7 }
+    if r.kind == 3 {
+        for i in 0..9 { let a = -1.25 + 0.31 * f(i); k.touch([r.at(a, mix(0.20, 0.97, f(q) / 9.0), seed).add(v3(0.0, 0.0, 0.004)) for q in 0..10], 2.0, 7, 2, 0.75) }
+    } else {
+        for i in 0..if r.kind == 0 { 34u64 } else { 12 } {
+            let v = d.span(0.10, if r.kind == 0 { 0.86 } else { 0.56 })
+            let from = if i % 2 == 0 { -1.35 } else { 1.35 - d.span(0.45, 1.0) }
+            let wide = d.span(0.35, 0.95)
+            k.touch([r.at(from + wide * f(q) / 5.0, v + 0.004 * sin(PI * f(q) / 5.0), seed).add(v3(0.0, 0.0, 0.004)) for q in 0..6], d.span(1.8, 3.0), ink, 3, 0.85)
+        }
+    }
+    if r.kind == 0 {
+        for e in [(0.22f32, 0.36f32), (0.39, 0.44), (0.52, 0.60)] { k.touch([r.at(-0.62, mix(e.0, e.1, f(q) / 7.0), seed).add(v3(0.0, 0.0, 0.006)) for q in 0..8], 7.5, 1, 3, 0.45) }
+    } else if r.kind != 3 { k.touch([r.at(-0.62, mix(0.30, 0.44, f(q) / 7.0), seed).add(v3(0.0, 0.0, 0.006)) for q in 0..8], 9.0, 1, 3, 0.55) }
+    let hairs: u64 = if r.kind == 3 { 15 } else { 13 }
+    for i in 0..hairs {
+        let side: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let v = if r.kind == 3 { d.span(0.95, 0.995) } else { d.span(0.30, 0.90) }
+        let p = r.at(PI * 0.5 * side * if r.kind == 3 { d.span(0.1, 1.0) } else { 0.98 }, v, seed)
+        let l = d.span(0.14, 0.34)
+        let dir = if r.kind == 3 { v3(side * d.span(0.05, 0.75), -1.0, 0.0).norm() } else { v3(side, -d.span(0.35, 1.1), 0.0).norm() }
+        let q = p.go(dir, l * 0.45).add(v3(d.sway(0.02), d.sway(0.02), 0.0))
+        let e = p.go(dir, l).add(v3(d.sway(0.05), -0.04, 0.0))
+        k.touch(curve([v3(p.x, p.y, 0.012), v3(q.x, q.y, 0.010), v3(e.x, e.y, 0.008)], 3), 2.6, if r.kind == 3 { 1 } else { ink }, 0, 0.85)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn gd_inset(line: [V2], e: f32) -> Vec<V2> {
+    let n = line.len()
+    let out: Vec<V2> = []
+    for i in 0..n {
+        let a = line[if i > 0 { i - 1 } else { 0 }]
+        let b = line[umin(i + 1, n - 1)]
+        let d = b.sub(a).norm()
+        out.push(v2(line[i].x - d.y * e, line[i].y + d.x * e))
+    }
+    out
+}
+
+fn Kit.gd_den(mut k: Kit) {
+    let plaster = k.print(.Stars, 0.44, 0.44, PETROL, BUTTER, AMBER, BUTTER)
+    let floor = k.tiling(.Harlequin, 0.26, 0.26, IVORY, DUCK, 0, 0)
+    let clay = k.stuff(Look { pale: 0.97, rough: 0.10, wash: v3(0.74, 0.66, 0.92), pitch: 8.5, ink: 12, line: 0.85, most: 0.42 })
+    let d = GD_DEN
+    let line = gd_inset(gd_parlor_line(), 0.012)
+    k.gd_bent(line, -0.004, GD_SHALLOW, plaster, 0)
+    let full = gd_inset(gd_round(GD_MID, GD_WIDE, 1.0, 56), 0.012)
+    k.gd_bent(full, GD_SHALLOW, GD_DEEP, plaster, 0)
+    k.look = plaster
+    k.dye = 0
+    k.prism(full, GD_DEEP - 0.05, GD_DEEP)
+    let cellar = gd_inset(gd_cellar_line(), 0.012)
+    k.gd_bent(cellar, -0.004, GD_SHALLOW, clay, 0)
+    let pass = gd_inset(gd_pass_line(), 0.012)
+    k.gd_bent(pass, -0.004, GD_SHALLOW, clay, 0)
+    k.gd_nursery(clay)
+    let back: Vec<V2> = [v2(gd_bulge(d) + 0.05, d), v2(gd_bulge(-4.0) + 0.05, -4.0), v2(gd_bulge(-3.7) + 0.05, -3.7)]
+    for p in pass { back.push(p) }
+    for p in cellar { back.push(p) }
+    k.look = clay
+    k.plate(back, [], GD_SHALLOW - 0.05, GD_SHALLOW)
+    k.look = floor
+    k.box(gd_bulge(d) - 0.10, d + 0.001, GD_DEEP, 3.06, d + 0.012, -0.004)
+    k.look = BOARDS
+    k.dye = PINE
+    k.box(-3.05, d + 0.001, GD_SHALLOW, gd_bulge(d) - 0.10, d + 0.012, -0.004)
+    k.look = GOLD
+    k.dye = 0
+    let rim = gd_den_hole()
+    k.tube([v3(p.x, p.y, 0.0) for p in rim], [0.026], 8)
+    k.tube([v3(p.x, p.y, GD_DEEP + 0.02) for p in full], [0.026], 7)
+    k.gd_parlor()
+    let seed: u32 = 40
+    for r in gd_roots() { k.gd_root(r, seed); seed += 1 }
+    k.gd_potatoes()
+    k.gd_worm(-4.05, -4.42)
+}
+
+fn Kit.gd_nursery(mut k: Kit, clay: u32) {
+    let look = k.look
+    let dye = k.dye
+    let night = k.stuff(Look { pale: 0.92, rough: 0.04, wash: v3(0.22, 0.32, 0.70), pitch: 8.0, ink: 8, line: 0.8, most: 0.40 })
+    let z = GD_NEST_DEEP
+    let y = GD_NEST_FLOOR
+    let l = GD_HATCH.x
+    let r = GD_HATCH.y
+    let line = gd_nest_line()
+    let ring: Vec<V2> = [line[i] for i in 1..line.len() - 1]
+    let wall = gd_inset(ring, 0.012)
+    k.gd_bent(wall, -0.004, z, night, 0)
+    k.look = night
+    k.dye = 0
+    k.prism(wall, z - 0.04, z)
+    k.look = BOARDS
+    k.dye = PINE
+    let e0 = ring[ring.len() - 1].x + 0.02
+    let e1 = ring[0].x - 0.02
+    k.box(e0, y - 0.035, z, l, y + 0.010, -0.004)
+    k.box(r, y - 0.035, z, e1, y + 0.010, -0.004)
+    k.look = clay
+    k.dye = 0
+    let low = gd_ceiling(-0.97)
+    k.box(l - 0.03, low - 0.01, z, l - 0.012 + 0.024, y - 0.036, -0.004)
+    k.box(r - 0.012, low - 0.01, z, r + 0.03, y - 0.036, -0.004)
+    k.box(l - 0.03, low - 0.01, z - 0.05, r + 0.03, y, z)
+    k.box(l - 0.03, low, GD_SHALLOW, r + 0.03, low + 0.03, z)
+    k.house_ladder(-0.97, GD_DEN + 0.012, -0.36, y - 0.02, -0.62, 0.19, BUTTER)
+    k.look = GOLD
+    k.rod(v3(-1.04, GD_NEST.y + 0.44, -0.46), v3(-1.04, GD_NEST.y + 0.27, -0.46), 0.005, 5)
+    k.look = LAMP_GLASS
+    k.dye = CREAM
+    k.ball(v3(-1.04, GD_NEST.y + 0.19, -0.46), v3(0.080, 0.080, 0.080), 16)
+    k.lamp(v3(-1.02, GD_NEST.y + 0.18, -0.34), 1.05, 0.09, 1.7, v3(1.0, 0.88, 0.62))
+    k.look = PETAL
+    for q in [(-0.62f32, 0.26f32, 0.050f32, LEMON), (-0.44, 0.13, 0.040, BLUSH), (-0.79, 0.09, 0.036, CREAM)] {
+        let c = v3(q.0, GD_NEST.y + q.1, -0.50)
+        k.look = PETAL
+        k.dye = q.3
+        k.prism([v2(c.x + q.2 * (if i % 2 == 0 { 1.0 } else { 0.45 }) * sin(-PI * f(i) / 5.0), c.y + q.2 * (if i % 2 == 0 { 1.0 } else { 0.45 }) * cos(PI * f(i) / 5.0)) for i in 0..10u64], c.z - 0.004, c.z + 0.004)
+        k.mark([c.add(v3(0.0, q.2, 0.0)), v3(c.x, GD_NEST.y + GD_NEST_R.y * sqrt(max(1.0 - (c.x - GD_NEST.x) * (c.x - GD_NEST.x) / 0.36, 0.0)) - 0.03, c.z)], 1.0, 1)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn gd_nutshell(u: f32, v: f32, s: f32) -> V3 {
+    let a = u * PI
+    let e = PI * mix(0.02, 0.98, v)
+    let w = s * (1.0 + 0.030 * sin(u * 23.0 + 2.0 * sin(v * 9.0)))
+    v3(-0.255 * cos(e) * s, -0.165 * sin(e) * sin(a) * w, 0.160 * sin(e) * cos(a) * w)
+}
+
+fn Kit.gd_nap(mut k: Kit, t: f32) {
+    let c = sin(t * TAU)
+    let breath = sin(t * TAU * 2.0)
+    let r = v3(0.255, 0.165, 0.160)
+    let roll = 0.07 * c
+    let b = k.put(shift(-0.50 - roll * 0.16, GD_NEST_FLOOR + 0.012 + r.y, -0.36).then(turn_z(roll)))
+    k.look = OAK
+    k.dye = NUT
+    k.sheet(20, 18, { u, v => gd_nutshell(u, v, 1.0) })
+    k.sheet(20, 18, { u, v => gd_nutshell(1.0 - u, v, 0.94) })
+    k.tube([v3(0.247 * cos(f(i) / 30.0 * TAU), 0.0, 0.155 * sin(f(i) / 30.0 * TAU)) for i in 0..31], [0.011], 7)
+    k.look = FABRIC
+    k.dye = WHITE
+    k.ball(v3(-0.135, 0.004, 0.0), v3(0.095, 0.035, 0.105), 14)
+    let body = Body { tall: 0.56, grown: 0.0 }
+    let head = gd_mole_head(body, Wear { hat: .Kerchief, hat_dye: LEMON, band: WHITE, under: WHITE }, k.gd(GD_FUR), 0, 91)
+    let f_ = v3(0.16, 0.86, 0.48).norm()
+    let u_ = v3(-1.0, 0.10, 0.15)
+    u_ = u_.go(f_, -u_.dot(f_)).norm()
+    let s: f32 = 0.56 / TALL
+    let h = k.put(Xf { x: u_.cross(f_).mul(s), y: u_.mul(s), z: f_.mul(s), o: v3(-0.105, 0.080, 0.010) })
+    k.stamp_all(head.all)
+    k.stamp_all(head.eyes[4])
+    k.stamp_all(head.eyes[5])
+    k.stamp_all(head.mouths[0])
+    k.at = h
+    k.look = FABRIC
+    k.dye = CORAL
+    let swell = 0.085 + 0.007 * breath
+    k.sheet(18, 14, { u, v => let x = mix(-0.045, 0.236, u); let q = sqrt(max(1.0 - x * x / 0.060, 0.02)); let a = v * PI; v3(x, 0.004 + swell * sin(a) * mix(1.0, 0.62, u) * step(1.06, 0.80, u), 0.146 * q * cos(a)) })
+    k.dye = WHITE
+    k.sheet(4, 14, { u, v => let x = mix(-0.075, -0.030, u); let a = v * PI; v3(x, 0.006 + (swell + 0.008) * sin(a), 0.150 * 0.985 * cos(a)) })
+    k.at = b
+}
+
+fn Kit.gd_potatoes(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(55)
+    let all: [(f32, f32, f32, f32, f32); 5] = [(3.98, -3.52, 0.205, 0.145, 0.35), (4.42, -3.40, 0.150, 0.115, -0.50), (4.50, -3.88, 0.215, 0.150, 0.15), (4.02, -4.02, 0.165, 0.120, -0.30), (4.28, -4.38, 0.140, 0.105, 0.60)]
+    for i in 0..4 { let a = all[i]; let b = all[i + 1]; k.touch(curve([v3(a.0, a.1, 0.012), v3((a.0 + b.0) * 0.5 + 0.05, (a.1 + b.1) * 0.5 + 0.05, 0.012), v3(b.0, b.1, 0.012)], 4), 2.6, 7, 2, 0.9) }
+    k.touch(curve([v3(4.30, -2.98, 0.012), v3(4.24, -3.16, 0.012), v3(4.40, -3.36, 0.012)], 4), 2.4, 7, 2, 0.8)
+    for q in all {
+        let b = k.put(shift(q.0, q.1, 0.0).then(turn_z(q.4)))
+        k.look = k.gd(GD_SKIN)
+        k.dye = NUT
+        k.sheet(22, 14, { u, v => let a = u * TAU; let e = PI * v; let l = 1.0 + 0.05 * sin(a * 2.0 + q.0 * 9.0) * sin(e) + 0.03 * sin(e * 3.0 + q.1 * 5.0); v3(-q.2 * cos(e) * l, q.3 * sin(e) * cos(a) * l, 0.080 * sin(e) * sin(a) * l) })
+        for i in 0..5 { let x = d.span(-0.70, 0.70); let y = d.span(-0.55, 0.60); let o = v3(q.2 * x, q.3 * y * sqrt(1.0 - x * x), 0.084 * sqrt(max(1.0 - x * x - y * y * 0.8, 0.05)) + 0.004); k.touch([o.add(v3(-0.020, 0.004, 0.0)), o.add(v3(0.0, -0.007, 0.0)), o.add(v3(0.020, 0.004, 0.0))], 2.2, 7, 3, 0.9) }
+        k.at = b
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.gd_worm(mut k: Kit, x: f32, y: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = k.gd(GD_SKIN)
+    k.dye = PINK
+    let line = curve([v3(x - 0.30, y - 0.05, -0.02), v3(x - 0.20, y + 0.02, 0.02), v3(x - 0.10, y - 0.04, 0.03), v3(x, y + 0.02, 0.03), v3(x + 0.05, y + 0.11, 0.03), v3(x + 0.02, y + 0.19, 0.035)], 5)
+    k.tube(line, [0.022, 0.030, 0.031, 0.031, 0.033, 0.035, 0.020], 12)
+    k.touch([v3(x + 0.010, y + 0.172, 0.066), v3(x + 0.010, y + 0.180, 0.066)], 3.4, 25, 1, 1.0)
+    k.touch([v3(x + 0.036, y + 0.168, 0.062), v3(x + 0.036, y + 0.176, 0.062)], 3.4, 25, 1, 1.0)
+    k.touch([v3(x + 0.008, y + 0.150, 0.068), v3(x + 0.022, y + 0.143, 0.070), v3(x + 0.038, y + 0.149, 0.066)], 2.0, 25, 3, 1.0)
+    for i in 0..9 { let t = 0.10 + 0.075 * f(i); let p = through3(line, t); let q = through3(line, t + 0.02).sub(p).norm(); let n = v3(-q.y, q.x, 0.0); k.touch([p.go(n, 0.028).add(v3(0.0, 0.0, 0.016)), p.add(v3(0.0, 0.0, 0.034)), p.go(n, -0.028).add(v3(0.0, 0.0, 0.016))], 1.5, 10, 3, 0.7) }
+    k.look = look
+    k.dye = dye
+}
+const GD_CHAIR: V3 = V3 { x: 2.47, y: -0.80, z: -1.12 }
+
+fn Kit.gd_armchair(mut k: Kit, color: u32, seat: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = FABRIC
+    k.dye = color
+    k.carve(v3(-0.44, 0.03, -0.40), v3(0.44, 1.12, 0.36), 0.021, { p =>
+        let lean = v3(p.x, p.y, p.z + 0.16 * (p.y - 0.30))
+        let base = soft_box(p, v3(0.0, 0.150, 0.0), v3(0.27, 0.060, 0.20), 0.045)
+        let top = 0.33 + 0.10 * sqrt(max(1.0 - (p.x / 0.40) * (p.x / 0.40), 0.0))
+        let back = soft_box(lean, v3(0.0, 0.60, -0.20), v3(0.24, top, 0.030), 0.050)
+        let q = v3(abs(p.x), p.y, p.z)
+        let arm = blend(soft_box(q, v3(0.330, 0.250, 0.0), v3(0.018, 0.170, 0.215), 0.035), cap(q, v3(0.345, 0.440, -0.20), v3(0.345, 0.430, 0.225), 0.066, 0.070), 0.05)
+        let wing = soft_box(v3(q.x, lean.y, lean.z), v3(0.300, 0.720, -0.110), v3(0.012, 0.190, 0.085), 0.032)
+        blend(blend(base, back, 0.05), blend(arm, wing, 0.06), 0.04)
+    })
+    k.dye = seat
+    k.carve(v3(-0.32, 0.17, -0.24), v3(0.32, 0.33, 0.32), 0.021, { p => soft_box(p, v3(0.0, 0.235, 0.015), v3(0.225, 0.012, 0.175), 0.048) })
+    for q in [(-0.13f32, 0.66f32), (0.0, 0.66), (0.13, 0.66), (-0.07, 0.80), (0.07, 0.80), (0.0, 0.93)] {
+        let z = -0.118 - 0.16 * (q.1 - 0.30)
+        k.touch([v3(q.0 - 0.030, q.1 + 0.030, z), v3(q.0, q.1, z), v3(q.0 + 0.030, q.1 + 0.030, z)], 1.7, 10, 2, 0.8)
+        k.look = GOLD
+        k.dye = 0
+        k.ball(v3(q.0, q.1, z), v3(0.011, 0.011, 0.007), 7)
+        k.look = FABRIC
+    }
+    k.look = OAK
+    k.dye = WALNUT
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.turned(0.26 * sx, 0.0, 0.17 * sz, [v2(0.018, 0.0), v2(0.036, 0.030), v2(0.026, 0.075), v2(0.034, 0.10), v2(0.0, 0.10)], 10) } }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.gd_stove(mut k: Kit, tall: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = GOLD
+    k.dye = 0
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.5; k.tube(curve([v3(cos(a) * 0.15, 0.20, sin(a) * 0.15), v3(cos(a) * 0.24, 0.14, sin(a) * 0.24), v3(cos(a) * 0.21, 0.03, sin(a) * 0.21), v3(cos(a) * 0.26, 0.012, sin(a) * 0.26)], 4), [0.026, 0.018], 7) }
+    k.look = CHINA
+    k.dye = CORAL
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.150), v2(0.17, 0.150), v2(0.185, 0.19), v2(0.235, 0.27), v2(0.270, 0.38), v2(0.262, 0.49), v2(0.220, 0.59), v2(0.180, 0.66), v2(0.175, 0.76), v2(0.200, 0.79)], 26)
+    k.look = GOLD
+    k.dye = 0
+    for q in [(0.195f32, 0.19f32), (0.226, 0.59), (0.206, 0.80)] { k.turned(0.0, q.1 - 0.018, 0.0, [v2(q.0 - 0.01, 0.0), v2(q.0 + 0.012, 0.004), v2(q.0 + 0.012, 0.030), v2(q.0 - 0.01, 0.036)], 26) }
+    k.turned(0.0, 0.815, 0.0, [v2(0.215, 0.0), v2(0.215, 0.018), v2(0.0, 0.018)], 26)
+    k.look = GOLD
+    k.tube([v3(0.118 * cos(f(i) / 22.0 * TAU), 0.385 + 0.105 * sin(f(i) / 22.0 * TAU), 0.262) for i in 0..23], [0.016], 7)
+    k.look = COALS
+    k.ball(v3(0.0, 0.385, 0.236), v3(0.108, 0.096, 0.032), 16)
+    k.look = IRON
+    for x in [-0.055f32, 0.0, 0.055] { k.rod(v3(x, 0.385 - 0.088, 0.268), v3(x, 0.385 + 0.088, 0.268), 0.006, 5) }
+    k.look = GOLD
+    k.tube([v3(0.0, 0.80, -0.06), v3(0.0, tall, -0.06)], [0.062], 14)
+    for y in [1.02f32, 1.42, 1.82] { if y < tall - 0.05 { k.turned(0.0, y, -0.06, [v2(0.062, 0.0), v2(0.074, 0.006), v2(0.074, 0.034), v2(0.062, 0.040)], 14) } }
+    k.lamp(v3(0.0, 0.40, 0.42), 1.3, 0.08, 2.2, v3(1.0, 0.56, 0.24))
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.gd_portrait(mut k: Kit, x: f32, y: f32, z: f32, s: f32, kind: u64) {
+    let look = k.look
+    let dye = k.dye
+    k.look = GILT
+    k.dye = 0
+    k.sweep([v3(x + 0.150 * s * cos(f(i) / 28.0 * TAU), y + 0.195 * s * sin(f(i) / 28.0 * TAU), z) for i in 0..28], [v2(-0.030 * s, 0.0), v2(-0.030 * s, 0.012), v2(-0.012 * s, 0.030), v2(0.006 * s, 0.014), v2(0.006 * s, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.ball(v3(x, y + 0.232 * s, z + 0.012), v3(0.030 * s, 0.024 * s, 0.012), 9)
+    k.look = AIR
+    k.dye = [BUTTER, MAUVE, MINT][kind]
+    k.spot2(x, y, z + 0.004, 0.150 * s, 0.195 * s)
+    k.dye = [CHERRY, LILAC, LEMON][kind]
+    k.flat([v3(x + 0.110 * s, y - 0.135 * s, z + 0.007), v3(x + 0.070 * s, y - 0.060 * s, z + 0.007), v3(x - 0.060 * s, y - 0.060 * s, z + 0.007), v3(x - 0.105 * s, y - 0.135 * s, z + 0.007), v3(x - 0.06 * s, y - 0.176 * s, z + 0.007), v3(x + 0.06 * s, y - 0.176 * s, z + 0.007)])
+    k.dye = GRAPHITE
+    k.spot2(x - 0.010 * s, y + 0.010 * s, z + 0.010, 0.074 * s, 0.078 * s)
+    k.spot2(x + 0.048 * s, y - 0.018 * s, z + 0.012, 0.055 * s, 0.036 * s)
+    k.dye = ROSE
+    k.spot2(x + 0.108 * s, y - 0.012 * s, z + 0.014, 0.017 * s, 0.015 * s)
+    k.dye = WHITE
+    k.flat([v3(x - 0.055 * s, y - 0.070 * s, z + 0.012), v3(x + 0.050 * s, y - 0.070 * s, z + 0.012), v3(x + 0.002 * s, y - 0.110 * s, z + 0.012)])
+    match kind {
+        0 => { k.dye = MIDNIGHT; k.box(x - 0.090 * s, y + 0.066 * s, z + 0.012, x + 0.066 * s, y + 0.078 * s, z + 0.016); k.box(x - 0.060 * s, y + 0.074 * s, z + 0.012, x + 0.036 * s, y + 0.150 * s, z + 0.016) }
+        1 => { k.dye = WHITE; k.spot2(x - 0.040 * s, y + 0.035 * s, z + 0.013, 0.062 * s, 0.070 * s); k.dye = GRAPHITE; k.spot2(x + 0.012 * s, y + 0.006 * s, z + 0.014, 0.050 * s, 0.056 * s) }
+        _ => { k.dye = CORAL; k.spot2(x - 0.045 * s, y + 0.085 * s, z + 0.014, 0.026 * s, 0.020 * s); k.spot2(x + 0.005 * s, y + 0.092 * s, z + 0.014, 0.026 * s, 0.020 * s) }
+    }
+    k.touch([v3(x + 0.022 * s, y + 0.008 * s, z + 0.020), v3(x + 0.022 * s, y + 0.022 * s, z + 0.020)], 3.2, 25, 1, 1.0)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.gd_parlor(mut k: Kit) {
+    let y = GD_DEN + 0.012
+    let base = k.put(shift(0.0, y, 0.0))
+    let woven = k.print(.Harlequin, 0.30, 0.46, CRIMSON, BUTTER, LILAC, ROSE)
+    k.rug(0.86, -1.72, 2.66, -0.30, 0.0, woven, CRIMSON, 0)
+    let b = k.put(spot(GD_CHAIR.x, GD_CHAIR.z, GD_CHAIR.y))
+    k.gd_armchair(CRIMSON, MUSTARD)
+    k.at = b
+    let c = k.put(shift(1.40, 0.0, -2.08))
+    k.gd_stove(2.46)
+    let q = k.put(shift(0.02, 0.834, 0.05))
+    k.kettle(0.092, COPPER, 0)
+    k.at = q
+    k.at = c
+    let e = k.put(spot(0.77, -0.86, 0.62).then(scale(0.86, 0.86, 0.86)))
+    k.rocker(MUSTARD, CRIMSON)
+    k.at = e
+    k.parlor_table(3.02, -0.92, 0.20, 0.46, WALNUT, 0.0, FABRIC, IVORY)
+    k.oil_lamp(3.06, 0.465, -0.98, 0.92, ROSE, 1.1)
+    k.at = base
+    k.gd_portrait(2.24, -2.50, GD_DEEP + 0.004, 1.30, 0)
+    k.gd_portrait(2.78, -2.66, GD_DEEP + 0.004, 1.12, 1)
+    k.gd_portrait(1.76, -2.68, GD_DEEP + 0.004, 1.05, 2)
+    k.ledge(1.72, 2.96, -3.20, GD_DEEP, 0.20, WALNUT)
+    k.jam_row(1.76, 2.42, -3.20, GD_DEEP + 0.10, 0.80, [CHERRY, AMBER, CORAL, WISTERIA, LEMON])
+    k.books(2.46, 2.92, -3.20, GD_DEEP + 0.16, 0.19)
+    k.pendant(1.86, GD_MID.y + GD_WIDE.y - 0.03, -1.05, 0.30, 4, CORAL, 2.6)
+    let l = k.put(shift(-0.42, GD_PASS - 0.02, -0.55))
+    k.lantern(0.42, 1.7)
+    k.at = l
+    k.lamp(v3(-2.72, -3.35, -0.75), 1.3, 0.1, 3.0, v3(1.0, 0.78, 0.50))
+    k.look = STONE
+    k.dye = 0
+}
+
+fn Stage.gd_moles(mut s: Stage) {
+    let y = GD_DEN + 0.024
+    let father = s.gd_mole(Body { tall: 1.18, girth: 1.25, grown: 0.75 }, Wear { garb: .Coat, main: PLUM, under: WHITE, vest: MUSTARD, legs: GRAPHITE, shoes: UMBER, collar: 1, band: CREAM, long: 2.6, buttons: GOLD, glasses: true })
+    s.stay(father, v3(GD_CHAIR.x + 0.135 * sin(GD_CHAIR.y), y, GD_CHAIR.z + 0.135 * cos(GD_CHAIR.y)), GD_CHAIR.y, sitting(.Read, 0.285, 0.0, CHERRY), 24, 3)
+    let mother = s.gd_mole(Body { tall: 1.10, woman: true, girth: 1.1, grown: 0.75 }, Wear { garb: .Gown, main: LILAC, under: IVORY, apron: IVORY, band: WISTERIA, collar: 2, hat: .Bonnet, hat_dye: WHITE, shoes: UMBER })
+    s.stay(mother, v3(0.77, y, -0.86), 0.62, sitting(.Knit, 0.25, 0.0, YELLOW), 20, 2)
+    let small = s.gd_mole(Body { tall: 0.74, girth: 1.0, grown: 0.0 }, Wear { garb: .Tunic, main: YELLOW, legs: COBALT, long: 2.6, collar: 1, band: CORAL, shoes: CHERRY })
+    s.stay(small, v3(1.56, y + 0.014, -0.60), 0.80, sitting(.Cradle, 0.06, 0.0, CORAL), 20, 3)
+    s.part(5, v3(-1.80, y, -0.20), 16, 2, FINER)
+    s.part(7, v3(-0.50, GD_NEST_FLOOR, -0.36), 16, 4, FINER)
+}

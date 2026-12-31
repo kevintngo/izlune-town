@@ -1,0 +1,322 @@
+namespace town
+
+fn ph_low(d: f32) -> Vec<V2> {
+    let out: Vec<V2> = [v2(PH_OUT - d, PH_FLOOR), v2(PH_OUT - d, 1.30)]
+    for i in 0..13 { let q = f(i) / 12.0 * PI * 0.5; out.push(v2(PH_IN + (PH_OUT - PH_IN - d) * cos(q), PH_EAVE + (PH_NECK - PH_EAVE - d) * sin(q))) }
+    out
+}
+
+fn ph_high(d: f32) -> Vec<V2> {
+    let out: Vec<V2> = [v2(PH_IN - d, PH_NECK), v2(PH_IN - d, 6.10)]
+    for i in 0..19 { let q = f(i) / 18.0 * 1.4279; out.push(v2((PH_IN - d) * cos(q), PH_SPRING + (PH_RISE - d) * sin(q))) }
+    out
+}
+fn Kit.ph_hoop(mut k: Kit, r: f32, y: f32, thick: f32) { k.tube([ph_ring(f(i) / 40.0, r, y) for i in 0..41], [thick], 6) }
+
+fn Kit.ph_lace(mut k: Kit, one: [V2], two: [V2], m: f32, z: f32, gap: f32) {
+    k.look = CREAM_IRON
+    k.tube([v3(p.x * m, p.y, z) for p in one], [0.042], 7)
+    k.tube([v3(p.x * m, p.y, z) for p in two], [0.024], 6)
+    k.look = THIN_IRON
+    let run: f32 = 0.0
+    let next: f32 = gap * 0.5
+    for i in 1..one.len() {
+        let a = one[i - 1].lerp(two[i - 1], 0.5)
+        let b = one[i].lerp(two[i], 0.5)
+        let l = b.sub(a).len()
+        while next < run + l {
+            let c = a.lerp(b, (next - run) / l)
+            let half = one[i].sub(two[i]).len() * 0.5
+            let r = half - 0.026
+            k.tube([v3((c.x + cos(f(q) / 12.0 * TAU) * r) * m, c.y + sin(f(q) / 12.0 * TAU) * r, z) for q in 0..13], [0.014], 5)
+            next += gap
+        }
+        run += l
+    }
+}
+
+fn Kit.ph_column(mut k: Kit, p: V3, y1: f32, r: f32) {
+    let h = y1 - p.y
+    k.look = CREAM_IRON
+    k.dye = 0
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(r * 2.6, 0.0), v2(r * 2.6, 0.08), v2(r * 1.7, 0.13), v2(r * 1.9, 0.20), v2(r * 1.15, 0.27), v2(r, 0.36), v2(r * 0.86, h - 0.52), v2(r * 1.0, h - 0.40), v2(r * 1.7, h - 0.14), v2(r * 2.1, h - 0.08), v2(r * 2.1, h), v2(0.0, h)], 12)
+    k.look = GOLD
+    for y in [0.40f32, h - 0.56] { k.turned(p.x, p.y + y, p.z, [v2(r * 0.9, 0.0), v2(r * 1.35, 0.012), v2(r * 1.35, 0.045), v2(r * 0.9, 0.057)], 12) }
+}
+
+fn Kit.ph_bracket(mut k: Kit, a: f32, r: f32, y: f32, z: f32, side: f32) {
+    let wide: f32 = 0.62
+    let line: Vec<V3> = []
+    for i in 0..11 {
+        let q = f(i) / 10.0 * PI * 0.5
+        let s = wide * (1.0 - cos(q))
+        let h = -0.95 * (1.0 - sin(q))
+        line.push(ph_ring(a + side * (s + 0.045) / (PI * r), r, y + h).add(v3(0.0, 0.0, z)))
+    }
+    k.look = THIN_IRON
+    k.tube(line, [0.020], 6)
+    for q in [(0.115f32, 0.115f32, 0.095f32), (0.285, 0.085, 0.062), (0.110, 0.300, 0.066)] {
+        k.tube([ph_ring(a + side * (q.0 + 0.030 + cos(f(i) / 12.0 * TAU) * q.2) / (PI * r), r, y - q.1 - 0.012 + sin(f(i) / 12.0 * TAU) * q.2).add(v3(0.0, 0.0, z)) for i in 0..13], [0.012], 5)
+    }
+}
+
+fn ph_pane_at(q: u64, a: f32, v: f32) -> V3 {
+    if q == 0 { return ph_ring(a, PH_IN + 0.03, mix(6.06, 7.12, v)) }
+    let g = mix([0.0f32, 0.025, 0.435, 0.855][q], [0.0f32, 0.405, 0.825, 1.145][q], v)
+    ph_ring(a, (PH_IN + 0.03) * cos(g), PH_SPRING + (PH_RISE + 0.03) * sin(g))
+}
+
+fn Kit.ph_gleams(mut k: Kit) {
+    let look = k.look
+    let cool = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.900, 0.965, 0.950), lined: false, ink: 21, edge: 21, line: 0.30, clear: true })
+    let warm = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.955, 0.975, 0.865), lined: false, ink: 21, edge: 21, line: 0.30, clear: true })
+    k.dye = 0
+    for q in [(1u64, 2u64, cool), (1, 9, warm), (2, 4, warm), (2, 8, cool), (2, 1, cool), (3, 6, cool), (3, 3, warm), (0, 5, warm), (0, 8, cool)] {
+        let a0 = f(q.1) / 12.0 + 0.004
+        let a1 = f(q.1 + 1) / 12.0 - 0.004
+        k.look = q.2
+        k.sheet(4, 5, { u, v => ph_pane_at(q.0, mix(a0, a1, u), v) })
+    }
+    for q in [(1u64, 9u64), (2, 8), (2, 3), (3, 6), (1, 3), (0, 7), (2, 6)] {
+        for j in 0..3 {
+            let x = 0.24 + 0.17 * f(j)
+            let l = [0.42f32, 0.62, 0.30][j]
+            let o = 0.16 + 0.10 * f(j)
+            k.touch([ph_pane_at(q.0, (f(q.1) + x + 0.24 * l * f(i) / 5.0) / 12.0, o + l * f(i) / 5.0).go(EYE, -0.02) for i in 0..6], [3.0f32, 5.0, 2.4][j], 21, 3, 0.55)
+        }
+    }
+    k.look = look
+}
+
+fn Kit.ph_iron(mut k: Kit) {
+    let low = ph_low(0.0)
+    let high = ph_high(0.0)
+    let pane = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.89, 0.965, 0.945), lined: false, ink: 21, edge: 21, line: 0.30, clear: true })
+    k.look = pane
+    k.dye = 0
+    let d = dice(77)
+    for i in 0..12 {
+        let a0 = f(i) / 12.0 + 0.004
+        let a1 = f(i + 1) / 12.0 - 0.004
+        for q in 0..6 {
+            if d.roll() > 0.42 { continue }
+            let y0 = [0.70f32, 1.34, 0.0, 5.05, 7.24, 0.0][q]
+            let y1 = [1.26f32, 2.42, 0.0, 5.95, 7.24, 0.0][q]
+            if q == 0 || q == 1 { k.sheet(4, 1, { u, v => ph_ring(mix(a0, a1, u), PH_OUT + 0.03, mix(y0, y1, v)) }) }
+            else if q == 3 { k.sheet(4, 1, { u, v => ph_ring(mix(a0, a1, u), PH_IN + 0.03, mix(y0, y1, v)) }) }
+            else if q == 2 || q == 5 {
+                let g0 = if q == 2 { 0.03f32 } else { 0.54 }
+                let g1 = if q == 2 { 0.51f32 } else { 1.03 }
+                k.sheet(4, 5, { u, v => let g = mix(g0, g1, v); ph_ring(mix(a0, a1, u), PH_IN + (PH_OUT - PH_IN + 0.03) * cos(g), PH_EAVE + (PH_NECK - PH_EAVE + 0.03) * sin(g)) })
+            } else {
+                let g0: f32 = if i % 2 == 0 { 0.02 } else { 0.43 }
+                let g1: f32 = if i % 2 == 0 { 0.41 } else { 0.83 }
+                k.sheet(4, 5, { u, v => let g = mix(g0, g1, v); ph_ring(mix(a0, a1, u), (PH_IN + 0.03) * cos(g), PH_SPRING + (PH_RISE + 0.03) * sin(g)) })
+            }
+        }
+    }
+    k.ph_gleams()
+    k.look = THIN_IRON
+    for i in 1..12 {
+        let a = f(i) / 12.0
+        let r = if i % 2 == 0 { 0.030f32 } else { 0.022 }
+        k.tube([ph_ring(a, q.x, q.y) for q in low], [r], 6)
+        k.tube([ph_ring(a, q.x, q.y) for q in high], [r], 6)
+    }
+    for i in 0..12 {
+        let a = (f(i) + 0.5) / 12.0
+        k.faint_mark([ph_ring(a, q.x, q.y) for q in low], 1.1, 9, 0.55)
+        let some: Vec<V3> = []
+        for j in 0..15 { some.push(ph_ring(a, high[j].x, high[j].y)) }
+        k.faint_mark(some, 1.1, 9, 0.55)
+    }
+    k.ph_hoop(PH_OUT, 1.30, 0.016)
+    k.ph_hoop(PH_OUT, PH_EAVE, 0.034)
+    for g in [0.52f32, 1.05] { k.ph_hoop(PH_IN + (PH_OUT - PH_IN) * cos(g), PH_EAVE + (PH_NECK - PH_EAVE) * sin(g), 0.016) }
+    k.ph_hoop(PH_IN, PH_NECK, 0.050)
+    k.ph_hoop(PH_IN, PH_SPRING, 0.046)
+    for g in [0.42f32, 0.84, 1.16] { k.ph_hoop(PH_IN * cos(g), PH_SPRING + PH_RISE * sin(g), 0.016) }
+    k.ph_hoop(0.42, PH_SPRING + PH_RISE * 0.99, 0.040)
+    k.ph_hoop(PH_IN, PH_NECK - 0.36, 0.022)
+    for i in 0..28 {
+        let a = (f(i) + 0.5) / 28.0
+        k.tube([ph_ring(a + cos(f(q) / 12.0 * TAU) * 0.136 / (PI * PH_IN), PH_IN, PH_NECK - 0.18 + sin(f(q) / 12.0 * TAU) * 0.136) for q in 0..13], [0.013], 5)
+    }
+    for m in [-1.0f32, 1.0] {
+        k.ph_lace(low, ph_low(0.17), m, 0.045, 0.215)
+        k.ph_lace(high, ph_high(0.16), m, 0.045, 0.205)
+    }
+    for i in 0..5 {
+        let a = [0.0f32, 0.20, 0.50, 0.80, 1.0][i]
+        let z: f32 = if i == 0 || i == 4 { 0.045 } else { 0.0 }
+        k.ph_column(ph_ring(a, PH_IN, PH_FLOOR).add(v3(0.0, 0.0, z)), PH_NECK - 0.36, 0.052)
+        if i > 0 { k.ph_bracket(a, PH_IN, PH_NECK - 0.38, z, -1.0) }
+        if i < 4 { k.ph_bracket(a, PH_IN, PH_NECK - 0.38, z, 1.0) }
+    }
+    k.ph_gallery()
+    k.ph_lantern()
+}
+
+fn Kit.ph_lantern(mut k: Kit) {
+    let y = PH_SPRING + PH_RISE * 0.99
+    k.look = THIN_IRON
+    k.dye = 0
+    for i in 0..7 { let a = f(i) / 6.0; let z: f32 = if i == 0 || i == 6 { 0.03 } else { 0.0 }; k.tube([ph_ring(a, 0.42, y).add(v3(0.0, 0.0, z)), ph_ring(a, 0.42, y + 0.62).add(v3(0.0, 0.0, z)), ph_ring(a, 0.34, y + 0.82).add(v3(0.0, 0.0, z)), ph_ring(a, 0.18, y + 0.98).add(v3(0.0, 0.0, z)), ph_ring(a, 0.03, y + 1.08).add(v3(0.0, 0.0, z))], [0.022], 6) }
+    k.ph_hoop(0.42, y + 0.62, 0.034)
+    k.look = CREAM_IRON
+    k.box(-0.52, y - 0.05, 0.0, 0.52, y + 0.05, 0.09)
+    k.box(-0.50, y + 0.58, 0.0, 0.50, y + 0.66, 0.08)
+    k.look = GOLD
+    k.turned(0.0, y + 1.05, 0.03, [v2(0.0, 0.0), v2(0.075, 0.0), v2(0.055, 0.05), v2(0.030, 0.09), v2(0.085, 0.16), v2(0.118, 0.25), v2(0.112, 0.35), v2(0.070, 0.45), v2(0.0, 0.49)], 14)
+    for i in 0..5 { let a = (f(i) - 2.0) * 0.42; k.leaf(v3(0.0, y + 1.50, 0.03), v3(sin(a), cos(a), 0.10).norm(), v3(0.0, 0.1, 1.0).norm(), 0.30 - 0.05 * abs(f(i) - 2.0), 0.075) }
+}
+
+fn Kit.ph_floor(mut k: Kit) {
+    let y = PH_FLOOR
+    k.look = k.tiling(.Octagons, 0.56, 0.56, WHITE, SKYBLUE, 0, 0)
+    let own_ = k.own.len() - 1
+    k.own[own_] = Look { most: 0.05, motley: 0.16, mixed: 0.04, rough: 0.0, ink: 9, edge: 9, line: 1.30, ..k.own[own_] }
+    k.dye = 0
+    let plan: Vec<V2> = [v2(-PH_OUT - 0.10, 0.0)]
+    for i in 0..41 { let q = ph_ring(f(i) / 40.0, PH_OUT + 0.10, 0.0); if i > 0 && i < 40 { plan.push(v2(q.x, q.z)) } }
+    plan.push(v2(PH_OUT + 0.10, 0.0))
+    k.fill_plan(plan, y)
+    k.look = WHITE_CHINA
+    k.sheet(40, 1, { u, v => ph_ring(u, PH_OUT - 0.02, mix(y, y + 0.46, v)) })
+    k.look = k.tiling(.Harlequin, 0.15, 0.13, WHITE, COBALT, SKYBLUE, 0)
+    k.sheet(60, 1, { u, v => ph_ring(u, PH_OUT - 0.035, mix(y + 0.30, y + 0.43, v)) })
+    k.look = KERB
+    k.dye = 0
+    k.box(-5.66, 0.0, 0.0, 5.66, y, 0.24)
+    k.look = k.tiling(.Harlequin, 0.165, 0.165, WHITE, COBALT, MINT, 0)
+    k.box(-5.50, 0.0, 0.24, 5.50, y - 0.035, 0.252)
+    k.look = KERB
+    k.box(-5.50, y - 0.035, 0.24, 5.50, y, 0.275)
+    for m in [-1.0f32, 1.0] {
+        k.look = WHITE_CHINA
+        k.box((PH_OUT + 0.01) * m - 0.13, y, 0.0, (PH_OUT + 0.01) * m + 0.13, y + 0.46, 0.13)
+        k.look = CARVED
+        k.box((PH_OUT + 0.01) * m - 0.16, y + 0.46, 0.0, (PH_OUT + 0.01) * m + 0.16, y + 0.53, 0.16)
+    }
+}
+const PH_POOL: V3 = V3 { x: 0.75, y: 0.49, z: -1.55 }
+const PH_BANK: f32 = 1.42
+
+fn Kit.ph_pool(mut k: Kit) {
+    let p = PH_POOL
+    let y = PH_FLOOR
+    k.look = k.tiling(.Harlequin, 0.20, 0.235, WHITE, COBALT, SKYBLUE, 0)
+    k.dye = 0
+    let n: u64 = 48
+    k.sheet(n, 1, { u, v => v3(p.x + PH_BANK * cos(u * TAU), mix(y, y + 0.28, v), p.z - PH_BANK * sin(u * TAU)) })
+    k.look = MARBLE
+    k.turned(p.x, y, p.z, [v2(PH_BANK, 0.0), v2(PH_BANK + 0.05, 0.0), v2(PH_BANK + 0.05, 0.045), v2(PH_BANK + 0.004, 0.055)], n)
+    k.turned(p.x, y + 0.27, p.z, [v2(PH_BANK, 0.0), v2(PH_BANK + 0.045, 0.015), v2(PH_BANK + 0.045, 0.055), v2(PH_BANK + 0.02, 0.070), v2(PH_BANK - 0.21, 0.070), v2(PH_BANK - 0.22, 0.050), v2(PH_BANK - 0.22, -0.10)], n)
+    let water = k.stuff(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(0.13, 0.42, 0.33), pitch: 14.0, ink: 9, edge: 9, line: 0.8, most: 0.30, level: true, glow: 0.35 })
+    k.look = water
+    k.turned(p.x, 0.0, p.z, [v2(PH_BANK - 0.215, p.y - 0.03), v2(0.0, p.y - 0.03)], n)
+}
+const PH_FROM: f32 = 0.30
+const PH_EDGE: f32 = 2.06
+const PH_RAIL: f32 = 0.62
+
+fn Kit.ph_rail(mut k: Kit, line: [V3], tall: f32, gap: f32) {
+    let look = k.look
+    let run: Vec<f32> = [0.0]
+    for i in 1..line.len() { run.push(run[i - 1] + line[i].sub(line[i - 1]).len()) }
+    let long = run[run.len() - 1]
+    let n = umax((long / gap + 0.5).to_u64(), 1)
+    let feet: Vec<V3> = []
+    let j: u64 = 0
+    for i in 0..n + 1 {
+        let s = long * f(i) / f(n)
+        while j + 2 < run.len() && run[j + 1] < s { j += 1 }
+        feet.push(line[j].lerp(line[j + 1], (s - run[j]) / (run[j + 1] - run[j])))
+    }
+    k.look = THIN_IRON
+    for i in 0..n + 1 {
+        k.rod(feet[i], feet[i].add(v3(0.0, tall, 0.0)), if i % 6 == 0 { 0.022 } else { 0.0125 }, 5)
+        if i == n { continue }
+        let c = feet[i].lerp(feet[i + 1], 0.5).add(v3(0.0, tall * 0.885, 0.0))
+        let e = feet[i + 1].sub(feet[i]).norm()
+        let r = min(gap * 0.5 - 0.020, 0.050)
+        k.tube([c.go(e, cos(f(q) / 10.0 * TAU) * r).add(v3(0.0, sin(f(q) / 10.0 * TAU) * r, 0.0)) for q in 0..11], [0.011], 5)
+    }
+    for h in [0.09f32, 0.79] { k.tube([p.add(v3(0.0, tall * h, 0.0)) for p in line], [0.013], 5) }
+    k.look = GOLD
+    k.tube([p.add(v3(0.0, tall, 0.0)) for p in line], [0.024], 7)
+    k.look = look
+}
+fn ph_way(u: f32) -> f32 { mix(PH_FROM, 1.0, u) }
+
+fn Kit.ph_gallery(mut k: Kit) {
+    let y = PH_UP
+    let n: u64 = 30
+    k.look = CREAM_IRON
+    k.dye = 0
+    k.sheet(n, 1, { u, v => ph_ring(ph_way(u), mix(PH_EDGE, PH_IN - 0.03, v), y) })
+    k.sheet(n, 1, { u, v => ph_ring(ph_way(u), mix(PH_EDGE, PH_IN - 0.03, v), y - 0.05) })
+    k.sheet(n, 1, { u, v => ph_ring(ph_way(u), PH_EDGE - 0.02, mix(y - 0.105, y + 0.012, v)) })
+    k.sheet(1, 1, { u, v => ph_ring(PH_FROM, mix(PH_EDGE, PH_IN - 0.03, u), mix(y - 0.09, y, v)) })
+    k.sheet(1, 1, { u, v => ph_ring(1.0, mix(PH_EDGE, PH_IN - 0.03, u), mix(y - 0.09, y, v)).add(v3(0.0, 0.0, 0.01)) })
+    k.look = THIN_IRON
+    for i in 4..13 {
+        let a = f(i) / 12.0
+        let line: Vec<V3> = []
+        for j in 0..9 { let q = f(j) / 8.0 * PI * 0.5; line.push(ph_ring(a, mix(PH_IN, PH_EDGE + 0.05, 1.0 - cos(q)), y - 0.06 - 0.62 * (1.0 - sin(q)))) }
+        k.tube(line, [0.020], 6)
+        let c = ph_ring(a, PH_IN - 0.17, y - 0.215)
+        let o = ph_ring(a, 1.0, 0.0)
+        k.tube([c.go(o, cos(f(q) / 12.0 * TAU) * 0.115).add(v3(0.0, sin(f(q) / 12.0 * TAU) * 0.115, 0.0)) for q in 0..13], [0.012], 5)
+    }
+    k.ph_rail([ph_ring(ph_way(f(i) / 28.0), PH_EDGE + 0.025, y) for i in 0..29], PH_RAIL, 0.150)
+}
+const PH_STEM: V3 = V3 { x: -1.72, y: 0.20, z: -1.02 }
+const PH_FOOT: f32 = 1.047
+const PH_HEAD: f32 = 11.264
+const PH_STEPS: u64 = 29
+const PH_TREAD: f32 = 0.92
+
+fn ph_step(i: u64, r: f32) -> V3 {
+    let each = (PH_HEAD - PH_FOOT) / f(PH_STEPS)
+    let a = PH_FOOT + each * (f(i) + 0.5)
+    v3(PH_STEM.x + cos(a) * r, PH_FLOOR + (PH_UP - PH_FLOOR) * f(i + 1) / f(PH_STEPS), PH_STEM.z + sin(a) * r)
+}
+
+fn Kit.ph_stair(mut k: Kit) {
+    let look = k.look
+    let each = (PH_HEAD - PH_FOOT) / f(PH_STEPS)
+    let r0: f32 = 0.25
+    k.look = CREAM_IRON
+    k.dye = 0
+    let edge: Vec<V3> = []
+    for i in 0..PH_STEPS {
+        let a = PH_FOOT + each * f(i)
+        let b = a + each * 1.06
+        let y = ph_step(i, 1.0).y
+        let p: Vec<V2> = []
+        p.push(v2(cos(a) * r0, sin(a) * r0))
+        for j in 0..5 { let g = mix(a, b, f(j) / 4.0); p.push(v2(cos(g) * PH_TREAD, sin(g) * PH_TREAD)) }
+        p.push(v2(cos(b) * r0, sin(b) * r0))
+        let n = p.len()
+        k.look = CREAM_IRON
+        k.flat([v3(PH_STEM.x + p[n - 1 - j].x, y, PH_STEM.z + p[n - 1 - j].y) for j in 0..n])
+        k.flat([v3(PH_STEM.x + p[j].x, y - 0.040, PH_STEM.z + p[j].y) for j in 0..n])
+        for j in 0..n {
+            let q0 = p[j]
+            let q1 = p[(j + 1) % n]
+            k.flat([v3(PH_STEM.x + q0.x, y - 0.040, PH_STEM.z + q0.y), v3(PH_STEM.x + q1.x, y - 0.040, PH_STEM.z + q1.y), v3(PH_STEM.x + q1.x, y, PH_STEM.z + q1.y), v3(PH_STEM.x + q0.x, y, PH_STEM.z + q0.y)])
+        }
+        edge.push(ph_step(i, PH_TREAD - 0.035))
+    }
+    k.look = THIN_IRON
+    k.tube([ph_step(i, r0 + 0.01).add(v3(0.0, -0.05, 0.0)) for i in 0..PH_STEPS], [0.022], 6)
+    k.tube([p.add(v3(0.0, -0.075, 0.0)) for p in edge], [0.024], 6)
+    for i in 0..PH_STEPS { k.rod(edge[i], edge[i].add(v3(0.0, PH_RAIL, 0.0)), 0.0135, 5) }
+    k.tube([p.add(v3(0.0, PH_RAIL * 0.80, 0.0)) for p in edge], [0.011], 5)
+    k.look = GOLD
+    k.tube([p.add(v3(0.0, PH_RAIL, 0.0)) for p in edge], [0.024], 7)
+    let a = edge[0]
+    k.turned(a.x, PH_FLOOR, a.z, [v2(0.050, 0.0), v2(0.050, 0.03), v2(0.026, 0.06), v2(0.024, 0.74), v2(0.050, 0.78), v2(0.056, 0.83), v2(0.0, 0.89)], 10)
+    k.look = look
+}

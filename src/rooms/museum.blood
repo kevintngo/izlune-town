@@ -1,0 +1,296 @@
+namespace town
+
+const MS_LOW: f32 = -4.70
+const MS_GROUND: f32 = 0.45
+const MS_GROUND_TOP: f32 = 3.72
+const MS_UPPER: f32 = 4.14
+const MS_UPPER_TOP: f32 = 7.36
+const MS_ROOF: f32 = 8.02
+const MS_CROWN: f32 = 9.56
+const MS_DEEP: f32 = 3.4
+const MS_HALL: f32 = 3.10
+const MS_IN: f32 = 3.46
+const MS_OUT: f32 = 6.60
+const MS_EDGE: f32 = 6.92
+const MS_WING: f32 = 5.03
+const MS_HALL_EYE: f32 = 3.05
+const MS_BAY: f32 = 2.36
+const MS_SIDE: f32 = 1.48
+const MS_SIDE_X: f32 = 4.10
+const MS_LOW_SPRING: f32 = -3.30
+const MS_BAY_TOP: f32 = -1.56
+const MS_SIDE_TOP: f32 = -1.86
+const MS_ASHLAR: u32 = COMMON
+const MS_TRIM: u32 = COMMON + 1
+const MS_PATINA: u32 = COMMON + 2
+const MS_BRICKS: u32 = COMMON + 3
+const MS_LOZENGE: u32 = COMMON + 4
+const MS_SMOKE: u32 = COMMON + 5
+const MS_IVORY: u32 = COMMON + 6
+const MS_BONE: u32 = COMMON + 7
+const MS_GLASS: u32 = COMMON + 8
+const MS_STATUE: u32 = COMMON + 9
+const MS_SHINE: u32 = COMMON + 10
+const MS_BRASS: u32 = COMMON + 11
+const MS_WALL: u32 = COMMON + 12
+const MS_JOINER: u32 = COMMON + 13
+const MS_FLAT: u32 = COMMON + 14
+const MS_TERRACE: u32 = COMMON + 15
+const MS_ROSE: u32 = COMMON + 16
+const MS_CRYSTAL: u32 = COMMON + 17
+const MS_LEAF: u32 = COMMON + 18
+const MS_CRATE: u32 = COMMON + 19
+const MS_FLAT_LINED: u32 = COMMON + 20
+const MS_HIDE: u32 = COMMON + 21
+const MS_GREEN: u32 = COMMON + 22
+const MS_TUMMY: u32 = COMMON + 23
+const MS_EGGSHELL: u32 = COMMON + 24
+const MS_EGG_IN: u32 = COMMON + 25
+const MS_SILK: u32 = COMMON + 26
+const MS_DUSKY: u32 = COMMON + 27
+const MS_MISTY: u32 = COMMON + 28
+const MS_VERDI: u32 = COMMON + 29
+const MS_AIR: u32 = COMMON + 30
+
+fn ms_looks() -> Vec<Look> {
+    [
+        Look { lay: .Ashlar, w: 0.62, h: 0.310, bevel: 0.012, pale: 0.99, rough: 0.03, mixed: 0.08, motley: 0.65, wash: v3(0.94, 0.775, 0.52), pitch: 9.5, ink: 7, most: 0.46 },
+        Look { pale: 1.0, rough: 0.04, wash: v3(0.975, 0.865, 0.645), pitch: 9.0, ink: 7, most: 0.50 },
+        Look { pale: 0.94, rough: 0.05, wash: v3(0.27, 0.60, 0.51), pitch: 8.5, ink: 9, most: 0.48 },
+        Look { lay: .Ashlar, w: 0.40, h: 0.150, bevel: 0.010, pale: 0.96, rough: 0.04, mixed: 0.16, motley: 0.85, wash: v3(0.50, 0.24, 0.40), lined: false, pitch: 13.0, ink: 12, line: 0.7, most: 0.18 },
+        Look { lay: .Harlequin, w: 0.62, h: 0.62, bevel: 0.008, pale: 0.99, rough: 0.0, mixed: 0.06, wash: v3(0.985, 0.95, 0.86), pair: MIDNIGHT, pitch: 9.0, ink: 8, most: 0.40 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.20, 0.27, 0.45), lined: false, pitch: 13.0, ink: 8, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.02, wash: v3(0.985, 0.925, 0.795), lined: false, pitch: 12.0, ink: 7, line: 0.85, most: 0.16 },
+        Look { pale: 1.0, rough: 0.03, motley: 0.2, wash: v3(1.0, 0.965, 0.86), pitch: 8.0, ink: 7, edge: 0, line: 1.05, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.80, 0.925, 0.955), lined: false, ink: 21, edge: 21, line: 0.45 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.965, 0.905, 0.785), lined: false, pitch: 11.0, ink: 7, edge: 0, line: 0.95, most: 0.13 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 1.0, 1.0), lined: false, ink: 1, edge: 1, line: 0.0, most: 0.10 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.10, wash: v3(0.97, 0.76, 0.32), pitch: 10.0, ink: 7, line: 0.9, most: 0.26 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 1.0, 1.0), lined: false, pitch: 13.0, ink: 7, line: 0.8, most: 0.16 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.31, 0.105, 0.030), pitch: 8.5, ink: 7, line: 0.85, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 1.0, 1.0), lined: false, ink: 7, edge: 7, line: 0.45, most: 0.12 },
+        Look { lay: .Ashlar, w: 0.80, h: 0.80, bevel: 0.010, pale: 1.0, rough: 0.02, mixed: 0.08, motley: 0.5, wash: v3(0.965, 0.885, 0.735), lined: false, pitch: 12.0, ink: 7, line: 0.7, most: 0.20 },
+        Look { pale: 1.0, rough: 0.04, wash: v3(0.90, 0.60, 0.58), pitch: 9.0, ink: 10, most: 0.36 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.25, wash: v3(1.0, 1.0, 1.0), pitch: 9.0, ink: 8, line: 0.9, most: 0.22 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.15, wash: v3(0.98, 0.76, 0.28), lined: false, ink: 3, edge: 3, line: 0.8, most: 0.20 },
+        Look { pale: 0.98, rough: 0.05, mixed: 0.10, motley: 0.5, wash: v3(0.93, 0.76, 0.50), pitch: 10.5, ink: 7, line: 0.85, most: 0.24 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 1.0, 1.0), lined: false, pitch: 11.0, ink: 12, edge: 0, line: 0.95, most: 0.13 },
+        Look { pale: 1.0, rough: 0.04, wash: v3(0.88, 0.63, 0.50), lined: false, pitch: 11.0, ink: 12, edge: 0, line: 1.0, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.52, 0.79, 0.45), pitch: 9.0, ink: 9, edge: 0, line: 1.0, most: 0.18 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.95, 0.94, 0.66), pitch: 9.0, ink: 9, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.94, 0.80), pitch: 8.5, ink: 7, edge: 0, line: 1.05, most: 0.18 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.76, 0.62), pitch: 9.0, ink: 23, line: 0.9, most: 0.26 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.20, wash: v3(0.98, 0.66, 0.16), lined: false, pitch: 10.0, ink: 7, edge: 7, line: 0.9, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.145, 0.215, 0.385), lined: false, ink: 8, edge: 8, line: 0.30, most: 0.08 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.285, 0.375, 0.560), lined: false, ink: 8, edge: 8, line: 0.30, most: 0.08 },
+        Look { pale: 1.0, rough: 0.02, wash: v3(0.38, 0.69, 0.58), pitch: 9.5, ink: 9, edge: 0, line: 1.0, most: 0.24 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.26, wash: v3(1.0, 1.0, 1.0), lined: false, pitch: 11.0, ink: 7, edge: 0, line: 1.0, most: 0.10 },
+    ]
+}
+
+fn ms_bow(x: f32, y: f32, half: f32, spring: f32, rise: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y)]
+    for i in 0..n + 1 { let t = f(i) / f(n) * PI; out.push(v2(x + half * cos(t), spring + rise * sin(t))) }
+    out.push(v2(x - half, y))
+    out
+}
+fn ms_hall_hole() -> Vec<V2> { ms_bow(0.0, MS_GROUND, MS_HALL, MS_ROOF, MS_CROWN - MS_ROOF, 44) }
+
+fn ms_vault(i: u64) -> Vec<V2> {
+    if i == 1 { ms_bow(0.0, MS_LOW - 0.03, MS_BAY, MS_LOW_SPRING, MS_BAY_TOP - MS_LOW_SPRING, 36) } else { ms_bow((f(i) - 1.0) * MS_SIDE_X, MS_LOW - 0.03, MS_SIDE, MS_LOW_SPRING, MS_SIDE_TOP - MS_LOW_SPRING, 28) }
+}
+fn ms_box2(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<V2> { [v2(x1, y0), v2(x1, y1), v2(x0, y1), v2(x0, y0)] }
+fn Kit.ms_side(mut k: Kit, x: f32) -> Xf { k.put(shift(x, 0.0, 0.0).then(turn_y(PI * 0.5))) }
+fn ms_door_low() -> Vec<V2> { ms_bow(1.90, MS_GROUND + 0.004, 0.66, MS_GROUND + 1.95, 0.66, 14) }
+fn ms_door_high() -> Vec<V2> { ms_bow(1.80, MS_UPPER + 0.004, 0.86, MS_UPPER + 1.98, 0.86, 16) }
+
+fn Kit.ms_party(mut k: Kit, x: f32, y0: f32, y1: f32, thick: f32, holes: [Vec<V2>]) {
+    let b = k.ms_side(x)
+    k.plate(ms_box2(0.001, y0, MS_DEEP, y1), holes, 0.0, thick)
+    k.at = b
+}
+
+fn Kit.ms_room(mut k: Kit, s: f32, y0: f32, y1: f32, wall: u32, dye: u32) {
+    let look = k.look
+    let old = k.dye
+    k.look = wall
+    k.dye = dye
+    let a = min(s * MS_IN, s * MS_OUT)
+    let b = max(s * MS_IN, s * MS_OUT)
+    k.box(a - 0.06, y0, -MS_DEEP - 0.06, b + 0.06, y1, -MS_DEEP)
+    if s > 0.0 { k.box(MS_OUT, y0, -MS_DEEP, MS_OUT + 0.06, y1, -0.001) } else { k.box(-MS_OUT - 0.06, y0, -MS_DEEP, -MS_OUT, y1, -0.001) }
+    k.ms_party(if s > 0.0 { MS_IN - 0.06 } else { -MS_IN }, y0, y1, 0.06, [if y0 < 2.0 { ms_door_low() } else { ms_door_high() }])
+    k.look = look
+    k.dye = old
+}
+
+fn Kit.ms_ammonite(mut k: Kit, r: f32, sides: u64, ribs: bool) {
+    let n: u64 = 64
+    let turns: f32 = 15.4
+    let pull: f32 = 0.150
+    let line: Vec<V3> = []
+    let rad: Vec<f32> = []
+    for i in 0..n + 1 {
+        let a = turns * f(i) / f(n)
+        let q = std.f32.exp(-pull * a)
+        line.push(v3(cos(a) * r * 0.76 * q, sin(a) * r * 0.76 * q, 0.10 * r + 0.05 * r * (1.0 - q)))
+        rad.push(max(r * 0.245 * q, 0.004))
+    }
+    k.tube(line, rad, sides)
+    if ribs {
+        for i in 0..30 {
+            let a = 0.10 + 0.235 * f(i) + 0.006 * f(i) * f(i) * 0.5
+            let q = std.f32.exp(-pull * a)
+            if q < 0.16 { continue }
+            let c = v2(cos(a), sin(a))
+            let m = r * 0.76 * q
+            let w = r * 0.245 * q
+            k.touch([v3(c.x * (m - w * 0.75), c.y * (m - w * 0.75), 0.10 * r + w * 0.70), v3(c.x * m, c.y * m, 0.10 * r + w * 1.04), v3(c.x * (m + w * 0.80), c.y * (m + w * 0.80), 0.10 * r + w * 0.66)], 1.5, 7, 2, 0.8)
+        }
+    }
+}
+
+pub fn museum() -> Room {
+    let k = Kit.new(141)
+    k.own = ms_looks()
+    k.east = stands("museum")
+    k.ms_hall_shell()
+    k.ms_bones()
+    k.ms_hall_things()
+    k.ms_banners()
+    k.ms_forest()
+    k.ms_gallery()
+    k.ms_sea()
+    k.ms_wings()
+    k.ms_workshop()
+    k.ms_store()
+    k.cut_ground(-7.0, 7.0, -5.0, FLAGS, 0, [ms_vault(0), ms_vault(1), ms_vault(2)], 51)
+    k.ms_store_front()
+    k.ms_front()
+    k.ms_roof()
+    k.ms_terrace()
+    k.ms_pavement()
+    k.ms_yard()
+    let fronts: Vec<Front> = [
+        Front { x0: -MS_HALL, y0: MS_GROUND, x1: MS_HALL, y1: MS_CROWN + 0.02, eye: v3(0.0, MS_HALL_EYE, 8.0), eave: 8.60, top: 2.20, mood: v3(0.92, 0.80, 0.72) },
+        Front { x0: MS_IN, y0: MS_GROUND, x1: MS_OUT, y1: MS_GROUND_TOP, eye: v3(MS_WING, MS_GROUND + 1.95, 8.0), mood: v3(0.72, 1.10, 1.00) },
+        Front { x0: MS_IN, y0: MS_UPPER, x1: MS_OUT, y1: MS_UPPER_TOP, eye: v3(MS_WING, MS_UPPER + 1.95, 8.0), mood: v3(1.24, 0.78, 0.74) },
+        Front { x0: -MS_OUT, y0: MS_GROUND, x1: -MS_IN, y1: MS_GROUND_TOP, eye: v3(-MS_WING, MS_GROUND + 1.95, 8.0), mood: v3(0.92, 0.56, 0.72) },
+        Front { x0: -MS_OUT, y0: MS_UPPER, x1: -MS_IN, y1: MS_UPPER_TOP, eye: v3(-MS_WING, MS_UPPER + 1.95, 8.0), mood: v3(0.42, 0.50, 0.90) },
+        Front { x0: -MS_BAY, y0: MS_LOW, x1: MS_BAY, y1: MS_BAY_TOP + 0.02, eye: v3(0.0, MS_LOW + 1.90, 8.0), mood: v3(0.92, 1.16, 0.86) },
+        Front { x0: -MS_SIDE_X - MS_SIDE, y0: MS_LOW, x1: -MS_SIDE_X + MS_SIDE, y1: MS_SIDE_TOP + 0.02, eye: v3(-MS_SIDE_X, MS_LOW + 1.90, 8.0), mood: v3(0.92, 1.16, 0.86) },
+        Front { x0: MS_SIDE_X - MS_SIDE, y0: MS_LOW, x1: MS_SIDE_X + MS_SIDE, y1: MS_SIDE_TOP + 0.02, eye: v3(MS_SIDE_X, MS_LOW + 1.90, 8.0), mood: v3(0.92, 1.16, 0.86) }]
+    let r = k.as_room(Daylight { soft: 0.0007, ..morning() }, 7.0, 7.0, 12.4, 5.6, fronts)
+    r.moves.push(Moving { name: "hatchling", frames: 24, hold: 3, at: v3(MS_EGG.x, MS_LOW, MS_EGG.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "watchwoman", frames: 24, hold: 3, at: v3(MS_WATCH.x, MS_LOW, MS_WATCH.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "witnesses", frames: 12, hold: 3, at: v3(1.45, MS_LOW, -1.10), ppm: 270.0 })
+    r.moves.push(Moving { name: "teacher", frames: 16, hold: 3, at: v3(-1.13, MS_GROUND, -0.56), ppm: 270.0 })
+    r.moves.push(Moving { name: "class", frames: 16, hold: 4, at: v3(-2.25, MS_GROUND, -0.60), ppm: 270.0 })
+    r.moves.push(Moving { name: "as tall as a toe", frames: 16, hold: 4, at: v3(0.30, MS_STAND, -1.14), ppm: 270.0 })
+    r.moves.push(Moving { name: "artist", frames: 16, hold: 4, at: v3(1.74, MS_GROUND, -0.50), ppm: 270.0 })
+    r.moves.push(Moving { name: "duster", frames: 16, hold: 2, at: v3(2.70, 2.28, MS_LADDER.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "serpent", frames: 16, hold: 6, at: MS_SERPENT, ppm: 200.0 })
+    r.moves.push(Moving { name: "nestlings", frames: 18, hold: 2, at: v3(4.20, 6.50, MS_SPINE), ppm: 270.0 })
+    r.moves.push(Moving { name: "keeper", frames: 24, hold: 3, at: v3(5.10, MS_UPPER, -2.70), ppm: 270.0 })
+    r.moves.push(Moving { name: "hears the sea", frames: 12, hold: 4, at: v3(5.57, MS_UPPER, -1.00), ppm: 270.0 })
+    r.moves.push(Moving { name: "peeps", frames: 16, hold: 3, at: v3(4.45, MS_UPPER, -0.68), ppm: 270.0 })
+    r.moves.push(Moving { name: "guest", frames: 24, hold: 3, at: MS_GUEST_AT, ppm: 270.0 })
+    r.moves.push(Moving { name: "painted lady", frames: 24, hold: 3, at: v3(MS_LADY.x, 1.40, -3.20), ppm: 270.0 })
+    r.moves.push(Moving { name: "upside down", frames: 12, hold: 3, at: v3(5.70, MS_GROUND, -0.74), ppm: 270.0 })
+    r.moves.push(Moving { name: "collector", frames: 20, hold: 3, at: v3(-5.16, MS_GROUND, -0.92), ppm: 270.0 })
+    r.moves.push(Moving { name: "twins", frames: 16, hold: 4, at: MS_CASE, ppm: 270.0 })
+    r.moves.push(Moving { name: "light", frames: 16, hold: 3, at: v3(-6.00, MS_GROUND, -0.42), ppm: 270.0 })
+    r.moves.push(Moving { name: "marble", frames: 1, hold: 72, at: MS_BUST, ppm: 270.0 })
+    r.moves.push(Moving { name: "nose", frames: 20, hold: 3, at: v3(MS_BUST.x + 0.56, MS_UPPER, MS_BUST.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "puzzled", frames: 16, hold: 4, at: v3(-3.80, MS_UPPER, -0.66), ppm: 270.0 })
+    r.moves.push(Moving { name: "cleaner", frames: 24, hold: 3, at: v3(-5.10, MS_UPPER, -2.36), ppm: 270.0 })
+    for i in 0..5 { r.moves.push(Moving { name: "statue", frames: 1, hold: 72, at: v3(ms_perch(i), MS_ROOF, MS_ROW), ppm: 270.0 }) }
+    r.moves.push(Moving { name: "pigeons", frames: 24, hold: 3, at: v3(ms_perch(1), MS_ROOF, MS_ROW + 0.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "lovers", frames: 16, hold: 4, at: v3(6.08, MS_ROOF, -0.90), ppm: 270.0 })
+    r.moves.push(Moving { name: "star gazer", frames: 12, hold: 5, at: v3(4.75, MS_ROOF, -1.90), ppm: 270.0 })
+    r.moves.push(Moving { name: "hopeful", frames: 16, hold: 2, at: MS_HOPE, ppm: 270.0 })
+    r.moves.push(Moving { name: "seller", frames: 16, hold: 4, at: v3(-6.62, 0.0, 0.62), ppm: 270.0 })
+    r.moves.push(Moving { name: "runaway", frames: 12, hold: 6, at: MS_AWAY, ppm: 270.0 })
+    r.moves.push(Moving { name: "crumbs", frames: 24, hold: 3, at: v3(-5.15, MS_ROOF, -0.50), ppm: 270.0 })
+    r
+}
+
+pub fn museum_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.own = ms_looks()
+    k.folk = true
+    if i == 0 { let b = k.put(shift(MS_EGG.x, MS_EGG.y + 0.05, MS_EGG.z)); k.ms_hatchling(t); k.at = b }
+    else if i == 1 { k.ms_watchwoman(t, stage) }
+    else if i == 2 { k.ms_witnesses(t) }
+    else if i == 3 { k.ms_teacher(t, stage) }
+    else if i == 4 { k.ms_class(t, stage) }
+    else if i == 5 { k.ms_measured(t, stage) }
+    else if i == 6 { k.ms_artist(t, stage) }
+    else if i == 7 { k.ms_duster(t, stage) }
+    else if i == 8 { k.folk = false; k.ms_serpent(t) }
+    else if i == 9 { k.ms_nestlings(t) }
+    else if i == 10 { k.ms_keeper(t, stage) }
+    else if i == 11 { k.ms_hears(t, stage) }
+    else if i == 12 { k.ms_peeps(t, stage) }
+    else if i == 13 { k.ms_guest(t, stage) }
+    else if i == 14 { k.ms_painted_lady(t, stage) }
+    else if i == 15 { k.ms_upside(t, stage) }
+    else if i == 16 { k.ms_collector(t, stage) }
+    else if i == 17 { k.ms_twins(t, stage) }
+    else if i == 18 { k.ms_light(t, stage) }
+    else if i == 19 { k.ms_bust() }
+    else if i == 20 { k.ms_gluer(t, stage) }
+    else if i == 21 { k.ms_puzzled(t, stage) }
+    else if i == 22 { k.ms_cleaner(t, stage) }
+    else if i >= 23 && i < 28 { k.ms_statue(i - 23, stage) }
+    else if i == 28 { k.ms_pigeons(t, stage) }
+    else if i == 29 { k.ms_lovers(t, stage) }
+    else if i == 30 { k.ms_star_gazer(t, stage) }
+    else if i == 31 { k.ms_hopeful(t) }
+    else if i == 32 { k.ms_seller(t, stage) }
+    else if i == 33 { k.ms_runaway(t) }
+    else if i == 34 { k.ms_crumbs(t) }
+    k.folk = false
+    k.dye = 0
+}
+
+pub fn museum_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(141)
+    let _ = s.dress((Body { woman: true, tall: 1.43 }, Wear { garb: .Robe, main: TEAL, under: CREAM, band: CORAL, hat: .Night, hat_dye: CREAM, shoes: CRIMSON, skin: PEACH, hair: SILVER, style: .Braid, flare: 0.10, arms: 5, long: 4.25 }))
+    let _ = s.dress(collared(haired(lady(1, AMBER, WHITE), .Bun, AUBURN), 3, WHITE))
+    let _ = s.dress(girl(2, CORAL, WHITE))
+    let _ = s.dress(boy(7, WHITE, CRIMSON))
+    let _ = s.dress(girl(9, LEMON, SKYBLUE))
+    let _ = s.dress(boy(6, MINT, UMBER))
+    let _ = s.dress(girl(5, ROSE, CREAM))
+    let _ = s.dress(hatted(haired(granny(2, TERRACOTTA, CREAM), .Bob, SILVER), .Straw, BLOND, CORAL))
+    let _ = s.dress((Body { tall: 0.91, grown: 0.14 }, Wear { garb: .Shirt, under: LEMON, legs: CRIMSON, hose: CREAM, hair: BLOND, style: .Tousled, skin: PEACH }))
+    let _ = s.dress((Body { woman: true, tall: 1.52, grown: 0.66 }, Wear { main: CORAL, band: WHITE, under: WHITE, skin: PEACH, hair: BLOND, style: .Braids, long: 3.3, flare: 0.11, hose: WHITE, shoes: UMBER, arms: 4 }))
+    let w = workman(3, MUSTARD, CREAM, MUSTARD)
+    let _ = s.dress((w.0, Wear { beard: .No, ..w.1 }))
+    let _ = s.dress((Body { woman: true, tall: 1.42 }, Wear { main: IVORY, vest: 0, band: CORAL, under: WHITE, collar: 5, skin: EBONY, hair: RAVEN, style: .Bun, gloves: WHITE, arms: 1, long: 4.4, flare: 0.13, shoes: UMBER, hose: CREAM }))
+    let _ = s.dress((Body { woman: true, tall: 0.98, grown: 0.26 }, Wear { main: LEMON, band: CORAL, skin: PEACH, hair: AUBURN, style: .Bob, long: 3.2, flare: 0.10, hose: WHITE, shoes: CORAL, arms: 4 }))
+    let _ = s.dress((Body { tall: 1.10, grown: 0.34 }, Wear { garb: .Shirt, under: WHITE, legs: ORANGE, hose: CREAM, vest: 0, band: UMBER, hair: UMBER, style: .Curls, skin: HONEY }))
+    let _ = s.dress((Body { woman: true, tall: 1.44 }, Wear { main: SKYBLUE, vest: 0, band: WHITE, under: WHITE, collar: 0, skin: FAIR, hair: WHITE, style: .Bun, arms: 3, flare: 0.15 }))
+    let _ = s.dress((Body { tall: 1.52, girth: 1.10 }, Wear { garb: .Coat, main: MUSTARD, vest: WHITE, under: WHITE, legs: CREAM, hose: WHITE, long: 3.0, flare: 0.09, band: CREAM, buttons: GOLD, collar: 1, skin: PEACH, hair: UMBER, style: .Curls, beard: .Lip }))
+    let _ = s.dress((Body { tall: 1.06, grown: 0.32 }, Wear { garb: .Shirt, under: WHITE, legs: NAVY, hose: 0, band: UMBER, hair: BLOND, style: .Short, skin: PEACH, shoes: UMBER }))
+    let _ = s.dress((Body { tall: 1.50, girth: 1.12 }, Wear { garb: .Coat, main: PLUM, vest: CREAM, under: WHITE, legs: CREAM, hose: WHITE, long: 2.6, flare: 0.07, band: MAUVE, buttons: GOLD, collar: 1, skin: PEACH, hair: WHITE, style: .Bald, beard: .Lip, shoes: UMBER }))
+    for i in 0..2 { let _ = s.dress((Body { woman: true, tall: 1.00, grown: 0.26 }, Wear { main: ORANGE, band: WHITE, under: WHITE, collar: 2, skin: PEACH, hair: AUBURN, style: .Twins, long: 3.2, flare: 0.11, hose: WHITE, shoes: UMBER, arms: 3 })) }
+    let _ = s.dress((Body { woman: true, tall: 0.96, grown: 0.24 }, Wear { main: NAVY, band: CREAM, under: WHITE, collar: 2, skin: PEACH, hair: BLOND, style: .Bob, long: 3.2, flare: 0.11, hose: WHITE, shoes: CORAL, arms: 4 }))
+    let _ = s.dress((Body { woman: true, tall: 1.43 }, Wear { main: TEAL, band: WHITE, under: WHITE, apron: WHITE, collar: 0, arms: 1, hat: .Kerchief, hat_dye: CORAL, skin: BRONZE, hair: RAVEN, style: .Bun, long: 4.3, flare: 0.13, shoes: UMBER, hose: CREAM }))
+    let _ = s.dress((Body { tall: 1.52, girth: 1.05 }, Wear { garb: .Robe, main: RUST, under: WHITE, band: CREAM, hair: SILVER, style: .Tousled, beard: .Full, glasses: true, skin: PEACH, shoes: UMBER, arms: 1, long: 3.6, flare: 0.08 }))
+    let _ = s.dress((Body { tall: 1.48 }, Wear { garb: .Shirt, under: WHITE, vest: COBALT, legs: UMBER, hose: 0, band: CREAM, arms: 1, hair: AUBURN, style: .Swept, beard: .Full, skin: FAIR, shoes: UMBER }))
+    let _ = s.dress((Body { woman: true, tall: 1.56 }, Wear { main: SAGE, flare: 0.13, long: 5.0, arms: 2, style: .Bun, hair: SILVER, collar: 0 }))
+    let _ = s.dress((Body { tall: 1.60 }, Wear { garb: .Robe, main: SAGE, under: SAGE, band: SAGE, flare: 0.045, long: 4.8, arms: 2, style: .Bald, beard: .Full, hair: SILVER, cape: SAGE }))
+    let _ = s.dress((Body { tall: 1.56 }, Wear { garb: .Shirt, under: SAGE, legs: SAGE, vest: SAGE, hose: SAGE, boots: true, hat: .Straw, hat_dye: SAGE, band: SAGE, style: .Short, hair: SILVER }))
+    let _ = s.dress((Body { woman: true, tall: 1.56 }, Wear { main: SAGE, flare: 0.13, long: 5.0, arms: 3, style: .Long, hair: SILVER, collar: 0, cloak: SAGE }))
+    let _ = s.dress((Body { tall: 1.56 }, Wear { garb: .Coat, main: SAGE, under: SAGE, vest: SAGE, legs: SAGE, hose: SAGE, long: 3.2, flare: 0.08, style: .Curls, hair: SILVER }))
+    let _ = s.dress((Body { tall: 1.50 }, Wear { garb: .Coat, main: COBALT, vest: CREAM, under: WHITE, legs: SAND, hose: WHITE, long: 1.35, flare: 0.02, band: CREAM, buttons: GOLD, hair: CHESTNUT, style: .Swept, skin: PEACH, shoes: UMBER }))
+    let _ = s.dress((Body { woman: true, tall: 1.42 }, Wear { main: CORAL, band: WHITE, under: WHITE, collar: 0, skin: BRONZE, hair: RAVEN, style: .Bob, long: 4.0, flare: 0.09, arms: 3, hose: WHITE, shoes: UMBER }))
+    let _ = s.dress((Body { woman: true, tall: 1.44 }, Wear { garb: .Robe, main: WINE, under: CREAM, band: AMBER, hair: SILVER, style: .Bun, skin: PEACH, shoes: UMBER, long: 4.3, flare: 0.11, arms: 0 }))
+    let _ = s.dress((Body { tall: 1.46, girth: 1.10 }, Wear { garb: .Shirt, under: CREAM, vest: VIOLET, legs: GRAPHITE, hose: 0, band: ROSE, arms: 1, hair: UMBER, style: .Short, beard: .Lip, hat: .Beret, hat_dye: VIOLET, skin: HONEY, shoes: UMBER }))
+    ms_gallery_folk(mut s)
+    ms_roof_folk(mut s)
+    ms_workshop_folk(mut s)
+    ms_store_folk(mut s)
+    s
+}

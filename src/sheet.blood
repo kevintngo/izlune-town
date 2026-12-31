@@ -1,0 +1,144 @@
+namespace town
+
+pub struct Place { pub name: str, pub x: f32 }
+
+fn plots() -> Vec<(str, f32, f32)> {
+    [
+        ("falls", 5.6, 5.2), ("birches", 6.0, 6.0), ("school", 5.6, 5.6), ("windmill", 5.6, 5.6), ("homes", 5.4, 5.4), ("vet", 5.6, 5.6),
+        ("park", 4.6, 4.4), ("florist", 4.6, 4.6), ("courtyard", 4.8, 4.8), ("bookshop", 5.0, 5.0), ("station", 7.4, 7.4), ("lake", 7.0, 7.0),
+        ("bakehouse", 5.4, 5.6), ("market", 5.4, 5.4), ("clocktower", 3.4, 3.4), ("inn", 7.8, 7.8), ("alley", 1.9, 1.9), ("theater", 6.4, 6.4),
+        ("palmhouse", 5.8, 5.8), ("makers", 5.4, 5.4), ("garden", 4.8, 4.8), ("museum", 7.0, 7.0), ("orchard", 5.4, 5.4), ("sweets", 5.0, 5.0),
+        ("music", 5.3, 5.3), ("harbor", 5.0, 6.1)
+    ]
+}
+
+pub fn stands(name: str) -> f32 {
+    let all: f32 = 0.0
+    for p in plots() { all += p.1 + p.2 }
+    let x = -all * 0.5
+    for p in plots() {
+        if p.0 == name { return x + p.1 }
+        x += p.1 + p.2
+    }
+    0.0
+}
+
+pub fn places() -> Vec<Place> {
+    let done: Vec<str> = ["falls", "birches", "school", "windmill", "homes", "vet", "park", "florist", "courtyard", "bookshop", "station", "lake", "bakehouse", "market", "clocktower", "inn", "alley", "theater", "palmhouse", "makers", "garden", "museum", "orchard", "sweets", "music", "harbor"]
+    [Place { name: q.clone(), x: stands(q) } for q in done]
+}
+
+pub fn make(name: str) -> Option<Room> needs { std.tasks.Tasks } {
+    match name {
+        "bakehouse" => .Some(bakehouse())
+        "park" => .Some(park())
+        "florist" => .Some(florist())
+        "courtyard" => .Some(courtyard())
+        "bookshop" => .Some(bookshop())
+        "market" => .Some(market())
+        "inn" => .Some(inn())
+        "alley" => .Some(alley())
+        "makers" => .Some(makers())
+        "garden" => .Some(garden())
+        "music" => .Some(music())
+        "harbor" => .Some(harbor())
+        "way1" | "way2" | "way3" | "way4" | "way5" => .Some(street(way_of(name)))
+        "falls" => .Some(falls())
+        "birches" => .Some(birches())
+        "school" => .Some(school())
+        "windmill" => .Some(windmill())
+        "homes" => .Some(homes())
+        "vet" => .Some(vet())
+        "station" => .Some(station())
+        "lake" => .Some(lake())
+        "clocktower" => .Some(clocktower())
+        "theater" => .Some(theater())
+        "palmhouse" => .Some(palmhouse())
+        "museum" => .Some(museum())
+        "orchard" => .Some(orchard())
+        "sweets" => .Some(sweets())
+        "icon" => .Some(icon())
+        "share" => .Some(share_room())
+        _ => .None
+    }
+}
+
+pub fn move_part(room: str, mut k: Kit, i: u64, t: f32, stage: Stage) needs { std.tasks.Tasks } {
+    k.at = k.home
+    k.look = STONE
+    k.dye = 0
+    match room {
+        "share" => share_part(mut k)
+        "falls" => falls_part(mut k, i, t, stage)
+        "birches" => birches_part(mut k, i, t, stage)
+        "school" => school_part(mut k, i, t, stage)
+        "windmill" => windmill_part(mut k, i, t, stage)
+        "homes" => homes_part(mut k, i, t, stage)
+        "vet" => vet_part(mut k, i, t, stage)
+        "station" => station_part(mut k, i, t, stage)
+        "lake" => lake_part(mut k, i, t, stage)
+        "clocktower" => clocktower_part(mut k, i, t, stage)
+        "theater" => theater_part(mut k, i, t, stage)
+        "palmhouse" => palmhouse_part(mut k, i, t, stage)
+        "museum" => museum_part(mut k, i, t, stage)
+        "orchard" => orchard_part(mut k, i, t, stage)
+        "sweets" => sweets_part(mut k, i, t, stage)
+        "bakehouse" => bakehouse_part(mut k, i, t)
+        "park" => park_part(mut k, i, t)
+        "florist" => florist_part(mut k, i, t)
+        "courtyard" => courtyard_part(mut k, i, t, stage)
+        "bookshop" => bookshop_part(mut k, i, t)
+        "market" => market_part(mut k, i, t, stage)
+        "inn" => inn_part(mut k, i, t)
+        "alley" => alley_part(mut k, i, t)
+        "makers" => makers_part(mut k, i, t)
+        "garden" => garden_part(mut k, i, t)
+        "music" => music_part(mut k, i, t)
+        "harbor" => harbor_part(mut k, stage, i, t)
+        "way1" | "way2" | "way3" | "way4" | "way5" => street_part(mut k, way_of(room), i, t, stage)
+        _ => {}
+    }
+    k.at = Xf {}
+    k.look = STONE
+    k.dye = 0
+}
+
+pub struct Drawn {
+    pub fr: Frame
+    pub wash: Wash
+    pub lines: Drawing
+    pub kinds: Vec<u64>
+}
+
+@derive(Copy)
+pub enum Country { None, Behind, High }
+
+pub fn draw(move room: Room, ppm: f32, country: Country) -> Drawn needs { std.tasks.Tasks } {
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let fr = Frame { east: room.kit.east * ppm, ..room.frame(ppm) }
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    if room.trim > 0.0 {
+        let left = fr.cx - (room.left - room.trim) * ppm
+        let right = fr.cx + (room.right - room.trim) * ppm
+        let rows = umin(max(fr.cy - 0.16 * ppm, 0.0).to_u64(), fr.h)
+        for y in 0..rows { for x in 0..fr.w { if f(x) < left || f(x) > right { spots[y * fr.w + x] = Spot { deep: -1.0, ..spots[y * fr.w + x] } } } }
+    }
+    let glows = light_all(scene, guest(room.ghosts), fr, spots, 24)
+    let tone = tones(spots, glows, room.looks, room.hand)
+    let lines = Drawing.new()
+    let kinds: Vec<u64> = [0]
+    lines.append(hatch(spots, tone, room.looks, fr, room.hand))
+    kinds.push(lines.strokes.len())
+    let edge = edges(spots, fr)
+    lines.append(outline(edge, spots, tone, room.looks, fr))
+    kinds.push(lines.strokes.len())
+    lines.append(creases(spots, tone, room.looks, fr))
+    kinds.push(lines.strokes.len())
+    lines.append(loose_marks(room.kit, spots, tone, fr))
+    kinds.push(lines.strokes.len())
+    lines.append(heighten(edge, spots, glows, tone, room.looks, fr, 1.0))
+    let wash = lay_wash(spots, glows, room.looks, room.paints, room.day, fr, room.tint, room.hand)
+    let done = Drawn { fr, wash, lines, kinds }
+    match country { .None => {}, .Behind => set_off(mut done, spots, false), .High => set_off(mut done, spots, true) }
+    done
+}

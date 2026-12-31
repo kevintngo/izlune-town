@@ -1,0 +1,17 @@
+namespace town
+
+pub fn Kit.hand_wheel(mut k: Kit, r: f32, turn: f32) {
+    let look = k.look
+    let back = k.put(turn_z(turn))
+    k.look = GOLD
+    k.tube([v3(cos(f(i) / 32.0 * TAU) * r, sin(f(i) / 32.0 * TAU) * r, 0.0) for i in 0..33], [0.034], 8)
+    for i in 0..5 {
+        let a = f(i) / 5.0 * TAU
+        k.tube([v3(cos(a + 0.55 * sin(f(j) / 6.0 * PI)) * r * f(j) / 6.0, sin(a + 0.55 * sin(f(j) / 6.0 * PI)) * r * f(j) / 6.0, 0.0) for j in 0..7], [0.022], 6)
+    }
+    k.ball(v3(0.0, 0.0, 0.02), v3(0.075, 0.075, 0.06), 10)
+    k.look = WOOD
+    k.rod(v3(r, 0.0, 0.0), v3(r, 0.0, 0.17), 0.030, 8)
+    k.at = back
+    k.look = look
+}

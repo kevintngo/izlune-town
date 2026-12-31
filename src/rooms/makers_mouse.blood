@@ -1,0 +1,141 @@
+namespace town
+
+const MK_MOUSE_X: f32 = -2.222
+const MK_MOUSE_Y: f32 = 3.316
+const MK_MOUSE_W: f32 = 0.500
+const MK_MOUSE_H: f32 = 0.234
+const MK_MOUSE_D: f32 = 0.34
+
+fn mk_mouse_front() -> Front {
+    Front { x0: MK_MOUSE_X - MK_MOUSE_W, y0: MK_MOUSE_Y, x1: MK_MOUSE_X + MK_MOUSE_W, y1: MK_MOUSE_Y + MK_MOUSE_H, eye: v3(MK_MOUSE_X, MK_MOUSE_Y + 0.165, 0.80), mood: v3(0.40, 0.50, 0.90) }
+}
+
+fn Kit.mk_mouse_house(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    let base = k.put(shift(MK_MOUSE_X, MK_MOUSE_Y, 0.0))
+    let w = MK_MOUSE_W + 0.012
+    let h = MK_MOUSE_H
+    let back = -MK_MOUSE_D
+    let brass = k.mk_brass()
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.90, 0.62), pitch: 9.0, ink: 7, line: 0.9, most: 0.05 })
+    k.dye = 0
+    k.box(-w - 0.01, 0.0, back - 0.01, w + 0.01, h + 0.004, back)
+    k.box(-w - 0.01, 0.0, back, -w, h + 0.004, -0.001)
+    k.box(w, 0.0, back, w + 0.01, h + 0.004, -0.001)
+    k.wood(HONEY)
+    k.box(-w - 0.01, -0.0035, back, w + 0.01, 0.0, -0.001)
+    k.look = WALL
+    k.dye = CREAM
+    k.box(-w - 0.01, h, back, w + 0.01, h + 0.004, -0.001)
+    let a = k.put(shift(-0.330, 0.108, -0.200).then(turn_x(-0.10)).then(turn_y(0.12)))
+    k.mk_dial(0.096, brass)
+    k.look = brass
+    k.rod(v3(0.0, 0.100, 0.004), v3(0.0, 0.122, 0.004), 0.011, 8)
+    k.at = a
+    k.look = PAINTED
+    k.dye = CORAL
+    k.prism(ring2(-0.120, 0.180, 0.050, 20), back + 0.001, back + 0.014)
+    k.dye = CREAM
+    for q in [(-0.014f32, 0.014f32), (0.014, 0.014), (-0.014, -0.014), (0.014, -0.014)] { k.spot2(-0.120 + q.0, 0.180 + q.1, back + 0.017, 0.0085, 0.0085) }
+    k.dye = WHITE
+    k.box(0.190, 0.100, back, 0.330, 0.232, back + 0.003)
+    k.dye = NAVY
+    k.box(0.206, 0.114, back + 0.003, 0.314, 0.218, back + 0.005)
+    k.look = PETAL
+    k.dye = YELLOW
+    k.spot2(0.282, 0.186, back + 0.0065, 0.018, 0.018)
+    k.dye = EMERALD
+    k.flat([v3(0.206, 0.114, back + 0.0062), v3(0.314, 0.114, back + 0.0062), v3(0.314, 0.140, back + 0.0062), v3(0.270, 0.164, back + 0.0062), v3(0.206, 0.132, back + 0.0062)])
+    k.wood(PINE)
+    k.turned(0.120, 0.0, -0.110, [v2(0.0, 0.0), v2(0.064, 0.0), v2(0.064, 0.014), v2(0.040, 0.022), v2(0.040, 0.066), v2(0.066, 0.074), v2(0.066, 0.088), v2(0.0, 0.088)], 20)
+    k.look = WOOL
+    k.dye = CRIMSON
+    k.turned(0.120, 0.0, -0.110, [v2(0.040, 0.020), v2(0.053, 0.024), v2(0.053, 0.064), v2(0.040, 0.068)], 20)
+    k.look = PAINTED
+    k.dye = IVORY
+    k.rod(v3(0.142, 0.086, -0.115), v3(0.142, 0.132, -0.115), 0.0105, 9)
+    k.flame(v3(0.142, 0.150, -0.115), 0.0085)
+    k.lamp(v3(0.142, 0.175, -0.090), 0.050, 0.010, 0.75, v3(1.0, 0.80, 0.46))
+    k.lamp(v3(-0.12, 0.18, 0.05), 0.045, 0.010, 0.75, v3(1.0, 0.86, 0.60))
+    k.look = k.mk_enamel(v3(0.80, 0.86, 0.90))
+    k.dye = 0
+    k.turned(-0.185, 0.0, -0.085, [v2(0.0, 0.0), v2(0.034, 0.0), v2(0.028, 0.056), v2(0.024, 0.056), v2(0.0, 0.050)], 16)
+    k.look = brass
+    for i in 0..3 { let x = -0.196 + 0.011 * f(i); k.rod(v3(x, 0.046, -0.085), v3(x - 0.012 + 0.012 * f(i), 0.102 + 0.008 * f(i % 2), -0.085), 0.0045, 5) }
+    k.look = PAINTED
+    k.dye = SKYBLUE
+    k.box(0.235, 0.0, -0.215, 0.480, 0.046, -0.060)
+    k.dye = CREAM
+    k.box(0.243, 0.046, -0.207, 0.472, 0.053, -0.068)
+    k.pillow(0.438, 0.053, -0.135, 0.056, 0.110, 0.026, FABRIC, WHITE)
+    k.look = FABRIC
+    k.dye = CORAL
+    k.sheet(8, 5, { u, v => v3(mix(0.240, 0.398, u), 0.056 + 0.030 * sin(PI * v), mix(-0.062, -0.212, v)) })
+    k.at = base
+    k.look = PAINTED
+    k.dye = PETROL
+    let x0 = MK_MOUSE_X - MK_MOUSE_W
+    let x1 = MK_MOUSE_X + MK_MOUSE_W
+    let y0 = MK_MOUSE_Y
+    let y1 = MK_MOUSE_Y + MK_MOUSE_H
+    let hole_: Vec<V2> = [v2(x0, y0), v2(x1, y0), v2(x1, y1 - 0.045), v2(x1 - 0.045, y1), v2(x0 + 0.045, y1), v2(x0, y1 - 0.045)]
+    k.plate([v2(x0 - 0.045, 3.288), v2(x1 + 0.045, 3.288), v2(x1 + 0.045, 3.564), v2(x0 - 0.045, 3.564)], [hole_.clone()], 0.0, 0.034)
+    k.look = brass
+    k.dye = 0
+    k.sweep([v3(q.x, q.y, 0.034) for q in hole_], [v2(-0.012, 0.0), v2(-0.012, 0.010), v2(0.002, 0.010), v2(0.002, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_mouse(mut k: Kit, s: f32, t: f32) {
+    let look = k.look
+    let dye = k.dye
+    let b = k.put(scale(s, s, s))
+    let nod = 0.003 * sin(t * TAU * 2.0)
+    let a = t * 2.0 - std.f32.floor(t * 2.0)
+    let up = if a < 0.6 { step(0.0, 0.55, a) } else { 1.0 - step(0.62, 0.84, a) }
+    let brass = k.mk_brass()
+    k.look = FUR
+    k.dye = DUSK
+    k.ball(v3(0.0, 0.044, 0.0), v3(0.036, 0.044, 0.032), 14)
+    k.ball(v3(0.0, 0.100 + nod, 0.010), v3(0.034, 0.030, 0.034), 14)
+    k.look = PAINTED
+    k.dye = COBALT
+    k.sheet(9, 6, { u, v => let q = (u - 0.5) * 2.2; v3(sin(q) * 0.0385, mix(0.012, 0.066, v), cos(q) * 0.0345) })
+    for m in [1.0f32, -1.0] {
+        k.look = FUR
+        k.dye = DUSK
+        k.ball(v3(0.032 * m, 0.131 + nod, -0.002), v3(0.024, 0.025, 0.007), 12)
+        k.look = PETAL
+        k.dye = PINK
+        k.ball(v3(0.032 * m, 0.131 + nod, 0.004), v3(0.016, 0.017, 0.005), 10)
+        k.touch([v3(0.0142 * m, 0.1095 + nod, 0.047), v3(0.0146 * m, 0.1050 + nod, 0.047), v3(0.0142 * m, 0.1005 + nod, 0.047)], 4.6, 0, 1, 1.0)
+        k.touch([v3(0.012 * m, 0.090 + nod, 0.044), v3(0.046 * m, 0.086 + nod, 0.034)], 0.9, 0, 2, 0.8)
+    }
+    k.look = PETAL
+    k.dye = PINK
+    k.ball(v3(0.0, 0.094 + nod, 0.046), v3(0.0055, 0.0045, 0.0045), 7)
+    k.tube(curve([v3(0.0, 0.016, -0.030), v3(0.055, 0.010, -0.045), v3(0.092, 0.012, -0.020), v3(0.118, 0.026, -0.028)], 5), [0.0055, 0.0040, 0.0025], 6)
+    k.look = FUR
+    k.dye = DUSK
+    let hand = v3(-0.036 - 0.030 * up, 0.070 + 0.034 * up, 0.050 - 0.016 * up)
+    k.tube([v3(0.030, 0.064, 0.014), v3(0.024, 0.066, 0.050)], [0.0090, 0.0070], 7)
+    k.tube([v3(-0.030, 0.064, 0.014), hand], [0.0090, 0.0070], 7)
+    k.look = WOOD
+    k.dye = HONEY
+    let e = v3(0.62 - 0.80 * up, 0.35 + 0.60 * up, 0.30).norm()
+    k.rod(hand.go(e, -0.012), hand.go(e, 0.036), 0.0028, 5)
+    k.look = IRON
+    k.dye = 0
+    let c = hand.go(e, 0.036)
+    let side = v3(e.y, -e.x, 0.0).norm()
+    k.rod(c.go(side, -0.010), c.go(side, 0.012), 0.0062, 7)
+    k.look = brass
+    let g = k.put(shift(0.012, 0.0685, 0.062).then(turn_x(-1.1)).then(turn_z(t * TAU / 8.0)).then(scale(0.11, 0.11, 0.11)))
+    k.plate(mk_cog_line(8.0), [ring2(0.0, 0.0, 0.05, 10)], -0.03, 0.03)
+    k.at = g
+    k.at = b
+    k.look = look
+    k.dye = dye
+}

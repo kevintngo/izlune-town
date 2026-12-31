@@ -1,0 +1,69 @@
+namespace town
+
+const FL_BURROW: f32 = -3.66
+const FL_SHOP: f32 = 0.45
+const FL_SHOP_TOP: f32 = 3.15
+const FL_HERBS: f32 = 3.47
+const FL_HERBS_TOP: f32 = 6.05
+const FL_LOOM: f32 = 6.37
+const FL_LOOM_TOP: f32 = 8.95
+const FL_BED: f32 = 9.27
+const FL_EAVE: f32 = 9.45
+const FL_PEAK: f32 = 12.90
+const FL_HALF: f32 = 3.6
+const FL_STEEP: f32 = (12.90 - 9.45) / 3.6
+fn fl_half(y: f32) -> f32 { FL_HALF * (FL_PEAK - y) / (FL_PEAK - FL_EAVE) }
+
+pub fn florist() -> Room {
+    let k = Kit.new(111)
+    k.east = stands("florist")
+    k.fl_burrow()
+    k.fl_shop()
+    k.fl_herbs()
+    k.fl_loom()
+    k.fl_bedroom()
+    k.cut_ground(-4.6, 4.6, -5.0, PAVING, 0, [fl_den()], 18)
+    k.fl_front()
+    k.fl_roof()
+    let fronts: Vec<Front> = [
+        Front { x0: -FL_HALF, y0: FL_BED, x1: FL_HALF, y1: FL_PEAK, eye: v3(0.0, FL_BED + 1.9, 8.0), eave: FL_EAVE, top: 0.0, mood: v3(0.92, 1.02, 0.50) },
+        Front { x0: -FL_HALF, y0: FL_LOOM, x1: FL_HALF, y1: FL_LOOM_TOP, eye: v3(0.0, FL_LOOM + 1.95, 8.0), mood: v3(1.06, 0.96, 0.60) },
+        Front { x0: -FL_HALF, y0: FL_HERBS, x1: FL_HALF, y1: FL_HERBS_TOP, eye: v3(0.0, FL_HERBS + 1.95, 8.0), mood: v3(0.50, 0.70, 1.10) },
+        Front { x0: -FL_HALF, y0: FL_SHOP, x1: FL_HALF, y1: FL_SHOP_TOP, eye: v3(0.0, FL_SHOP + 2.0, 8.0), mood: v3(0.66, 0.42, 0.56) },
+        Front { x0: -2.98, y0: FL_BURROW, x1: 2.98, y1: -1.46, eye: v3(0.0, FL_BURROW + 1.45, 8.0), mood: v3(0.52, 0.86, 1.28) }]
+    let r = k.as_room(morning(), 4.6, 4.6, 14.6, 5.6, fronts)
+    for i in 0..12 { let y = mix(FL_EAVE, FL_PEAK, f(i) / 12.0); let a = fl_half(y) + 0.02; r.day.buried.push([-a, if i == 0 { FL_BED - 0.1 } else { y }, a, mix(FL_EAVE, FL_PEAK, f(i + 1) / 12.0)]) }
+    r.moves.push(Moving { name: "father", frames: 24, hold: 3, at: v3(-0.03, FL_BURROW, -1.70), ppm: 270.0 })
+    r.moves.push(Moving { name: "mother", frames: 24, hold: 3, at: v3(0.98, FL_BURROW, -1.16), ppm: 270.0 })
+    r.moves.push(Moving { name: "nibbler", frames: 24, hold: 2, at: v3(-0.92, FL_BURROW, -1.02), ppm: 270.0 })
+    r.moves.push(Moving { name: "dreamer", frames: 12, hold: 4, at: v3(1.60, FL_BURROW, -1.36), ppm: 270.0 })
+    r.moves.push(Moving { name: "drop", frames: 20, hold: 2, at: v3(FL_STILL_AT.x + FL_LIP.x, FL_HERBS, FL_STILL_AT.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "shed", frames: 24, hold: 2, at: v3(FL_LOOM_X, FL_LOOM, -1.5), ppm: 270.0 })
+    r.moves.push(Moving { name: "wheel", frames: 8, hold: 1, at: v3(FL_SPIN.x + 0.20, FL_LOOM, FL_SPIN.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "kitten", frames: 24, hold: 2, at: v3(FL_KITTEN.x, FL_LOOM, FL_KITTEN.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "moth", frames: 36, hold: 1, at: v3(FL_LAMP.x, FL_BED, FL_LAMP.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "butterfly", frames: 24, hold: 2, at: v3(3.10, 0.0, 0.30), ppm: 270.0 })
+    r
+}
+
+pub fn florist_part(mut k: Kit, i: u64, t: f32) {
+    if i < FL_HARES { k.fl_hares(i, t); return }
+    if i == FL_HARES { k.at = shift(FL_STILL_AT.x, FL_HERBS, FL_STILL_AT.z); k.fl_drop(t); k.at = Xf {} }
+    if i == FL_HARES + 1 { k.at = shift(FL_LOOM_X, FL_LOOM, 0.0); k.fl_shed(t); k.at = Xf {} }
+    if i == FL_HARES + 2 { k.at = shift(FL_SPIN.x, FL_LOOM, FL_SPIN.z); k.fl_wheel(t); k.at = Xf {} }
+    if i == FL_HARES + 3 { k.at = shift(FL_KITTEN.x, FL_LOOM, FL_KITTEN.z); k.fl_kitten(t); k.at = Xf {} }
+    if i == FL_HARES + 4 { k.at = shift(0.0, FL_BED, 0.0); k.fl_moth(t); k.at = Xf {} }
+    if i == FL_HARES + 5 { k.fl_butterfly(t); k.at = Xf {} }
+}
+
+pub fn florist_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(111)
+    fl_shop_folk(mut s)
+    fl_herbs_folk(mut s)
+    fl_loom_folk(mut s)
+    fl_bedroom_folk(mut s)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(-2.07, 12.42, -1.20), 0.7, 12, 4)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(2.42, 12.145, -0.34), -0.6, 12, 4)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(-4.08, 8.455, 0.08), 0.9, 12, 4)
+    s
+}

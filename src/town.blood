@@ -1,0 +1,41 @@
+namespace town
+
+pub fn Kit.smoke(mut k: Kit, x: f32, y: f32, z: f32, s: f32, seed: u32) {
+    if k.tick < 0.0 { k.movers.push(Mover { kind: .Smoke, at: k.at, a: v3(x, y, z), s, seed }); return }
+    let d = dice(seed)
+    for q in 0..4 {
+        let line: Vec<V3> = []
+        let ph = d.roll() * TAU
+        let long = s * d.span(0.6, 1.0)
+        for i in 0..22 {
+            let t = f(i) / 21.0
+            let side = sin(t * 7.5 + ph - k.tick * TAU) * 0.26 * t * s + 0.55 * t * t * s + (f(q) - 1.5) * 0.10
+            line.push(v3(x, y, z).go(RIGHT, side).go(UP, t * long))
+        }
+        k.faint_mark(line, d.span(2.4, 3.8), 4, 0.62)
+    }
+}
+
+pub fn Kit.solid(mut k: Kit, plan: [V2], y0: f32, y1: f32) {
+    let area: f32 = 0.0
+    for i in 0..plan.len() { let a = plan[i]; let b = plan[(i + 1) % plan.len()]; area += a.x * -b.y - b.x * -a.y }
+    let ring: Vec<V2> = [v2(q.x, -q.y) for q in plan]
+    if area < 0.0 { ring.reverse() }
+    let back = k.put(turn_x(-PI * 0.5))
+    k.prism(ring, y0, y1)
+    k.at = back
+}
+
+pub fn Kit.hopper(mut k: Kit, plan: [V2], c: V2, y0: f32, s0: f32, y1: f32, s1: f32) {
+    let area: f32 = 0.0
+    for i in 0..plan.len() { let a = plan[i]; let b = plan[(i + 1) % plan.len()]; area += a.x * -b.y - b.x * -a.y }
+    let n = plan.len()
+    for i in 0..n {
+        let a = if area > 0.0 { plan[i] } else { plan[(n - i) % n] }
+        let b = if area > 0.0 { plan[(i + 1) % n] } else { plan[(2 * n - i - 1) % n] }
+        let p = v3(mix(c.x, a.x, s0), y0, mix(c.y, a.y, s0))
+        let q = v3(mix(c.x, b.x, s0), y0, mix(c.y, b.y, s0))
+        let r = v3(mix(c.x, b.x, s1), y1, mix(c.y, b.y, s1))
+        if s1 < 0.02 { k.flat([p, q, r]) } else { k.flat([p, q, r, v3(mix(c.x, a.x, s1), y1, mix(c.y, a.y, s1))]) }
+    }
+}

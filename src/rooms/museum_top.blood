@@ -1,0 +1,302 @@
+namespace town
+
+const MS_STATUES: u64 = 24
+const MS_HE: u64 = 29
+const MS_STARS: u64 = 31
+const MS_BLOCK: f32 = 0.88
+const MS_ROW: f32 = -3.16
+const MS_DAIS: [f32; 4] = [4.36, 6.92, 0.48, -0.66]
+const MS_PIVOT: V3 = V3 { x: 5.36, y: 9.90, z: -1.95 }
+const MS_GAZE: V3 = V3 { x: 0.80, y: 0.60, z: 0.0 }
+fn ms_perch(i: u64) -> f32 { [-6.46f32, -5.34, -4.22, 4.22, 6.50][i] }
+
+fn Kit.ms_cast(mut k: Kit, from: (u64, u64), look: u32) {
+    for i in from.0..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { look, dye: 0, ..t } }
+    let marks: Vec<Mark> = []
+    for i in 0..k.marks.len() {
+        let m = k.marks[i]
+        if i < from.1 { marks.push(m) } else if m.ink != 1 && m.ink != 26 && m.ink != 23 { marks.push(Mark { ink: 9, ..m }) }
+    }
+    k.marks = marks
+}
+
+fn Kit.ms_terrace(mut k: Kit) {
+    let y = MS_ROOF
+    k.dye = 0
+    for s in [-1.0f32, 1.0] {
+        k.look = MS_TRIM
+        let a = min(s * 3.62, s * 6.92)
+        let b = max(s * 3.62, s * 6.92)
+        k.box(a, y, -3.32, b, y + 0.10, -3.06)
+        k.box(a, y + 0.555, -3.30, b, y + 0.635, -3.08)
+        for i in 0..18 {
+            let x = mix(a + 0.10, b - 0.10, f(i) / 17.0)
+            let near = false
+            for j in 0..5 { if abs(x - ms_perch(j)) < 0.33 { near = true } }
+            if near { continue }
+            k.turned(x, y + 0.10, -3.19, [v2(0.0, 0.0), v2(0.052, 0.0), v2(0.052, 0.035), v2(0.028, 0.060), v2(0.036, 0.100), v2(0.058, 0.170), v2(0.052, 0.240), v2(0.026, 0.320), v2(0.024, 0.380), v2(0.046, 0.410), v2(0.046, 0.455), v2(0.0, 0.455)], 10)
+        }
+    }
+    for i in 0..5 {
+        let x = ms_perch(i)
+        k.look = MS_TRIM
+        k.box(x - 0.300, y, MS_ROW - 0.22, x + 0.300, y + 0.13, MS_ROW + 0.24)
+        k.box(x - 0.245, y + 0.13, MS_ROW - 0.18, x + 0.245, y + 0.79, MS_ROW + 0.19)
+        k.box(x - 0.300, y + 0.79, MS_ROW - 0.22, x + 0.300, y + MS_BLOCK, MS_ROW + 0.24)
+        let b = k.put(shift(x, y + 0.46, MS_ROW + 0.192))
+        k.look = MS_LEAF
+        if i % 2 == 0 { k.ms_ammonite(0.125, 9, false) } else { k.star_plate(0.0, 0.0, 0.120, 8, 0.014) }
+        k.at = b
+    }
+    k.look = MS_TERRACE
+    let d = MS_DAIS
+    k.box(d[0], y, -3.04, d[1], y + d[2] - 0.05, d[3] - 0.54)
+    k.box(d[0] - 0.03, y + d[2] - 0.05, -3.04, d[1], y + d[2], d[3] - 0.51)
+    for i in 0..2 { k.box(5.34, y, d[3] - 0.56, 6.88, y + 0.16 * f(i + 1), d[3] - 0.26 * f(i)) }
+    k.ms_far_glass()
+    for q in [(-3.98f32, -0.36f32, 0.35f32), (-6.68, -0.36, 0.35), (4.00, -0.36, 0.35)] { k.dye = 0; k.potted(q.0, y, q.1, q.2, 5, VERDIGRIS, 0) }
+    k.dye = 0
+    k.ms_vane()
+    k.look = MS_FLAT
+    let luck = dice(5)
+    for i in 0..13 {
+        let p = v3(-5.60 + luck.sway(0.75), y + 0.006, -1.30 + luck.sway(0.85))
+        let b = k.put(shift(p.x, p.y, p.z).then(turn_y(luck.span(0.0, 3.0))))
+        k.dye = WHITE
+        k.flat([v3(cos(f(j) / 8.0 * TAU) * 0.060, 0.0, -sin(f(j) / 8.0 * TAU) * 0.020) for j in 0..8])
+        k.touch([v3(-0.075, 0.003, 0.0), v3(0.050, 0.003, 0.0)], 1.0, 7, 0, 0.9)
+        k.at = b
+    }
+    k.dye = 0
+}
+
+fn Kit.ms_lid(mut k: Kit, c: V3, n: V3, r: f32) {
+    let a = v3(-n.y, n.x, 0.0).norm()
+    k.flat([c.go(a, cos(f(i) / 20.0 * TAU) * r).add(v3(0.0, 0.0, sin(f(i) / 20.0 * TAU) * r)) for i in 0..20])
+}
+
+fn Kit.ms_far_glass(mut k: Kit) {
+    let p = MS_PIVOT
+    let floor_ = MS_ROOF + MS_DAIS[2]
+    k.wood(CHESTNUT)
+    for q in [(-0.36f32, 0.22f32), (0.34, 0.26), (0.04, -0.42)] { k.rod(v3(p.x + q.0, floor_, p.z + q.1), v3(p.x + q.0 * 0.10, p.y - 0.10, p.z + q.1 * 0.10), 0.0235, 7) }
+    k.rod(v3(p.x - 0.19, floor_ + 0.64, p.z + 0.12), v3(p.x + 0.18, floor_ + 0.64, p.z + 0.14), 0.0140, 6)
+    k.look = MS_BRASS
+    k.dye = 0
+    k.turned(p.x, p.y - 0.14, p.z, [v2(0.0, 0.0), v2(0.060, 0.0), v2(0.070, 0.030), v2(0.045, 0.055), v2(0.030, 0.100), v2(0.0, 0.100)], 14)
+    let g = MS_GAZE
+    let part = [(-0.500f32, -0.440f32, 0.034f32), (-0.440, -0.300, 0.026), (-0.310, -0.280, 0.052), (0.270, 0.310, 0.082), (0.530, 0.600, 0.092)]
+    for q in part { k.rod(p.go(g, q.0), p.go(g, q.1), q.2, 16); k.ms_lid(p.go(g, q.0), g, q.2); k.ms_lid(p.go(g, q.1), g, q.2) }
+    k.look = MS_JOINER
+    k.dye = WINE
+    k.tube([p.go(g, -0.290), p.go(g, 0.280)], [0.046, 0.074], 16)
+    k.tube([p.go(g, 0.300), p.go(g, 0.540)], [0.074, 0.080], 16)
+    k.look = MS_GLASS
+    k.dye = 0
+    k.ms_lid(p.go(g, 0.603), g, 0.076)
+}
+
+fn Kit.ms_vane(mut k: Kit) {
+    let y = MS_CROWN + 0.62
+    k.look = MS_PATINA
+    k.dye = 0
+    k.turned(0.0, y - 0.03, 0.06, [v2(0.0, 0.0), v2(0.190, 0.0), v2(0.190, 0.060), v2(0.120, 0.090), v2(0.060, 0.170), v2(0.034, 0.300), v2(0.030, 0.340), v2(0.0, 0.340)], 20)
+    k.look = MS_LEAF
+    k.ball(v3(0.0, y + 0.36, 0.06), v3(0.082, 0.082, 0.082), 16)
+    k.rod(v3(0.0, y + 0.30, 0.06), v3(0.0, y + 0.86, 0.06), 0.020, 8)
+    k.rod(v3(-0.42, y + 0.565, 0.06), v3(0.42, y + 0.565, 0.06), 0.015, 7)
+    k.ball(v3(-0.43, y + 0.565, 0.06), v3(0.034, 0.034, 0.034), 10)
+    k.ball(v3(0.43, y + 0.565, 0.06), v3(0.034, 0.034, 0.034), 10)
+    let line: [V2; 47] = [
+        v2(-0.66, 0.235), v2(-0.52, 0.190), v2(-0.40, 0.165), v2(-0.30, 0.140), v2(-0.250, 0.095), v2(-0.250, 0.0), v2(-0.165, 0.0), v2(-0.160, 0.100), v2(-0.115, 0.128), v2(-0.02, 0.118),
+        v2(0.060, 0.125), v2(0.090, 0.095), v2(0.088, 0.0), v2(0.172, 0.0), v2(0.178, 0.105), v2(0.215, 0.165), v2(0.255, 0.240), v2(0.300, 0.330), v2(0.350, 0.420), v2(0.400, 0.480), v2(0.440, 0.505), v2(0.500, 0.495),
+        v2(0.555, 0.500), v2(0.580, 0.522), v2(0.572, 0.548), v2(0.530, 0.565), v2(0.490, 0.590), v2(0.440, 0.600), v2(0.395, 0.582), v2(0.345, 0.540), v2(0.295, 0.475), v2(0.250, 0.405), v2(0.205, 0.345), v2(0.150, 0.315),
+        v2(0.080, 0.312), v2(0.000, 0.322), v2(-0.080, 0.318), v2(-0.160, 0.292), v2(-0.230, 0.258), v2(-0.300, 0.230), v2(-0.380, 0.218), v2(-0.460, 0.222), v2(-0.540, 0.238), v2(-0.600, 0.252), v2(-0.650, 0.262), v2(-0.675, 0.262), v2(-0.680, 0.250)]
+    let b = k.put(shift(0.0, y + 0.82, 0.06).then(scale(1.12, 1.12, 1.0)))
+    k.prism(line, -0.014, 0.014)
+    k.touch([v3(0.495, 0.552, 0.018), v3(0.505, 0.552, 0.018)], 4.5, 7, 1, 1.0)
+    k.touch([v3(0.578, 0.520, 0.018), v3(0.545, 0.514, 0.018), v3(0.505, 0.522, 0.018)], 1.4, 7, 3, 0.9)
+    k.at = b
+}
+
+fn ms_statue_pose(i: u64) -> Pose {
+    let q = stand(0.0, 1.0)
+    if i == 0 {
+        Pose { hips: v3(0.012, 0.0, 0.0), chest: v3(0.10, -0.04, -0.03), head: v3(0.30, -0.14, 0.05), face: .Sleep, ..q.arms(
+            reach(v3(0.285, 1.020, 0.110), v3(0.8, -0.8, -0.1), v3(0.25, 0.60, 0.50), v3(0.0, 1.0, 0.1), 2),
+            reach(v3(-0.175, 0.560, 0.130), v3(0.9, -0.3, -0.5), v3(0.30, -0.75, 0.45), v3(0.4, 0.0, -0.9), 0)) }
+    } else if i == 1 {
+        Pose { hips: v3(0.012, 0.0, 0.0), chest: v3(0.10, -0.06, 0.06), head: v3(0.12, 0.20, -0.10), face: .Sleep, ..q.arms(
+            reach(v3(0.078, 1.075, 0.225), v3(0.95, -0.25, 0.1), v3(-0.45, 0.80, 0.10), v3(-0.15, 0.1, -1.0), 2),
+            reach(v3(-0.350, 1.075, 0.040), v3(0.9, -0.5, -0.2), v3(-0.30, 0.80, 0.20), v3(0.1, 0.5, 0.8), 2)) }
+    } else if i == 2 {
+        Pose { hips: v3(-0.010, 0.0, 0.0), chest: v3(-0.12, -0.03, 0.0), head: v3(-0.32, -0.10, 0.0), face: .Glad, foot_l: v3(0.070, ANKLE, 0.075), foot_r: v3(-0.075, ANKLE, -0.045), ..q.arms(
+            on_hip(),
+            reach(v3(-0.185, 0.760, 0.165), v3(0.9, -0.6, -0.2), v3(-0.10, 0.60, 0.20), v3(0.7, 0.0, 0.2), 1)) }
+    } else if i == 3 {
+        Pose { hips: v3(0.012, 0.0, 0.0), chest: v3(-0.10, -0.05, 0.03), head: v3(-0.34, -0.20, 0.04), face: .Glad, ..q.arms(
+            reach(v3(0.105, 0.775, 0.150), v3(0.9, -0.6, -0.3), v3(-0.80, 0.25, 0.10), v3(-0.1, 0.1, -1.0), 2),
+            reach(v3(-0.345, 1.050, 0.060), v3(0.9, -0.5, -0.1), v3(-0.20, 0.85, 0.20), v3(0.7, 0.0, 0.4), 1)) }
+    } else {
+        Pose { hips: v3(-0.008, 0.0, 0.0), chest: v3(0.0, -0.10, 0.0), head: v3(0.14, 0.12, 0.10), face: .Sleep, ..q.arms(
+            reach(v3(0.150, 0.675, 0.225), v3(0.9, -0.5, 0.0), v3(-0.85, 0.02, 0.42), v3(-0.3, 0.1, -1.0), 2),
+            reach(v3(-0.150, 0.765, 0.225), v3(0.9, -0.5, 0.0), v3(0.85, 0.02, 0.42), v3(0.3, 0.1, -1.0), 2)) }
+    }
+}
+fn ms_statue_at(i: u64) -> Xf { ms_at(ms_perch(i), MS_ROOF + MS_BLOCK + 0.050, MS_ROW + 0.01, [0.22f32, 0.10, -0.14, -0.12, 0.0][i]) }
+
+fn Kit.ms_statue(mut k: Kit, i: u64, stage: Stage) {
+    let from = (k.tris.len(), k.marks.len())
+    let x = ms_perch(i)
+    let y = MS_ROOF + MS_BLOCK
+    k.look = MS_VERDI
+    k.box(x - 0.215, y, MS_ROW - 0.165, x + 0.215, y + 0.050, MS_ROW + 0.185)
+    let o = k.ms_body(stage, MS_STATUES + i, ms_statue_pose(i), ms_statue_at(i))
+    k.ms_cast(from, MS_VERDI)
+    let b = k.put(o.1)
+    k.look = MS_LEAF
+    k.dye = 0
+    let r = grip_at(o.0, 1)
+    let l = grip_at(o.0, 0)
+    if i == 0 {
+        let c = k.put(shift(l.x + 0.030, l.y + 0.112, l.z + 0.020).then(turn_y(-0.2)))
+        k.ms_ammonite(0.165, 10, true)
+        k.at = c
+    } else if i == 2 {
+        let up = v3(-0.560, 0.840, -0.06).norm()
+        k.rod(r.go(up, -0.110), r.go(up, 0.660), 0.0135, 7)
+        let m = r.go(up, 0.800)
+        let ring = [m.add(v3(cos(f(j) / 24.0 * TAU) * 0.150, sin(f(j) / 24.0 * TAU) * 0.150, 0.02 * cos(f(j) / 24.0 * TAU))) for j in 0..25]
+        k.tube(ring, [0.0120], 7)
+        for j in 0..5 {
+            let u = -0.10 + 0.05 * f(j)
+            let h = sqrt(0.0225 - u * u)
+            k.touch([m.add(v3(u, h, 0.0)), m.add(v3(u * 0.9 - 0.02, 0.0, -0.05)), m.add(v3(u, -h, 0.0))], 1.3, 3, 2, 0.9)
+            k.touch([m.add(v3(h, u, 0.0)), m.add(v3(0.0, u * 0.9 - 0.02, -0.05)), m.add(v3(-h, u, 0.0))], 1.3, 3, 2, 0.9)
+        }
+    } else if i == 3 {
+        let c = k.put(shift(r.x - 0.070, r.y + 0.180, r.z))
+        k.star_plate(0.0, 0.0, 0.145, 5, 0.030)
+        k.at = c
+        k.rod(r.add(v3(0.015, -0.05, 0.0)), r.add(v3(-0.045, 0.100, 0.0)), 0.0135, 6)
+    } else if i == 4 {
+        k.ball(v3(0.0, 0.760, 0.190), v3(0.150, 0.200, 0.100), 26)
+        k.touch([v3(-0.088 * cos(b_), 0.760 + 0.206 * sin(b_), 0.190 + 0.086 * cos(b_)) for b_ in [0.15f32, 0.45, 0.75, 1.0]], 4.2, 1, 3, 0.95)
+        for j in 0..3 { let a = 0.62 + 0.24 * f(j); k.touch([v3(0.154 * sin(a) * cos(b_), 0.760 + 0.206 * sin(b_), 0.190 + 0.104 * cos(a) * cos(b_)) for b_ in [-0.95f32, -0.65, -0.35, -0.05 - 0.10 * f(j)]], 1.4, 7, 2, 0.75) }
+    }
+    k.at = b
+}
+
+fn Kit.ms_pigeon(mut k: Kit, p: V3, s: f32, turn: f32, bow: f32, up: f32) {
+    k.dye = 0
+    k.sitting_dove(p.x, p.y, p.z, s, turn, bow)
+    if up < 0.05 { return }
+    let b = k.put(shift(p.x, p.y + 0.150 * s, p.z).then(turn_y(turn)).then(turn_x(bow)).then(scale(s, s, s)))
+    k.look = DOVE
+    for m in [-1.0f32, 1.0] {
+        k.sheet(5, 6, { u, v =>
+            let w = mix(0.150, 0.060, v) * (1.0 - 0.25 * v)
+            v3(m * (0.030 + 0.300 * v * cos(up)), 0.300 * v * sin(up) + 0.030 * sin(PI * v), 0.050 - 0.080 * v + (0.5 - u) * 2.0 * w)
+        })
+    }
+    k.at = b
+}
+fn ms_nod(t: f32, a: f32, n: f32) -> f32 { max(sin(t * TAU * n + a), 0.0) }
+
+fn Kit.ms_pigeons(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[MS_STATUES + 1]
+    let q = stand_up(who.body, ms_statue_pose(1))
+    let big = who.body.tall / TALL
+    let m = ms_statue_at(1).then(scale(big, big, big))
+    let hand_ = m.point(q.hand[1].point(v3(0.0, 0.085, 0.0)))
+    let head_ = m.point(q.head.point(v3(-0.015, 0.415 * who.body.head_size(), 0.0)))
+    let y = MS_ROOF + MS_BLOCK
+    let x = ms_perch(1)
+    let flap = between_(t, 0.40, 0.70, 0.04)
+    k.ms_pigeon(hand_.add(v3(0.0, -0.012 + 0.020 * flap, 0.0)), 0.84, -0.20, 0.10, flap * (0.95 + 0.35 * sin(t * TAU * 8.0)))
+    k.ms_pigeon(head_.add(v3(0.0, -0.030, 0.0)), 0.95, 1.1, 0.75 * ms_nod(t, 0.4, 2.0), 0.0)
+    let sh = m.point(q.shoulder[0].add(v3(0.050, 0.040, -0.030)))
+    k.ms_pigeon(sh, 0.80, 0.9, 0.40 * ms_nod(t, 2.0, 2.0), 0.0)
+    k.ms_pigeon(v3(x - 0.262, y - 0.004, MS_ROW + 0.170), 0.80, 0.30 + 0.16 * sin(t * TAU), 0.70 * ms_nod(t, 1.2, 3.0), 0.0)
+    k.ms_pigeon(v3(x + 0.262, y - 0.004, MS_ROW + 0.170), 0.80, -0.34, 0.50 * ms_nod(t, 3.4, 2.0), 0.0)
+    let r = MS_ROOF + 0.630
+    k.ms_pigeon(v3(x - 0.560, r, MS_ROW - 0.02), 0.92, 0.9 + 0.3 * sin(t * TAU + 1.0), 0.40 * ms_nod(t, 4.0, 2.0), 0.0)
+    k.ms_pigeon(v3(x + 0.545, r, MS_ROW - 0.02), 0.92, -1.0, 0.60 * ms_nod(t, 5.0, 2.0), 0.0)
+}
+
+fn Kit.ms_lovers(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let y = MS_ROOF + 0.160
+    let z = MS_DAIS[3] - 0.40
+    let mid = v3(6.075, y + 0.300 + 0.004 * s, z + 0.200)
+    for i in 0..2 {
+        let g: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let who = stage.folk[MS_HE + i]
+        let big = who.body.tall / TALL
+        let high = 0.160 / big
+        let place = ms_at(if i == 0 { 5.835 } else { 6.325 }, y, z, g * 0.34)
+        let hold = ms_inside(place.then(scale(big, big, big)), mid.add(v3(-0.018 * g, 0.012 * f(i), 0.0)))
+        let q = seated(t, high)
+        let p = Pose { hips: v3(0.0, high + 0.064 - HIPS, -0.02), chest: v3(0.06 * g, 0.03 + 0.010 * s, -0.05 * g), head: v3(0.20 * g, 0.06, (-0.17 - 0.03 * s) * g), face: if i == 0 { .Glad } else { .Sleep }, foot_l: v3(0.070, ANKLE, 0.275), foot_r: v3(-0.070, ANKLE, 0.275), beat: t * TAU, ..q.arms(
+            reach(v3(if i == 0 { 0.17 } else { 0.10 }, high + 0.22, if i == 0 { 0.18 } else { 0.20 }), v3(0.9, -0.5, -0.4), v3(if i == 0 { 0.3 } else { -0.5 }, -0.1, 0.8), v3(0.0, if i == 0 { 1.0 } else { -1.0 }, 0.0), if i == 0 { 0 } else { 1 }),
+            reach(v3(if i == 0 { -0.12 } else { -0.17 }, high + 0.20, 0.20), v3(0.9, -0.5, -0.4), v3(if i == 0 { 0.4 } else { -0.3 }, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0)) }
+        let o = k.ms_body(stage, MS_HE + i, ms_grasp(who.body, p, i, hold), place)
+        if i == 1 {
+            let b = k.put(o.1)
+            let h = grip_at(o.0, 0)
+            for j in 0..3 {
+                let e = v3(-0.35 + 0.35 * f(j), 0.92, 0.25).norm()
+                k.look = LEAF
+                k.dye = GREEN
+                k.rod(h.go(e, -0.060), h.go(e, 0.130), 0.0060, 5)
+                k.look = PETAL
+                k.dye = [YELLOW, WHITE, YELLOW][j]
+                k.ball(h.go(e, 0.140), v3(0.034, 0.030, 0.030), 9)
+                k.dye = [WHITE, AMBER, WHITE][j]
+                k.ball(h.go(e, 0.140).add(v3(0.0, 0.006, 0.024)), v3(0.015, 0.015, 0.012), 7)
+            }
+            k.at = b
+        }
+    }
+    k.dye = 0
+}
+
+fn Kit.ms_star_gazer(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let who = stage.folk[MS_STARS]
+    let big = who.body.tall / TALL
+    let y = MS_ROOF + MS_DAIS[2]
+    let lens = MS_PIVOT.go(MS_GAZE, -0.505)
+    let turn: f32 = 1.26
+    let h = who.body.head_size()
+    let look = 0.36
+    let q = stand(t, 1.0)
+    let p = Pose { hips: v3(0.0, 0.0, -0.020), chest: v3(0.0, 0.05 + 0.006 * s, 0.0), head: v3(0.0, -look, 0.03), face: .Calm, foot_l: v3(0.060, ANKLE, 0.060), foot_r: v3(-0.060, ANKLE, -0.060), beat: t * TAU + 1.2, ..q.arms(
+        reach(v3(0.080, 1.020, 0.260), v3(0.9, -0.6, -0.2), v3(-0.2, 0.6, 0.7), v3(-0.7, 0.0, 0.0), 1),
+        reach(v3(-0.120, 0.640, -0.150), v3(0.9, 0.0, -0.6), v3(0.9, -0.2, 0.0), v3(0.0, 0.2, -1.0), 0)) }
+    let bare = ms_at(0.0, 0.0, 0.0, turn).then(scale(big, big, big))
+    let eye = bare.point(stand_up(who.body, p).head.point(v3(-0.120 * h, -0.105 * h, 0.44 * h)))
+    let place = ms_at(lens.x - eye.x, y, lens.z - eye.z, turn)
+    let hand_ = ms_inside(place.then(scale(big, big, big)), MS_PIVOT.go(MS_GAZE, -0.200).add(v3(0.0, -0.075, -0.02)))
+    let _ = k.ms_body(stage, MS_STARS, ms_grasp(who.body, p, 0, hand_), place)
+}
+
+fn Kit.ms_crumbs(mut k: Kit, t: f32) {
+    let y = MS_ROOF + 0.002
+    let s = sin(t * TAU)
+    let go = between_(t, 0.30, 0.86, 0.12)
+    let up = between_(t, 0.12, 0.36, 0.05)
+    k.ms_pigeon(v3(-5.09 + 0.055 * go, y + 0.006 * abs(sin(t * TAU * 6.0)) * go, -0.54), 0.90, 1.45, 0.70 * ms_nod(t, -1.2, 2.0) * (1.0 - go), 0.0)
+    k.ms_pigeon(v3(-5.53, y, -1.08), 0.88, 0.90 + 0.22 * s, 0.85 * ms_nod(t, 0.6, 3.0), 0.0)
+    k.ms_pigeon(v3(-5.02, y, -1.06), 0.92, -1.00 - 0.18 * s, 0.85 * ms_nod(t, 2.6, 2.0), 0.0)
+    k.ms_pigeon(v3(-5.41, y, 0.05), 0.90, -0.42 + 0.20 * sin(t * TAU + 2.0), 0.85 * ms_nod(t, 4.4, 3.0), 0.0)
+    k.ms_pigeon(v3(-4.94, y + 0.045 * up, -0.05), 0.86, 1.20, 0.0, up * (0.75 + 0.55 * sin(t * TAU * 8.0)))
+}
+
+fn ms_roof_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MS_ROOF
+    let him = s.dress(workman(5, TERRACOTTA, UMBER, OCHRE))
+    s.stay(him, v3(-6.10, y, -0.72), 0.55, Doing { act: .Sweep, dye: 0 }, 16, 3)
+    let her = s.dress((Body { woman: true, tall: 1.06, grown: 0.30 }, Wear { main: SKYBLUE, band: WHITE, under: WHITE, collar: 2, skin: PEACH, hair: CHESTNUT, style: .Twins, long: 3.2, flare: 0.11, hose: WHITE, shoes: UMBER, arms: 3 }))
+    s.stay(her, v3(-4.49, y, -0.80), -0.80, Doing { act: .Feed, dye: 0 }, 20, 3)
+}

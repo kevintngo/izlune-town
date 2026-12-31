@@ -1,0 +1,250 @@
+namespace town
+
+fn Kit.bi_tuft(mut k: Kit, p: V3, tall: f32, n: u64, dye: u32, seed: u32) {
+    let d = dice(seed)
+    let look = k.look
+    k.look = BI_LEAF
+    k.dye = dye
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    let nn = v3(0.0, 0.45, 1.0).norm()
+    for i in 0..n {
+        let q = if n > 1 { f(i) / f(n - 1) * 2.0 - 1.0 } else { 0.0 }
+        let a = q * 0.85 + d.sway(0.16)
+        let l = tall * d.span(0.66, 1.08) * (1.0 - 0.24 * abs(q))
+        let b = p.add(v3(q * 0.17 * tall, -0.012, d.sway(0.05) * tall))
+        let m = b.add(v3(sin(a) * l * 0.42, cos(a) * l * 0.58, 0.02))
+        let tip = b.add(v3(sin(a) * l * 1.02 + q * 0.10 * l, cos(a * 1.35) * l * 0.97, 0.05))
+        let w = tall * 0.050
+        k.tri(b.add(v3(-w, 0.0, 0.0)), b.add(v3(w, 0.0, 0.0)), m.add(v3(w * 0.8, 0.0, 0.0)), nn, nn, nn, o, o, o)
+        k.tri(b.add(v3(-w, 0.0, 0.0)), m.add(v3(w * 0.8, 0.0, 0.0)), m.add(v3(-w * 0.8, 0.0, 0.0)), nn, nn, nn, o, o, o)
+        k.tri(m.add(v3(-w * 0.8, 0.0, 0.0)), m.add(v3(w * 0.8, 0.0, 0.0)), tip, nn, nn, nn, o, o, o)
+    }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_bells(mut k: Kit, p: V3, tall: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    let look = k.look
+    let green = [BI_FRESH, BI_SOFT, BI_COOL][(seed % 3).to_u64()]
+    k.bi_tuft(p, tall * 0.62, 5 + n / 2, green, seed + 5)
+    let o = v2(0.0, 0.0)
+    let nn = v3(0.0, 0.3, 1.0).norm()
+    let lines: Vec<Vec<V3>> = []
+    for i in 0..n {
+        let q = if n > 1 { f(i) / f(n - 1) * 2.0 - 1.0 } else { 0.0 }
+        let m: f32 = if d.roll() < 0.5 { -1.0 } else { 1.0 }
+        let l = tall * d.span(0.78, 1.12)
+        let b = p.add(v3(q * 0.30 * tall + d.sway(0.05) * tall, 0.0, d.sway(0.12) * tall))
+        let lean = q * 0.16 * tall
+        lines.push(curve([b, b.add(v3(lean * 0.4, l * 0.52, 0.03)), b.add(v3(lean + m * 0.03 * l, l * 0.88, 0.04)), b.add(v3(lean + m * 0.17 * l, l * 0.95, 0.05))], 5))
+        k.mark(lines[i], 1.7, 6)
+        lines[i].push(v3(m, 0.0, 0.0))
+    }
+    k.look = BI_LEAF
+    k.dye = [BI_BELL, BI_BELL_DEEP, BI_BELL, BI_BELL_PALE][((seed / 3) % 4).to_u64()]
+    let _ = k.fresh()
+    for line in lines {
+        let m = line[line.len() - 1].x
+        let stem = [line[j] for j in 0..line.len() - 1]
+        for j in 0..5 {
+            let u = 0.50 + 0.125 * f(j)
+            let c = through3(stem, u).add(v3(m * 0.030 * tall, -0.008, 0.008))
+            let s = tall * (0.150 - 0.014 * f(j))
+            let e = v3(m * 0.42 + d.sway(0.1), -1.0, 0.0).norm()
+            let w = v3(-e.y, e.x, 0.0)
+            let a = c.go(e, s * 0.62)
+            let z = c.go(e, s * 0.98)
+            k.tri(c, a.go(w, -s * 0.24), a.go(w, s * 0.24), nn, nn, nn, o, o, o)
+            k.tri(a.go(w, s * 0.24), a.go(w, -s * 0.24), z.go(w, -s * 0.40), nn, nn, nn, o, o, o)
+            k.tri(a.go(w, s * 0.24), z.go(w, -s * 0.40), z.go(w, s * 0.40), nn, nn, nn, o, o, o)
+        }
+    }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_fern(mut k: Kit, p: V3, s: f32, n: u64, tone: f32, seed: u32) {
+    let d = dice(seed)
+    let look = k.look
+    k.look = BI_LEAF
+    let o = v2(0.0, 0.0)
+    for i in 0..n {
+        let q = if n > 1 { f(i) / f(n - 1) * 2.0 - 1.0 } else { 0.0 }
+        let a = q * 1.22 + d.sway(0.12)
+        let l = s * d.span(0.80, 1.06) * (1.0 - 0.10 * abs(q))
+        let front: f32 = if i % 2 == 0 { 0.20 } else { -0.05 }
+        let line = curve([p.add(v3(q * 0.03 * s, 0.0, 0.0)), p.add(v3(sin(a) * l * 0.30, cos(a) * l * 0.36 + 0.06 * l, front * 0.10 * s)), p.add(v3(sin(a) * l * 0.68, cos(a) * l * 0.58 + 0.10 * l, front * 0.26 * s)), p.add(v3(sin(a) * l * 1.02 + q * 0.05 * l, cos(a) * l * 0.60 - 0.02 * l + abs(q) * -0.05 * l, front * 0.40 * s))], 5)
+        let shade: f32 = if i % 2 == 0 { -0.08 } else { 0.10 }
+        k.dye = bi_green(tone + d.sway(0.10) + shade)
+        let _ = k.fresh()
+        let pairs: u64 = 10
+        for j in 1..pairs + 1 {
+            let u = 0.16 + 0.80 * f(j) / f(pairs)
+            let c = through3(line, u)
+            let e = through3(line, min(u + 0.05, 1.0)).sub(through3(line, u - 0.05)).norm()
+            let w = v3(-e.y, e.x, 0.0).norm()
+            let nn = v3(0.0, 0.30, 1.0).norm()
+            let len_ = l * 0.27 * sin(PI * power(1.0 - u * 0.97, 0.72)) + 0.012 * s
+            for m in [-1.0f32, 1.0] {
+                let t = c.go(w, m * len_).go(e, len_ * 0.42)
+                let root = l * 0.036
+                k.tri(c.go(e, -root), c.go(e, root), t, nn, nn, nn, o, o, o)
+            }
+        }
+        k.mark(line, 1.2, 6)
+    }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_toadstool(mut k: Kit, x: f32, y: f32, z: f32, s: f32, lean: f32, red: bool, seed: u32) {
+    let look = k.look
+    let d = dice(seed)
+    let was = k.put(shift(x, y - 0.01 * s, z).then(turn_z(lean)).then(scale(s, s, s)))
+    k.look = BI_RIM
+    k.dye = 0
+    k.lathe(if red { [v2(0.0, 0.0), v2(0.155, 0.02), v2(0.150, 0.10), v2(0.105, 0.22), v2(0.090, 0.50), v2(0.086, 0.72)] } else { [v2(0.0, 0.0), v2(0.180, 0.03), v2(0.196, 0.14), v2(0.160, 0.30), v2(0.122, 0.52), v2(0.110, 0.70)] }, 14)
+    if red { k.lathe([v2(0.088, 0.60), v2(0.170, 0.50), v2(0.160, 0.47), v2(0.088, 0.55)], 14) }
+    k.look = if red { BI_CAP } else { BI_CLAYEY }
+    if !red { k.dye = if seed % 3 == 0 { BI_CRUST_DEEP } else { BI_HAZEL } }
+    k.lathe(if red { [v2(0.080, 0.66), v2(0.30, 0.62), v2(0.44, 0.60), v2(0.46, 0.64), v2(0.42, 0.78), v2(0.30, 0.90), v2(0.15, 0.965), v2(0.0, 0.98)] } else { [v2(0.080, 0.66), v2(0.28, 0.58), v2(0.39, 0.58), v2(0.41, 0.65), v2(0.37, 0.80), v2(0.24, 0.92), v2(0.11, 0.965), v2(0.0, 0.97)] }, 22)
+    if red {
+        let turn = d.roll() * TAU
+        for q in [(0.0f32, 0.30f32, 6.0f32), (0.95, 0.36, 4.4), (-0.95, 0.35, 4.6), (0.42, 0.43, 3.4), (-0.50, 0.435, 3.4), (0.05, 0.10, 4.2), (1.45, 0.42, 3.0), (-1.42, 0.42, 3.0)] {
+            let a = q.0 + (turn - PI) * 0.06
+            let r = q.1
+            let h = if r > 0.42 { 0.72 } else { 0.98 - 0.86 * r * r - 0.02 }
+            let c = v3(sin(a) * r, h, cos(a) * r)
+            let out = v3(sin(a) * r, 0.30, cos(a) * r).norm()
+            let side = v3(cos(a), 0.0, -sin(a))
+            k.touch([c.go(out, 0.012).go(side, -0.022), c.go(out, 0.014), c.go(out, 0.012).go(side, 0.022)], q.2 * min(s * 3.4, 1.4), 1, 1, 1.0)
+        }
+    }
+    k.at = was
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_mossy(mut k: Kit, x: f32, y: f32, z: f32, r: f32, seed: u32) {
+    let look = k.look
+    let d = dice(seed)
+    k.dye = [0u32, HAZE, MORNING][(seed % 3).to_u64()]
+    k.look = BI_PEBBLE
+    let sx = d.span(1.0, 1.4)
+    let sy = d.span(0.62, 0.80)
+    let a = d.roll() * TAU
+    let lump = v3(cos(a) * 0.3, 0.1, sin(a) * 0.3)
+    k.carve(v3(x - r * 1.7, y - 0.03, z - r * 1.4), v3(x + r * 1.7, y + r * 1.2, z + r * 1.4), r * 0.16, { p =>
+        let q = v3((p.x - x) / r, (p.y - y) / r, (p.z - z) / r)
+        blend(egg(q, v3(0.0, 0.12, 0.0), v3(sx, sy, 0.95)), egg(q, v3(lump.x * 1.8, 0.18, lump.z * 1.4), v3(0.66, sy * 0.78, 0.7)), 0.18) * r
+    })
+    k.look = BI_MOSS
+    k.dye = 0
+    k.carve(v3(x - r * 1.7, y + r * 0.30, z - r * 1.4), v3(x + r * 1.7, y + r * 1.4, z + r * 1.4), r * 0.16, { p =>
+        let q = v3((p.x - x) / r, (p.y - y) / r, (p.z - z) / r)
+        let low = blend(egg(q, v3(0.0, 0.12, 0.0), v3(sx, sy, 0.95)), egg(q, v3(lump.x * 1.8, 0.18, lump.z * 1.4), v3(0.66, sy * 0.78, 0.7)), 0.18)
+        max(low - 0.055, 0.44 + 0.30 * noise3(q.mul(1.6), seed) - q.y) * r
+    })
+    k.look = look
+}
+fn bi_carpet_edge(x: f32) -> f32 { -3.75 - 0.95 * bi_hump(x, 0.0, -2.35, 0.0, 0.95, 1.0) - 0.50 * bi_hump(x, 0.0, 0.5, 0.0, 1.0, 1.0) + 0.55 * noise2(x * 0.9, 3.0, 811) + 0.22 * noise2(x * 2.9, 5.0, 812) + 0.08 * noise2(x * 8.0, 1.0, 813) + 0.9 * step(3.9, 5.6, abs(x)) }
+
+fn Kit.bi_meadow(mut k: Kit) {
+    let way = bi_way()
+    let d = dice(4711)
+    k.look = BI_LAWN
+    k.dye = BI_BELL_PALE
+    k.sheet(150, 26, { u, v =>
+        let far: f32 = -11.05
+        let edge = bi_carpet_edge(mix(-5.6, 5.6, u))
+        let z = mix(edge, far, v)
+        let x = mix(-bi_shore(z, false) + 0.02, bi_shore(z, true) - 0.02, u) / bi_size(z)
+        v3(x, bi_lawn(x, z) + 0.014, z)
+    })
+    let drifts: Vec<(f32, f32, f32, f32, u32)> = [
+        (-3.4, -9.9, 3.0, 0.62, BI_BELL_MIST), (3.4, -10.0, 2.6, 0.60, BI_BELL_MIST), (-0.6, -8.7, 1.5, 0.36, BI_BELL_MIST), (5.2, -8.2, 1.6, 0.40, BI_BELL_MIST),
+        (-5.5, -6.2, 1.5, 0.44, BI_BELL_SOFT), (-1.9, -6.3, 1.1, 0.30, BI_BELL_SOFT), (3.9, -6.0, 1.8, 0.40, BI_BELL_SOFT), (-5.4, -7.9, 1.6, 0.36, BI_BELL_SOFT), (1.9, -7.4, 1.0, 0.26, BI_BELL_SOFT),
+        (-2.8, -7.4, 1.0, 0.22, BI_SAGE), (4.9, -6.9, 1.1, 0.24, BI_SAGE), (1.5, -5.4, 0.7, 0.18, BI_SAGE)]
+    for i in 0..drifts.len() { let q = drifts[i]; k.dye = q.4; k.bi_patch(v2(q.0, q.1), q.2, q.3, 0.018 + 0.0012 * f(i), 700 + i.to_u32() * 3) }
+    k.look = BI_LAWN
+    for q in [(-4.10f32, -2.20f32, 1.00f32, 0.42f32, 13u32), (-0.55, -1.00, 1.05, 0.34, 15), (3.70, -1.75, 1.20, 0.46, 16), (1.10, -3.10, 0.90, 0.34, 11), (-2.75, -1.05, 0.60, 0.22, 8), (5.15, -0.90, 0.55, 0.22, 7)] {
+        for i in 0..q.4.to_u64() {
+            let a = f(i) * 2.39996 + q.0
+            let r = sqrt((f(i) + 0.4) / f(q.4.to_u64()))
+            let big = d.span(0.09, 0.26) * (1.25 - 0.6 * r)
+            k.dye = if i % 4 == 3 { BI_HAZE_SUN } else { BI_SUNLIT }
+            k.bi_patch(v2(q.0 + cos(a) * r * q.2, min(q.1 + sin(a) * r * q.3, -0.12)), big, big * 0.62, 0.006 + 0.0004 * f(i), 760 + i.to_u32() * 7 + (q.2 * 100.0).to_u32())
+        }
+    }
+    k.dye = 0
+    let row: f32 = -10.6
+    while row < -4.3 {
+        let n = (7.0 + 1.5 * (row + 11.0)).to_u64()
+        for i in 0..n {
+            let sx = mix(-5.2, 5.2, (f(i) + d.roll()) / f(n))
+            let z = row + d.sway(0.25)
+            if abs(sx) > bi_shore(z, sx > 0.0) - 0.06 || z > bi_carpet_edge(sx) - 0.05 { continue }
+            let x = sx / bi_size(z)
+            if bi_off_way(way, x, z) < 0.55 { continue }
+            let y = bi_lawn(x, z) + 0.02
+            let near = (row + 11.0) / 7.0
+            for j in 0..2 {
+                let h = d.span(0.17, 0.30)
+                let m: f32 = if d.roll() < 0.5 { -1.0 } else { 1.0 }
+                let o = x + f(j) * 0.13 + d.sway(0.04)
+                k.touch([v3(o, y + 0.02, z + 0.02), v3(o + 0.006, y + h * 0.62, z + 0.02), v3(o + m * 0.05, y + h, z + 0.02)], 1.6 + 1.5 * near, if (i + j) % 3 == 0 { 8 } else { 12 }, 3, 0.34 + 0.34 * near)
+            }
+        }
+        row += 0.62
+    }
+    k.look = BI_HAZE
+    for i in 0..620 {
+        let z = -4.35 - 5.8 * power(d.roll(), 1.15)
+        let sx = d.sway(5.35)
+        let thick = noise2(sx * 0.9, z * 1.1, 821) + 0.5 * noise2(sx * 2.6, z * 2.4, 822)
+        if d.roll() > 0.50 + 0.80 * thick { continue }
+        if abs(sx) > bi_shore(z, sx > 0.0) - 0.09 || z > bi_carpet_edge(sx) - 0.12 { continue }
+        let x = sx / bi_size(z)
+        if bi_off_way(way, x, z) < 0.55 { continue }
+        let near = (z + 11.0) / 7.0
+        let h = d.span(0.16, 0.30)
+        let p = v3(x, bi_lawn(x, z) + h, z + 0.03)
+        k.dye = if i % 9 == 0 { BI_SNOW } else if thick > 0.22 { BI_BELL } else if i % 3 == 0 { BI_BELL_DEEP } else { BI_BELL_SOFT }
+        let _ = k.fresh()
+        let m: f32 = if d.roll() < 0.5 { -1.0 } else { 1.0 }
+        for j in 0..3 { k.bi_leaf(p.add(v3(m * 0.034 * f(j), -0.046 * f(j), 0.0)), v3(m * 0.35 + d.sway(0.3), -1.0, 0.0).norm(), v3(0.0, 0.2, 1.0).norm(), (0.060 + 0.030 * near) * d.span(0.8, 1.2), 0.46) }
+        if i % 3 == 1 { k.touch([v3(x - m * 0.02, p.y - h * 0.95, z + 0.03), v3(x - m * 0.025, p.y - h * 0.4, z + 0.03), v3(x, p.y + 0.004, z + 0.03)], 1.0 + 0.8 * near, 6, 3, 0.50) }
+    }
+    k.dye = 0
+    for i in 0..30 {
+        let sx = -5.35 + 10.7 * (f(i) + 0.5 + d.sway(0.42)) / 30.0
+        let z = bi_carpet_edge(sx) - 0.10 + d.sway(0.14)
+        if abs(sx) > bi_shore(z, sx > 0.0) - 0.06 { continue }
+        let x = sx / bi_size(z)
+        if bi_off_way(way, x, z) < 0.50 { continue }
+        k.bi_bells(v3(x, bi_lawn(x, z) + 0.015, z + 0.03), d.span(0.36, 0.48), 3 + (i % 3), 900 + i.to_u32() * 5)
+    }
+    k.bi_edge_growth()
+}
+
+fn Kit.bi_edge_growth(mut k: Kit) {
+    for q in [(-5.56f32, -0.70f32, 0.60f32, 7u64, 0.52f32), (-5.62, -0.18, 0.44, 6, 0.36), (-4.62, -1.62, 0.52, 6, 0.70), (-5.20, -3.30, 0.62, 6, 0.62), (2.52, -3.55, 0.66, 7, 0.55), (1.30, -1.62, 0.46, 5, 0.66), (5.42, -0.62, 0.68, 7, 0.46), (5.64, -0.16, 0.42, 6, 0.60), (5.14, -2.85, 0.60, 6, 0.66), (-3.62, -3.75, 0.52, 6, 0.44), (-0.52, -4.10, 0.46, 5, 0.50)] {
+        let p = bi_on(q.0, q.1)
+        k.bi_fern(p, q.2, q.3, q.4, 40 + (q.2 * 1000.0).to_u32())
+    }
+    for q in [(-5.50f32, -0.98f32, 0.46f32, 4u64), (-5.38, -0.28, 0.42, 5), (-4.44, -0.50, 0.36, 3), (-2.34, -0.16, 0.34, 4), (-0.86, -0.22, 0.36, 4), (-0.62, -0.52, 0.30, 3), (1.98, -0.52, 0.38, 4), (2.28, -0.24, 0.32, 3), (5.30, -0.20, 0.42, 5), (5.56, -1.05, 0.46, 4), (4.98, -0.46, 0.34, 3), (-4.40, -3.10, 0.36, 4), (0.86, -3.90, 0.34, 3)] {
+        k.bi_bells(bi_on(q.0, q.1), q.2, q.3, 1200 + ((q.0 + 9.0) * 50.0).to_u32())
+    }
+    for q in [(-5.20f32, -1.02f32, 0.20f32, 6u64, BI_LIME), (-4.82, -1.04, 0.17, 5, BI_FRESH), (1.40, -1.10, 0.20, 6, BI_LIME), (1.86, -1.12, 0.18, 5, BI_SOFT), (1.62, -0.98, 0.13, 5, BI_LEMON), (2.30, -2.16, 0.18, 5, BI_FRESH), (4.10, -2.16, 0.18, 5, BI_LIME), (4.50, -2.18, 0.20, 6, BI_SOFT), (-4.20, -0.12, 0.15, 6, BI_LIME), (-3.40, -0.10, 0.13, 5, BI_FRESH), (-2.92, -0.14, 0.16, 6, BI_SOFT), (0.02, -0.10, 0.14, 6, BI_LIME), (0.92, -0.12, 0.13, 5, BI_FRESH), (3.10, -0.10, 0.15, 6, BI_LIME), (4.20, -0.14, 0.14, 5, BI_SOFT), (-3.70, -1.95, 0.15, 5, BI_LIME), (3.10, -2.7, 0.16, 5, BI_LIME), (-0.95, -2.5, 0.15, 5, BI_FRESH), (4.82, -3.66, 0.18, 5, BI_FRESH)] {
+        k.bi_tuft(bi_on(q.0, q.1), q.2, q.3, q.4, 1500 + ((q.0 + 9.0) * 60.0).to_u32())
+    }
+    for q in [(-2.36f32, 0.02f32, 0.17f32, 1u32), (-2.62, -0.10, 0.11, 2), (-0.98, 0.03, 0.15, 3), (-5.70, 0.05, 0.13, 4), (5.74, 0.04, 0.12, 5), (2.62, 0.04, 0.14, 7), (2.86, 0.06, 0.09, 8), (-4.52, 0.05, 0.10, 9), (0.46, 0.05, 0.10, 11), (4.60, 0.05, 0.12, 12)] {
+        k.bi_mossy(q.0, 0.05, q.1, q.2, 50 + q.3)
+    }
+    for q in [(-3.02f32, -0.72f32, 0.27f32, 0.10f32, true), (-2.86, -0.58, 0.18, -0.12, true), (-3.16, -0.56, 0.13, 0.16, true), (1.24, -0.78, 0.26, -0.10, true), (1.12, -0.64, 0.17, 0.12, true), (4.94, -0.30, 0.22, 0.10, true), (2.56, -0.62, 0.20, 0.08, false), (2.44, -0.50, 0.14, -0.14, false), (3.52, -0.46, 0.19, -0.06, false), (3.66, -0.36, 0.13, 0.12, false)] {
+        let p = bi_on(q.0, q.1)
+        k.bi_toadstool(p.x, p.y, p.z, q.2, q.3, q.4, 80 + ((q.0 + 9.0) * 70.0).to_u32())
+    }
+}

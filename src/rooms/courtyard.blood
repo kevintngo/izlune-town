@@ -1,0 +1,455 @@
+namespace town
+
+const CY_FLOOR: f32 = 0.18
+const CY_BACK: f32 = -5.2
+const CY_DEEP: f32 = -6.95
+const CY_UP: f32 = 3.06
+const CY_SPRING: f32 = 1.68
+const CY_HALF: f32 = 1.02
+const CY_TOP: f32 = 5.0
+const CY_STAIR: f32 = 3.20
+const CY_FOOT: f32 = -1.30
+const CY_STEPS: u64 = 14
+fn Kit.cy_clay(k: Kit) -> u32 { k.first }
+const CY_WATER: V3 = V3 { x: 0.0, y: 0.18, z: -2.55 }
+fn cy_step(i: u64) -> V2 { v2(CY_FOOT - 0.262 * f(i), CY_FLOOR + (CY_UP - CY_FLOOR) * f(i + 1) / f(CY_STEPS)) }
+
+fn cy_arches() -> Vec<V2> {
+    let out: Vec<V2> = [v2(3.70, CY_FLOOR), v2(3.70, CY_SPRING)]
+    for i in 0..3 {
+        let x = 2.5 - 2.5 * f(i)
+        for j in 0..19 { let a = PI * f(j) / 18.0; out.push(v2(x + CY_HALF * cos(a), CY_SPRING + CY_HALF * sin(a))) }
+    }
+    out.push(v2(-3.70, CY_SPRING))
+    out.push(v2(-3.70, CY_FLOOR))
+    out
+}
+
+fn Kit.cy_column(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    let h = y1 - y0
+    k.look = MARBLE
+    k.dye = 0
+    k.block(x, y0, z, r * 3.6, 0.07, r * 3.6)
+    k.turned(x, y0 + 0.07, z, [v2(0.0, 0.0), v2(r * 1.62, 0.0), v2(r * 1.70, 0.030), v2(r * 1.30, 0.060), v2(r * 1.36, 0.085), v2(r * 1.02, 0.115), v2(r, 0.16), v2(r * 0.88, h - 0.36), v2(r * 1.10, h - 0.350), v2(r * 1.08, h - 0.325), v2(r * 0.92, h - 0.315), v2(r * 1.02, h - 0.26), v2(r * 1.50, h - 0.15), v2(r * 1.90, h - 0.12), v2(0.0, h - 0.12)], 16)
+    k.block(x, y1 - 0.055, z, r * 4.2, 0.055, r * 4.2)
+    for i in 0..5 {
+        let a = PI * (0.12 + 0.19 * f(i))
+        let o = v3(cos(a), 0.0, sin(a))
+        k.touch([v3(x, y1 - 0.225, z).add(o.mul(r * 1.04)), v3(x, y1 - 0.15, z).add(o.mul(r * 1.36)), v3(x, y1 - 0.095, z).add(o.mul(r * 1.92)), v3(x, y1 - 0.105, z).add(o.mul(r * 2.10))], 1.8, 11, 2, 0.9)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.cy_ring(mut k: Kit, x: f32, y: f32, r: f32, wide: f32, z: f32, n: u64, one: u32, two: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    for i in 0..n {
+        let a = PI * f(i) / f(n) + 0.006
+        let b = PI * f(i + 1) / f(n) - 0.006
+        k.dye = if i % 2 == 0 { one } else { two }
+        k.prism([v2(x + r * cos(a), y + r * sin(a)), v2(x + (r + wide) * cos(a), y + (r + wide) * sin(a)), v2(x + (r + wide) * cos(b), y + (r + wide) * sin(b)), v2(x + r * cos(b), y + r * sin(b))], z, z + 0.028)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.cy_rail(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, tall: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = WHITE
+    k.box(x0, y, z - 0.07, x1, y + 0.06, z + 0.07)
+    let n = ((x1 - x0) / 0.215).to_u64()
+    let h = tall - 0.14
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        k.turned(x, y + 0.06, z, [v2(0.036, 0.0), v2(0.036, h * 0.06), v2(0.022, h * 0.10), v2(0.046, h * 0.30), v2(0.050, h * 0.38), v2(0.024, h * 0.72), v2(0.020, h * 0.86), v2(0.036, h * 0.92), v2(0.036, h)], 9)
+    }
+    k.look = k.cy_clay()
+    k.dye = 0
+    k.box(x0, y + tall - 0.08, z - 0.10, x1, y + tall, z + 0.10)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.cy_shutter(mut k: Kit, x: f32, y: f32, w: f32, h: f32, way: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, 0.030).then(turn_y(-0.16 * way)))
+    let a = min(0.0, w * way)
+    let b = max(0.0, w * way)
+    k.look = PAINTED
+    k.dye = paint
+    k.box(a, 0.0, 0.0, b, h, 0.026)
+    for q in 0..2 {
+        let y0 = 0.045 + (h * 0.5 - 0.010) * f(q)
+        let y1 = y0 + h * 0.5 - 0.080
+        k.box(a + 0.035, y0, 0.026, b - 0.035, y1, 0.034)
+        let n = umax(((y1 - y0) / 0.055).to_u64(), 3)
+        for i in 1..n { let yy = mix(y0, y1, f(i) / f(n)); k.touch([v3(a + 0.050, yy, 0.036), v3(b - 0.050, yy, 0.036)], 1.6, 9, 1, 0.85) }
+    }
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.cy_window(mut k: Kit, x: f32, y: f32, w: f32, h: f32, paint: u32, view: u64, seed: u32) {
+    k.sash(x, y, w, h, 0.0, .Level, 2, 3, WHITE, view, seed)
+    k.cy_shutter(x - w * 0.5 - 0.055, y - 0.01, w * 0.52, h + 0.02, -1.0, paint)
+    k.cy_shutter(x + w * 0.5 + 0.055, y - 0.01, w * 0.52, h + 0.02, 1.0, paint)
+}
+
+fn Kit.cy_house(mut k: Kit) {
+    let y = CY_FLOOR
+    k.look = k.tiling(.Octagons, 0.46, 0.46, CREAM, TERRACOTTA, 0, 0)
+    k.dye = 0
+    k.box(-4.62, y - 0.16, CY_BACK - 0.02, 4.62, y, 0.0)
+    k.look = k.tiling(.Harlequin, 0.24, 0.24, IVORY, LAPIS, SKYBLUE, 0)
+    k.box(-4.62, y - 0.16, CY_DEEP, 4.62, y + 0.002, CY_BACK - 0.02)
+    k.star(CY_WATER.x, y + 0.006, CY_WATER.z, 1.62, 16, LAPIS, IVORY, TERRACOTTA)
+    let peach = APRICOT
+    k.look = WALL
+    k.dye = peach
+    k.wall(-4.62, y, 4.62, CY_UP - 0.14, CY_BACK, 0.36, [cy_arches()])
+    for i in 0..3 { k.cy_ring(2.5 - 2.5 * f(i), CY_SPRING, CY_HALF, 0.17, CY_BACK, 17, WHITE, TERRACOTTA) }
+    for x in [-1.25f32, 1.25] { k.cy_column(x, y, CY_SPRING, CY_BACK - 0.18, 0.082) }
+    for x in [-3.61f32, 3.61] { k.cy_column(x, y, CY_SPRING, CY_BACK - 0.18, 0.082) }
+    k.look = k.tiling(.Flowered, 0.17, 0.17, WHITE, LAPIS, OCHRE, SKYBLUE)
+    k.dye = 0
+    k.box(-4.62, CY_UP - 0.33, CY_BACK, 4.62, CY_UP - 0.15, CY_BACK + 0.022)
+    k.look = WALL
+    k.dye = HONEY
+    k.wall(-4.62, y, 4.62, CY_UP - 0.14, CY_DEEP, 0.14, [hole(-2.62, y, 0.98, 1.98, .Round), hole(0.0, y, 1.46, 2.18, .Round)])
+    k.sheet(2, 2, { u, v => v3(-4.62, mix(y, CY_UP - 0.14, v), mix(CY_BACK - 0.36, CY_DEEP, u)) })
+    k.sheet(2, 2, { u, v => v3(4.62, mix(y, CY_UP - 0.14, v), mix(CY_DEEP, CY_BACK - 0.36, u)) })
+    k.dye = 0
+    k.look = BOARDS
+    k.dye = NUT
+    k.box(-4.62, CY_UP - 0.14, CY_DEEP, 4.62, CY_UP - 0.10, CY_BACK - 0.10)
+    for i in 0..15 { let x = mix(-4.4, 4.4, f(i) / 14.0); k.box(x - 0.04, CY_UP - 0.24, CY_DEEP, x + 0.04, CY_UP - 0.14, CY_BACK - 0.36) }
+    k.dye = 0
+    k.outlook(0.0, y, 1.46, 2.18, CY_DEEP - 1.10, 0, 31)
+    k.look = WALL
+    k.dye = AMBER
+    k.box(-3.40, y, CY_DEEP - 0.96, -1.90, 2.5, CY_DEEP - 0.90)
+    k.dye = 0
+    k.pan_row(-2.98, -2.26, 1.62, CY_DEEP - 0.86, 0.9)
+    k.counter(-3.05, -2.20, CY_DEEP - 0.42, 0.30, 0.62, SAGE, IVORY)
+    k.lamp(v3(-2.55, 1.9, CY_DEEP - 0.45), 2.6, 0.12, 4.0, v3(1.0, 0.74, 0.42))
+    k.look = PAINTED
+    k.dye = WHITE
+    k.box(-4.62, CY_UP - 0.10, CY_DEEP, 4.62, CY_UP, CY_BACK + 0.10)
+    k.box(-4.62, CY_UP - 0.15, CY_BACK, 4.62, CY_UP - 0.10, CY_BACK + 0.06)
+    k.dye = 0
+    k.cy_rail(-4.62, CY_STAIR, CY_UP, CY_BACK + 0.02, 0.66)
+    k.look = WALL
+    k.dye = PEACH
+    k.wall(-4.62, CY_UP, 4.62, CY_TOP + 0.30, CY_DEEP + 0.20, 0.14, [hole(-2.5, CY_UP + 0.62, 0.72, 1.02, .Level), hole(0.0, CY_UP, 0.86, 1.72, .Round), hole(2.5, CY_UP + 0.62, 0.72, 1.02, .Level)])
+    k.dye = 0
+    let wall = k.put(shift(0.0, 0.0, CY_DEEP + 0.20))
+    k.cy_window(-2.5, CY_UP + 0.62, 0.72, 1.02, VERDIGRIS, 1, 5)
+    k.cy_window(2.5, CY_UP + 0.62, 0.72, 1.02, VERDIGRIS, 1, 6)
+    for m in [-1.0f32, 1.0] { k.cy_shutter(0.47 * m, CY_UP + 0.01, 0.42, 1.50, m, VERDIGRIS) }
+    k.at = wall
+    k.look = WALL
+    k.dye = CORAL
+    k.box(-0.8, CY_UP, CY_DEEP - 0.72, 0.8, CY_TOP, CY_DEEP - 0.66)
+    k.dye = 0
+    for x in [-3.61f32, -1.25, 1.25, 3.61] {
+        k.look = PAINTED
+        k.dye = VERDIGRIS
+        k.turned(x, CY_UP, CY_BACK + 0.02, [v2(0.062, 0.0), v2(0.062, 0.72), v2(0.040, 0.76), v2(0.055, 0.82), v2(0.038, 0.90), v2(0.034, 1.62), v2(0.056, 1.66), v2(0.040, 1.70), v2(0.066, 1.80), v2(0.066, CY_TOP - CY_UP)], 12)
+        for m in [-1.0f32, 1.0] { k.tube(curve([v3(x + m * 0.05, CY_TOP - 0.34, CY_BACK + 0.02), v3(x + m * 0.12, CY_TOP - 0.13, CY_BACK + 0.02), v3(x + m * 0.32, CY_TOP - 0.02, CY_BACK + 0.02)], 5), [0.026], 7) }
+    }
+    k.look = PAINTED
+    k.dye = VERDIGRIS
+    k.box(-4.62, CY_TOP, CY_BACK - 0.06, 4.62, CY_TOP + 0.10, CY_BACK + 0.09)
+    k.look = BOARDS
+    k.dye = NUT
+    k.box(-4.62, CY_TOP + 0.10, CY_DEEP, 4.62, CY_TOP + 0.14, CY_BACK + 0.36)
+    k.dye = 0
+    k.look = k.cy_clay()
+    k.tile_slope(v3(-4.7, CY_TOP + 0.15, CY_BACK + 0.42), v3(4.7, CY_TOP + 0.15, CY_BACK + 0.42), v3(4.7, CY_TOP + 1.16, CY_DEEP - 0.1), v3(-4.7, CY_TOP + 1.16, CY_DEEP - 0.1), 0.23)
+}
+
+fn Kit.cy_stair(mut k: Kit) {
+    let faces: Vec<u32> = [
+        k.tiling(.Flowered, 0.205, 0.205, WHITE, LAPIS, OCHRE, SKYBLUE),
+        k.tiling(.Harlequin, 0.20, 0.205, IVORY, VERDIGRIS, CORAL, 0),
+        k.tiling(.Flowered, 0.205, 0.205, LEMON, COBALT, WHITE, TERRACOTTA),
+        k.tiling(.Hexes, 0.16, 0.205, WHITE, SKYBLUE, LAPIS, 0),
+        k.tiling(.Flowered, 0.205, 0.205, WHITE, TERRACOTTA, LAPIS, OCHRE)]
+    for i in 0..CY_STEPS {
+        let s = cy_step(i)
+        let low = if i == 0 { CY_FLOOR } else { cy_step(i - 1).y }
+        k.look = WALL
+        k.dye = PEACH
+        k.box(CY_STAIR, CY_FLOOR, s.x - 0.262, 4.62, s.y - 0.034, s.x - 0.012)
+        k.look = faces[i * 3 % 5]
+        k.dye = 0
+        k.box(CY_STAIR, low, s.x - 0.012, 4.62, s.y - 0.034, s.x)
+        k.look = PAINTED
+        k.dye = TERRACOTTA
+        k.box(CY_STAIR - 0.03, s.y - 0.034, s.x - 0.262, 4.62, s.y, s.x + 0.022)
+    }
+    k.dye = 0
+    let a = cy_step(0)
+    let b = cy_step(CY_STEPS - 1)
+    k.white_rail([v3(CY_STAIR + 0.05, a.y, a.x - 0.10), v3(CY_STAIR + 0.05, b.y, b.x - 0.10)], 0.60, 0.20)
+}
+
+fn Kit.cy_sides(mut k: Kit) {
+    let y = CY_FLOOR
+    for m in [-1.0f32, 1.0] {
+        let back = k.put(shift(4.62 * m, 0.0, 0.0).then(turn_y(-PI * 0.5 * m)))
+        let far = 5.2 * -m
+        let end = -CY_DEEP * -m
+        let l = min(0.0, far)
+        let r = max(0.0, far)
+        let win = -m * if m < 0.0 { 2.35 } else { 1.85 }
+        k.look = WALL
+        k.dye = if m < 0.0 { APRICOT } else { PEACH }
+        k.wall(l, y, r, 4.72, 0.0, 0.17, [hole(win, 2.96, 0.86, 1.14, .Level)])
+        k.box(min(far, end), CY_UP, -0.17, max(far, end), CY_TOP + 0.12, 0.0)
+        k.dye = 0
+        k.cy_window(win, 2.96, 0.86, 1.14, VERDIGRIS, 1, 8)
+        k.look = k.cy_clay()
+        k.box(l, 4.72, -0.18, r, 4.78, 0.10)
+        for i in 0..23 { let x = mix(l, r, (f(i) + 0.5) / 23.0); k.tube([v3(x, 4.90, -0.16), v3(x, 4.80, 0.13)], [0.070, 0.078], 7) }
+        k.at = back
+    }
+}
+
+fn Kit.cy_hang(mut k: Kit, top: f32, x: f32, z: f32, long: f32) {
+    let b = k.put(shift(x, top + 0.16, z).then(scale(0.62, 0.62, 0.62)))
+    k.wisteria(V3 {}, long / 0.62, 0.115)
+    k.at = b
+}
+
+fn Kit.cy_pergola(mut k: Kit) {
+    let y = CY_FLOOR
+    let x1: f32 = -2.30
+    let top: f32 = 2.44
+    for z in [-0.62f32, -2.42, -4.22] { k.cy_column(x1, y, top, z, 0.072) }
+    k.look = PAINTED
+    k.dye = VERDIGRIS
+    k.box(x1 - 0.06, top, -4.50, x1 + 0.06, top + 0.12, -0.36)
+    k.box(-4.60, top, -4.50, -4.50, top + 0.12, -0.36)
+    for i in 0..10 { let z = -0.52 - 0.43 * f(i); k.box(-4.60, top + 0.12, z - 0.028, x1 + 0.30, top + 0.21, z + 0.028) }
+    k.dye = 0
+    k.look = BARK
+    for s in 0..2 {
+        let turn = PI * f(s)
+        k.tube(curve([v3(x1 + 0.15 * cos(turn + 9.0 * t) , y + (top + 0.20 - y) * t, -0.62 + 0.15 * sin(turn + 9.0 * t)) for t in [0.0f32, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]], 2), [mix(0.055, 0.026, f(i) / 21.0) for i in 0..21], 7)
+    }
+    let d = dice(5)
+    let greens: [u32; 4] = [SAGE, GREEN, GREEN, DEEP_GREEN]
+    for i in 0..9 { let x = mix(-4.45, x1 + 0.22, f(i) / 8.0); k.puff(v3(x, top + 0.27 + d.sway(0.05), -0.58 + d.sway(0.05)), v3(0.27, 0.16, 0.24), 44, 0.135, greens) }
+    for i in 1..9 { let z = mix(-0.6, -4.45, f(i) / 8.0); k.puff(v3(x1 + 0.10 + d.sway(0.05), top + 0.26 + d.sway(0.04), z), v3(0.26, 0.15, 0.30), 40, 0.135, greens) }
+    for i in 0..6 { let x = mix(-4.4, x1 - 0.3, f(i) / 5.0); k.puff(v3(x, top + 0.28, -2.4 + d.sway(0.1)), v3(0.30, 0.14, 0.26), 30, 0.14, greens) }
+    for i in 0..19 { k.cy_hang(top, mix(-4.48, x1 + 0.34, (f(i) + 0.5) / 19.0) + d.sway(0.03), -0.50 + d.sway(0.10), d.span(0.30, 0.66)) }
+    for i in 0..11 { k.cy_hang(top, x1 + 0.20 + d.sway(0.10), mix(-0.95, -4.40, f(i) / 10.0), d.span(0.24, 0.50)) }
+    for i in 0..7 { k.cy_hang(top, mix(-4.2, x1 - 0.4, f(i) / 6.0) + d.sway(0.05), -2.2 + d.sway(0.15), d.span(0.20, 0.38)) }
+}
+
+fn Kit.cy_pot(mut k: Kit, x: f32, y: f32, kind: u64, pot: u32, flower: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = IRON
+    k.dye = 0
+    k.tube([v3(x + 0.092 * cos(f(q) / 10.0 * TAU), y + 0.085, 0.100 + 0.092 * sin(f(q) / 10.0 * TAU)) for q in 0..11], [0.009], 5)
+    k.potted(x, y, 0.100, 0.185, kind, pot, flower)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.cy_walls(mut k: Kit) {
+    let left = k.put(shift(-4.62, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    k.look = k.tiling(.Flowered, 0.19, 0.19, WHITE, COBALT, SKYBLUE, OCHRE)
+    k.dye = 0
+    k.box(0.02, CY_FLOOR, 0.0, 5.18, CY_FLOOR + 0.86, 0.020)
+    k.look = PAINTED
+    k.dye = COBALT
+    k.box(0.02, CY_FLOOR + 0.86, 0.0, 5.18, CY_FLOOR + 0.92, 0.034)
+    k.dye = 0
+    k.price_board(1.02, 1.66, 0.0, 0.52, 0.66, 6, COBALT)
+    for q in [(0.55f32, 3.05f32, 0u64, COBALT, CORAL), (0.55, 3.62, 2, SKYBLUE, 0), (0.55, 4.17, 0, COBALT, PINK), (1.12, 3.34, 0, SKYBLUE, CRIMSON), (1.12, 3.93, 0, COBALT, WHITE), (3.55, 3.10, 0, COBALT, PINK), (3.55, 3.75, 0, SKYBLUE, CORAL), (4.20, 3.42, 2, COBALT, 0), (4.20, 4.08, 0, COBALT, CRIMSON), (4.85, 3.12, 0, SKYBLUE, CORAL), (4.85, 3.80, 0, COBALT, WHITE)] { k.cy_pot(q.0, q.1, q.2, q.3, q.4) }
+    k.at = left
+    let right = k.put(shift(4.62, 0.0, 0.0).then(turn_y(-PI * 0.5)))
+    for q in [(-0.42f32, 1.62f32, 0u64, COBALT, CRIMSON), (-0.42, 2.24, 2, SKYBLUE, 0), (-0.42, 2.86, 0, COBALT, PINK), (-0.42, 3.48, 0, SKYBLUE, WHITE), (-0.42, 4.10, 0, COBALT, CORAL), (-0.98, 1.95, 0, SKYBLUE, PINK), (-3.05, 3.52, 0, COBALT, CORAL), (-3.05, 4.12, 2, SKYBLUE, 0), (-3.62, 3.80, 0, COBALT, WHITE), (-4.20, 4.06, 0, SKYBLUE, CRIMSON)] { k.cy_pot(q.0, q.1, q.2, q.3, q.4) }
+    k.at = right
+}
+
+fn Kit.cy_things(mut k: Kit) {
+    let base = k.put(shift(0.0, CY_FLOOR, 0.0))
+    let cloth = k.print(.Gingham, 0.085, 0.085, WHITE, SKYBLUE, COBALT, 0)
+    for q in [(-3.62f32, -1.06f32, 0.40f32, 0u64), (-3.55, -3.30, 0.40, 1)] {
+        k.parlor_table(q.0, q.1, q.2, 0.48, WHITE, 0.09, if q.3 == 0 { FABRIC } else { cloth }, if q.3 == 0 { IVORY } else { 0 })
+        k.cup_row(q.0 - 0.16, q.0 + 0.22, 0.48, q.1 + 0.16, 0.8, [WHITE, SKYBLUE], false)
+        k.potted(q.0 + 0.02, 0.485, q.1 - 0.08, 0.13, 0, COBALT, if q.3 == 0 { CORAL } else { PINK })
+    }
+    for q in [(-4.22f32, -1.12f32, 1.20f32, CORAL), (-3.02, -1.12, -1.20, CORAL), (-4.15, -3.40, 1.05, TEAL)] {
+        let b = k.put(spot(q.0, q.1, q.2).then(scale(0.62, 0.62, 0.62)))
+        k.lace_chair(q.3)
+        k.at = b
+    }
+    k.picture(2.45, 1.50, CY_DEEP, 1.30, 0.86, 2, LAPIS)
+    k.dye = 0
+    let b = k.put(spot(2.45, CY_DEEP + 0.34, 0.0))
+    k.settle(1.30, false, VERDIGRIS, CORAL)
+    k.at = b
+    k.potted(-1.25, 0.0, CY_BACK + 0.28, 0.40, 1, COBALT, 0)
+    k.potted(1.25, 0.0, CY_BACK + 0.28, 0.40, 8, SKYBLUE, VIOLET)
+    k.potted(-3.86, 0.0, CY_BACK + 0.26, 0.36, 7, COBALT, 0)
+    k.at = base
+    for i in 0..3 { k.pendant(-2.5 + 2.5 * f(i), CY_UP - 0.24, CY_BACK - 0.95, 0.42, 4, [CORAL, AMBER, SKYBLUE][i], 1.6) }
+    k.flower_box(-3.46, -1.42, CY_UP + 0.56, CY_BACK + 0.13, COBALT, [CORAL, CRIMSON, PINK, CORAL], true)
+    k.flower_box(-1.06, 1.06, CY_UP + 0.56, CY_BACK + 0.13, COBALT, [PINK, WHITE, CORAL], true)
+    k.flower_box(1.40, 1.92, CY_UP + 0.56, CY_BACK + 0.13, COBALT, [CRIMSON, CORAL, PINK], true)
+    k.festoon(v3(-4.60, 5.02, -0.55), v3(4.60, 5.02, -0.55), 0.62)
+    k.bunting(v3(-5.0, 7.425, 0.0), v3(5.0, 6.575, 0.0), 0.72, [CORAL, CREAM, SKYBLUE, YELLOW, WISTERIA], 7)
+    k.bunting(v3(-5.0, 6.70, 0.0), v3(5.2, 8.15, 0.0), 0.80, [YELLOW, TEAL, CREAM, CORAL], 9)
+    k.look = k.print(.Bands, 0.40, 0.44, CRIMSON, NAVY, OCHRE, CREAM)
+    k.dye = 0
+    k.box(2.02, CY_UP - 0.10, CY_BACK + 0.122, 2.72, CY_UP + 0.665, CY_BACK + 0.140)
+    k.box(2.02, CY_UP + 0.665, CY_BACK - 0.085, 2.72, CY_UP + 0.682, CY_BACK + 0.140)
+    k.look = LEATHER
+    k.dye = NUT
+    k.box(1.96, CY_FLOOR, -0.60, 2.58, CY_FLOOR + 0.055, -0.38)
+    k.look = FABRIC
+    k.dye = CRIMSON
+    k.box(1.985, CY_FLOOR + 0.055, -0.58, 2.555, CY_FLOOR + 0.060, -0.40)
+    k.look = GOLD
+    k.dye = 0
+    for i in 0..7 { k.turned(mix(2.04, 2.46, f(i * 5 % 7) / 7.0), CY_FLOOR + 0.060, -0.52 + 0.06 * f(i % 3), [v2(0.018, 0.0), v2(0.018, 0.008), v2(0.0, 0.008)], 9) }
+    k.milk_stool(3.05, CY_FLOOR, -1.02, 0.28, 0.13, NUT)
+}
+
+fn Kit.cy_fountain(mut k: Kit) {
+    let s: f32 = 0.74
+    let r: f32 = 1.30
+    let back = k.put(shift(CY_WATER.x, CY_FLOOR + 0.012, CY_WATER.z).then(scale(s, s, s)))
+    k.fountain(0.0, 0.0, 0.0, r)
+    k.look = k.tiling(.Flowered, 0.25, 0.25, WHITE, COBALT, SKYBLUE, OCHRE)
+    k.dye = 0
+    for i in 0..8 {
+        let b = k.put(turn_y(f(i) / 8.0 * TAU))
+        let w = r * 0.31
+        k.box(-w, 0.25, r * 0.90, w, 0.51, r * 0.955)
+        k.at = b
+    }
+    k.at = back
+}
+
+fn Kit.cy_beyond(mut k: Kit) {
+    let x: f32 = 2.35
+    let z: f32 = -8.9
+    k.look = WALL
+    k.dye = PEACH
+    k.box(x - 0.72, 4.6, z - 1.3, x + 0.72, 6.55, z)
+    k.plate([v2(x - 0.72, 6.55), v2(x + 0.72, 6.55), v2(x + 0.72, 8.02), v2(x - 0.72, 8.02)], [hole(x, 6.72, 0.66, 1.10, .Round)], z - 0.2, z)
+    k.box(x - 0.72, 6.55, z - 1.3, x - 0.62, 8.02, z - 0.2)
+    k.box(x + 0.62, 6.55, z - 1.3, x + 0.72, 8.02, z - 0.2)
+    k.look = PAINTED
+    k.dye = WHITE
+    k.box(x - 0.80, 6.50, z - 1.36, x + 0.80, 6.60, z + 0.07)
+    k.box(x - 0.82, 8.02, z - 1.38, x + 0.82, 8.16, z + 0.09)
+    k.cy_ring(x, 7.49, 0.33, 0.12, z, 11, WHITE, TERRACOTTA)
+    k.look = GILT
+    k.dye = 0
+    k.turned(x, 6.98, z - 0.62, [v2(0.26, 0.0), v2(0.23, 0.05), v2(0.17, 0.20), v2(0.14, 0.36), v2(0.07, 0.44), v2(0.0, 0.45)], 14)
+    k.look = k.cy_clay()
+    k.taper(x, 8.16, z - 0.65, 1.72, 1.56, 1.25, 0.10, 0.10)
+    k.look = GILT
+    k.rod(v3(x, 9.38, z - 0.65), v3(x, 9.95, z - 0.65), 0.024, 6)
+    k.ball(v3(x, 9.62, z - 0.65), v3(0.10, 0.10, 0.10), 10)
+    k.cypress(-3.05, 3.0, -9.6, 6.1, 0.78)
+    k.cypress(-1.75, 3.0, -10.4, 5.0, 0.68)
+}
+
+pub fn courtyard() -> Room {
+    let k = Kit.new(112)
+    k.east = stands("courtyard")
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.03, along: true, motley: 0.5, wash: v3(0.88, 0.50, 0.34), pitch: 6.0, ink: 7, edge: 7, line: 0.85, most: 0.55 })
+    k.cy_house()
+    k.cy_stair()
+    k.cy_sides()
+    k.cy_pergola()
+    k.cy_beyond()
+    k.cy_fountain()
+    k.cy_walls()
+    k.cy_things()
+    let t = k.put(scale(0.65, 0.65, 0.65))
+    k.orange_tree(4.06 / 0.65, -0.62 / 0.65, 2.5, 0.72, COBALT)
+    k.at = t
+    k.cy_cistern()
+    k.cy_cistern_front()
+    k.cut_ground(-4.8, 4.8, -5.0, FLAGS, 0, [cy_cistern_hole()], 19)
+    k.look = KERB
+    k.box(-4.80, 0.0, 0.0, 4.80, CY_FLOOR, 0.24)
+    k.look = k.tiling(.Flowered, 0.15, 0.15, WHITE, LAPIS, OCHRE, SKYBLUE)
+    k.box(-4.55, 0.0, 0.24, 4.55, CY_FLOOR - 0.035, 0.252)
+    k.look = KERB
+    k.box(-4.55, CY_FLOOR - 0.035, 0.24, 4.55, CY_FLOOR, 0.275)
+    for m in [-1.0f32, 1.0] {
+        k.look = CARVED
+        k.box(4.68 * m - 0.12, 0.0, 0.0, 4.68 * m + 0.12, 4.86, 0.16)
+        k.look = k.cy_clay()
+        k.taper(4.68 * m, 4.86, 0.06, 0.40, 0.34, 0.16, 0.10, 0.10)
+    }
+    let fronts: Vec<Front> = [
+        Front { x0: -12.0, y0: CY_FLOOR - 0.01, x1: 12.0, y1: 14.0, eye: v3(0.0, 3.30, 9.0), mood: v3(0.62, 0.70, 0.92), half: 4.6 },
+        Front { x0: -CY_WIDE, y0: CY_BED, x1: CY_WIDE, y1: CY_CROWN, eye: v3(0.0, -2.42, 8.0), mood: v3(1.28, 0.84, 0.74) }]
+    k.as_room(morning(), 4.8, 4.8, 8.0, 5.6, fronts)
+}
+
+pub fn courtyard_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i == 0 { k.cy_boat(stage, 0, 1, t) } else { k.cy_adrift(i - 1, t) }
+}
+
+pub fn courtyard_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(112)
+    cy_low_folk(mut s)
+    let y = CY_FLOOR
+    let lady_ = s.dress(hatted(lady(4, CORAL, CREAM), .Straw, CREAM, CRIMSON))
+    s.stay(lady_, v3(-4.22, y, -1.12), 1.05, sitting(.Sip, 0.30, 0.0, WHITE), 24, 2)
+    let man = s.dress(collared(gentleman(3, DEEP_GREEN, CREAM, UMBER), 1, CRIMSON))
+    s.stay(man, v3(-3.02, y, -1.12), -1.00, sitting(.Talk, 0.30, 0.0, 0), 24, 2)
+    let old = s.dress(hatted(grandpa(5, RUST, NAVY), .Beret, NAVY, 0))
+    s.stay(old, v3(-4.15, y, -3.40), 0.90, sitting(.Read, 0.30, 0.0, WHITE), 24, 3)
+    let nan = s.dress(granny(6, PLUM, CREAM))
+    s.stay(nan, v3(-4.18, CY_UP, CY_BACK - 0.55), 0.35, sitting(.Knit, 0.30, 0.0, YELLOW), 20, 2)
+    let waiter = s.dress(hatted(collared(aproned(workman(7, NAVY, GRAPHITE, 0), WHITE), 1, CRIMSON), .No, 0, 0))
+    s.tour(waiter, y, Doing { act: .Stroll, hold: .Tray, dye: TEAL }, [go_to(-2.10, -5.30), stop_for(-1.84, -1.74, -0.90, Doing { act: .Chat, hold: .Tray, dye: TEAL }, 16, 2, 2), go_to(-2.10, -5.30), stop_for(-2.45, -6.25, 0.30, Doing { act: .Listen, hold: .Tray, dye: TEAL }, 12, 3, 2)])
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 0.55, dye: HONEY }, v3(-3.45, y, -0.36), 0.9, 12, 4)
+    let violin = s.dress(haired(lady(1, TEAL, AMBER), .Bun, RAVEN))
+    s.stay(violin, v3(2.22, y, -1.40), -0.35, doing(.Violin), 24, 2)
+    let cello = s.dress(collared(gentleman(8, WINE, CREAM, GRAPHITE), 1, WHITE))
+    s.stay(cello, v3(3.05, y, -1.02), -0.40, sitting(.Cello, 0.28, 0.0, 0), 24, 2)
+    let small = s.dress(hatted(girl(3, COBALT, WHITE), .Straw, CREAM, COBALT))
+    s.stay(small, v3(-1.15, y, -0.66), 0.95, doing(.Feed), 16, 2)
+    s.rest(Doing { act: .Doves, gait: 0.0, high: 5.0, far: 0.62, dye: 5 }, v3(0.12, y, -0.66), 0.0, 24, 3)
+    let boy_ = s.dress(boy(4, SCARLET, NAVY))
+    s.stay(boy_, v3(1.50, y, -2.42), -1.30, doing(.Fish), 24, 3)
+    s.flock([v3(3.9, 6.3, -7.6), v3(0.6, 6.9, -8.6), v3(-3.6, 6.2, -7.8), v3(-4.3, 5.7, -7.2), v3(-0.8, 6.0, -6.8), v3(3.6, 5.8, -7.0)], 3, 190, 26)
+    let a = s.dress(youth(8, DEEP_GREEN, UMBER, CREAM))
+    s.stay(a, v3(2.16, y, CY_DEEP + 0.36), 0.50, sitting(.Talk, 0.29, 0.0, 0), 20, 3)
+    let b = s.dress(lady(7, WINE, BLUSH))
+    s.stay(b, v3(2.74, y, CY_DEEP + 0.36), -0.45, sitting(.Sit, 0.29, 0.0, 0), 20, 3)
+    let five = cy_step(5)
+    let six = cy_step(6)
+    let reader = s.dress(girl(8, CRIMSON, CREAM))
+    s.stay(reader, v3(3.92, five.y, six.x - 0.045), -0.35, sitting(.Read, six.y - five.y + 0.020, 0.0, NAVY), 24, 3)
+    s.rest(Doing { act: .Cat, gait: 0.0, far: 1.0, dye: GRAPHITE }, v3(4.10, cy_step(9).y, cy_step(9).x - 0.13), -0.9, 12, 5)
+    let water = s.dress(hatted(maid(5, NAVY, GREEN, WHITE), .Kerchief, YELLOW, 0))
+    s.stay(water, v3(-2.40, CY_UP, CY_BACK - 0.44), 0.30, Doing { act: .Water, dye: SAGE }, 20, 2)
+    let waves = s.dress(youth(10, NAVY, UMBER, CREAM))
+    s.stay(waves, v3(0.62, CY_UP, CY_BACK - 0.34), 0.35, doing(.Wave), 16, 2)
+    let brush = s.dress(hatted(maid(2, TEAL, CRIMSON, CREAM), .Kerchief, CRIMSON, 0))
+    s.stay(brush, v3(2.38, CY_UP, CY_BACK - 0.36), -0.15, Doing { act: .Wipe, far: 0.70, dye: WHITE }, 16, 2)
+    s
+}

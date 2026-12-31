@@ -1,0 +1,310 @@
+namespace town
+
+const BI_BARE: u64 = 0
+const BI_WAISTCOAT: u64 = 1
+const BI_FROCK: u64 = 2
+const BI_BALL_GOWN: u64 = 3
+const BI_OVERALLS: u64 = 4
+const BI_NIGHTGOWN: u64 = 5
+const BI_TAILCOAT: u64 = 6
+const BI_NIGHTCAP: u64 = 1
+const BI_TOQUE: u64 = 2
+const BI_KERCHIEF: u64 = 3
+const BI_ACORN: u64 = 4
+const BI_TOPPER: u64 = 5
+const BI_RIBBON: u64 = 6
+const BI_MOBCAP: u64 = 7
+const BI_FLOWER: u64 = 8
+const BI_GOGGLES: u64 = 10
+
+@derive(Copy)
+struct BiMouse {
+    pub fur: u32 = BI_MOUSE, pub belly: u32 = BI_MOUSE_PALE,
+    pub dress: u64 = BI_WAISTCOAT, pub one: u32 = CRIMSON, pub two: u32 = WHITE,
+    pub hat: u64 = 0, pub hat_dye: u32 = WHITE, pub specs: bool = false,
+    pub nod: f32 = 0.0, pub aside: f32 = 0.0, pub lean: f32 = 0.0,
+    pub bow: f32 = 0.0, pub tip: f32 = 0.0,
+    pub left: V3 = V3 { x: 0.066, y: 0.140, z: 0.058 }, pub right: V3 = V3 { x: -0.066, y: 0.140, z: 0.058 },
+    pub foot_l: V3 = V3 { x: 0.036, y: 0.0, z: 0.0 }, pub foot_r: V3 = V3 { x: -0.036, y: 0.0, z: 0.0 },
+    pub seat: f32 = 0.0,
+    pub tail: f32 = 1.0, pub up: f32 = 0.10,
+    pub shut: bool = false,
+    pub mouth: u64 = 0,
+    pub breath: f32 = 0.0
+}
+
+fn bi_girth(y: f32) -> f32 {
+    let a = 1.0 - (y - 0.112) * (y - 0.112) / 0.0106
+    let b = 1.0 - (y - 0.206) * (y - 0.206) / 0.0033
+    max(max(0.078 * sqrt(max(a, 0.0)), 0.053 * sqrt(max(b, 0.0))), 0.038) + 0.005 * step(0.135, 0.17, y) * step(0.225, 0.19, y)
+}
+
+fn bi_skull(p: V3) -> f32 {
+    let q = v3(abs(p.x), p.y, p.z)
+    blend(blend(egg(p, v3(0.0, 0.004, -0.004), v3(0.079, 0.071, 0.074)), egg(q, v3(0.038, -0.022, 0.030), v3(0.044, 0.038, 0.042)), 0.024), cap(p, v3(0.0, -0.016, 0.046), v3(0.0, -0.022, 0.092), 0.036, 0.021), 0.026)
+}
+
+fn Kit.bi_mouse_head(mut k: Kit, m: BiMouse) {
+    if m.hat != BI_MOBCAP {
+        for s in [1.0f32, -1.0] {
+            let low: f32 = if m.hat == BI_NIGHTCAP || m.hat == BI_KERCHIEF { 0.014 } else { 0.0 }
+            let e = k.put(shift(0.071 * s, 0.066 - low, -0.014).then(turn_y(0.24 * s)).then(turn_z(-0.42 * s)).then(turn_x(-0.10)))
+            k.look = BI_FUR
+            k.dye = m.fur
+            k.ball(v3(0.0, 0.012, -0.004), v3(0.053, 0.056, 0.0135), 16)
+            k.dye = BI_EAR
+            k.ball(v3(0.0, 0.009, 0.006), v3(0.038, 0.041, 0.0090), 14)
+            k.at = e
+        }
+    }
+    k.look = BI_FUR
+    k.dye = m.fur
+    k.carve(v3(-0.100, -0.085, -0.090), v3(0.100, 0.090, 0.130), 0.0088, { p => bi_skull(p) })
+    k.dye = m.belly
+    k.carve(v3(-0.078, -0.075, 0.000), v3(0.078, 0.012, 0.128), 0.0080, { p => max(bi_skull(p) - 0.0024, p.y + 0.0165 - 0.12 * abs(p.x) - 0.18 * max(0.055 - p.z, 0.0)) })
+    if m.mouth > 0 {
+        k.look = PAINTED
+        k.dye = WINE
+        k.ball(v3(0.0, -0.045, 0.092), if m.mouth == 1 { v3(0.0135, 0.0125, 0.0100) } else { v3(0.0090, 0.0105, 0.0100) }, 9)
+    }
+    k.look = PAINTED
+    k.dye = ROSE
+    k.ball(v3(0.0, -0.014, 0.114), v3(0.0115, 0.0092, 0.0085), 9)
+    for s in [1.0f32, -1.0] {
+        if m.shut { k.touch([v3(0.026 * s, 0.012, 0.0745), v3(0.040 * s, 0.003, 0.0725), v3(0.054 * s, 0.011, 0.0640)], 2.2, 25, 3, 1.0) } else {
+            k.touch([v3(0.0395 * s, 0.024, 0.0705), v3(0.0405 * s, 0.010, 0.0725), v3(0.0405 * s, -0.003, 0.0715)], 7.4, 25, 1, 1.0)
+            k.touch([v3(0.0395 * s + 0.005, 0.0210, 0.0770), v3(0.0395 * s + 0.006, 0.0140, 0.0770)], 2.9, 1, 1, 1.0)
+        }
+        k.touch([v3(0.054 * s, -0.018, 0.0700), v3(0.066 * s, -0.016, 0.0600)], 5.4, 23, 1, 0.55)
+        if m.mouth == 0 { k.touch([v3(0.0, -0.027, 0.1140), v3(0.0012 * s, -0.0345, 0.1110), v3(0.0085 * s, -0.0395, 0.1050), v3(0.0190 * s, -0.0350, 0.0990)], 1.3, 25, 2, 0.95) }
+        for i in 0..2 { k.faint_mark([v3(0.026 * s, -0.020 - 0.008 * f(i), 0.098), v3(0.092 * s, -0.008 - 0.022 * f(i), 0.080)], 0.7, 25, 0.6) }
+    }
+    if m.specs {
+        for s in [1.0f32, -1.0] { k.mark([v3(0.0405 * s + 0.0215 * cos(f(i) / 14.0 * TAU), 0.008 + 0.0215 * sin(f(i) / 14.0 * TAU), 0.0820 - 0.006 * cos(f(i) / 14.0 * TAU) * s) for i in 0..15], 1.5, 7) }
+        k.mark([v3(-0.019, 0.010, 0.086), v3(0.0, 0.015, 0.088), v3(0.019, 0.010, 0.086)], 1.4, 7)
+    }
+    k.bi_mouse_hat(m)
+}
+
+fn Kit.bi_mouse_hat(mut k: Kit, m: BiMouse) {
+    k.look = BI_SOFT_CLOTH
+    k.dye = m.hat_dye
+    match m.hat {
+        1 => {
+            k.bi_lathe_at(shift(0.0, 0.036, -0.012).then(turn_x(-0.16)), [v2(0.078, 0.0), v2(0.081, 0.016), v2(0.072, 0.030)], 20)
+            let line = curve([v3(0.0, 0.054, -0.018), v3(0.004, 0.096, -0.030), v3(0.044, 0.128, -0.036), v3(0.098, 0.106, -0.020)], 4)
+            k.tube(line, [0.070, 0.064, 0.056, 0.049, 0.043, 0.037, 0.031, 0.026, 0.020, 0.014, 0.009, 0.006, 0.005], 14)
+            k.dye = if m.hat_dye == BI_TANGERINE { BI_MINT } else { m.two }
+            k.bi_lathe_at(shift(0.0, 0.034, -0.012).then(turn_x(-0.16)), [v2(0.080, -0.006), v2(0.087, 0.002), v2(0.086, 0.014), v2(0.078, 0.018)], 20)
+            k.ball(v3(0.104, 0.098, -0.016), v3(0.015, 0.015, 0.015), 9)
+        }
+        2 => {
+            k.bi_lathe_at(shift(0.0, 0.050, -0.010).then(turn_x(-0.10)), [v2(0.054, 0.0), v2(0.056, 0.034), v2(0.055, 0.040)], 18)
+            k.carve(v3(-0.090, 0.075, -0.095), v3(0.090, 0.165, 0.075), 0.0100, { p => let a = std.f32.atan2(p.z + 0.014, p.x); egg(p, v3(0.0, 0.116, -0.014), v3(0.070, 0.034, 0.066)) + 0.006 * cos(a * 7.0) })
+        }
+        3 => {
+            k.sheet(20, 9, { u, v => let a = mix(-2.35, 2.35, u); let e = mix(0.10, 1.70, v); let r = 0.0865; v3(sin(a) * sin(e) * r * (0.98), 0.004 + cos(e) * r * 0.92, -0.006 + cos(a + PI) * sin(e) * r) })
+            k.dye = m.two
+            for s in [1.0f32, -1.0] { k.tube([v3(0.0, -0.068, 0.048), v3(0.026 * s, -0.080, 0.052), v3(0.040 * s, -0.098, 0.050)], [0.008, 0.011, 0.005], 7) }
+        }
+        4 => {
+            k.look = BI_CLAYEY
+            k.dye = CHESTNUT
+            let b = k.put(shift(0.010, 0.050, -0.006).then(turn_z(-0.20)).then(turn_x(-0.10)))
+            k.lathe([v2(0.058, -0.004), v2(0.068, 0.002), v2(0.066, 0.020), v2(0.050, 0.040), v2(0.024, 0.050), v2(0.008, 0.053), v2(0.007, 0.070), v2(0.0, 0.072)], 18)
+            for i in 0..3 { let y = 0.010 + 0.013 * f(i); let r = [0.0685f32, 0.0625, 0.0500][i]; k.mark([v3(cos(f(j) / 18.0 * TAU) * r, y + if j % 2 == 0 { 0.004 } else { -0.004 }, sin(f(j) / 18.0 * TAU) * r) for j in 0..19], 1.2, 7) }
+            k.at = b
+        }
+        5 => {
+            let b = k.put(shift(0.0, 0.060, -0.010).then(turn_z(-0.10)).then(turn_x(-0.12)))
+            k.lathe([v2(0.066, 0.0), v2(0.067, 0.006), v2(0.043, 0.008), v2(0.041, 0.030), v2(0.046, 0.078), v2(0.044, 0.082), v2(0.0, 0.082)], 20)
+            k.dye = m.two
+            k.lathe([v2(0.0435, 0.008), v2(0.0440, 0.022), v2(0.040, 0.023)], 20)
+            k.at = b
+        }
+        6 => {
+            for s in [1.0f32, -1.0] { k.tube([v3(0.052 + 0.003 * s, 0.074, 0.024), v3(0.052 + 0.024 * s, 0.084 + 0.004 * s, 0.024), v3(0.052 + 0.040 * s, 0.076 + 0.006 * s, 0.020)], [0.006, 0.015, 0.018], 9) }
+            k.ball(v3(0.052, 0.076, 0.028), v3(0.0095, 0.0105, 0.008), 9)
+        }
+        7 => {
+            k.carve(v3(-0.115, -0.010, -0.115), v3(0.115, 0.125, 0.090), 0.0105, { p => blend(egg(p, v3(0.0, 0.034, -0.020), v3(0.092, 0.078, 0.082)), egg(v3(abs(p.x), p.y, p.z), v3(0.066, 0.052, -0.020), v3(0.042, 0.044, 0.040)), 0.02) })
+            k.dye = m.two
+            k.sheet(56, 2, { u, v => let a = mix(-2.6, 2.6, u); let r = mix(0.078, 0.100 + 0.006 * sin(u * 120.0), v); let c = 0.010 + 0.052 * cos(a); v3(sin(a) * r, 0.018 + c * 0.86 + 0.004 * v, 0.018 + 0.050 * cos(a) + 0.018 * v) })
+        }
+        8 => {
+            for i in 0..5 { let a = f(i) / 5.0 * TAU; k.ball(v3(0.058 + cos(a) * 0.017, 0.070 + sin(a) * 0.017, 0.030), v3(0.0125, 0.0125, 0.006), 8) }
+            k.dye = AMBER
+            k.ball(v3(0.058, 0.070, 0.035), v3(0.0085, 0.0085, 0.006), 8)
+        }
+        10 => {
+            k.look = LEATHER
+            k.dye = UMBER
+            k.tube([v3(sin(a) * 0.0775, 0.046, cos(a) * 0.0740 - 0.004) for a in [f(i) / 22.0 * TAU for i in 0..23]], [0.0085], 7)
+            for s in [1.0f32, -1.0] {
+                k.look = GOLD
+                k.dye = 0
+                k.tube([v3(0.030 * s, 0.050, 0.056), v3(0.032 * s, 0.054, 0.078)], [0.025, 0.023], 14)
+                k.look = PAINTED
+                k.dye = SKYBLUE
+                k.ball(v3(0.032 * s, 0.054, 0.077), v3(0.019, 0.019, 0.005), 11)
+            }
+        }
+        _ => {}
+    }
+}
+fn Kit.bi_lathe_at(mut k: Kit, m: Xf, prof: [V2], sides: u64) { let b = k.put(m); k.lathe(prof, sides); k.at = b }
+
+fn Kit.bi_mouse(mut k: Kit, m: BiMouse) {
+    let look = k.look
+    let sits = m.seat > 0.0
+    let lift = if sits { m.seat - 0.034 } else { 0.0 }
+    let b0 = k.put(shift(0.0, lift, 0.0))
+    let long = m.dress == BI_FROCK || m.dress == BI_BALL_GOWN || m.dress == BI_NIGHTGOWN
+    k.look = BI_FUR
+    k.dye = BI_EAR
+    let s = m.tail
+    if s != 0.0 {
+        let tail = curve([v3(0.0, 0.052, -0.050), v3(0.055 * s, 0.016 - lift * 0.4, -0.105), v3(0.150 * s, 0.016 - lift * 0.7, -0.080), v3(0.215 * s, 0.030 + m.up * 0.45 - lift * 0.7, -0.030), v3(0.225 * s, 0.040 + m.up - lift * 0.7, -0.022), v3(0.188 * s, 0.050 + m.up * 1.10 - lift * 0.7, -0.026)], 4)
+        k.tube(tail, [mix(0.0115, 0.0045, f(i) / f(tail.len() - 1)) for i in 0..tail.len()], 8)
+    }
+    for i in 0..2 {
+        let g: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let p = if i == 0 { m.foot_l } else { m.foot_r }
+        if sits && !long {
+            k.look = if m.dress == BI_OVERALLS || m.dress == BI_TAILCOAT { BI_SOFT_CLOTH } else { BI_FUR }
+            k.dye = if m.dress == BI_OVERALLS { m.one } else if m.dress == BI_TAILCOAT { RAVEN } else { m.fur }
+            k.tube([v3(0.036 * g, 0.052, 0.020), v3(0.044 * g, 0.056, 0.078), v3(0.046 * g, 0.030, 0.108)], [0.034, 0.028, 0.021], 10)
+            k.look = BI_FUR
+            k.dye = BI_EAR
+            k.ball(v3(0.047 * g, 0.022, 0.128), v3(0.0215, 0.0300, 0.0190), 10)
+        } else if !sits {
+            if !long && (m.dress == BI_OVERALLS || m.dress == BI_TAILCOAT || p.y > 0.012 || abs(p.z) > 0.02) {
+                k.look = if m.dress == BI_BARE || m.dress == BI_WAISTCOAT { BI_FUR } else { BI_SOFT_CLOTH }
+                k.dye = if m.dress == BI_OVERALLS { m.one } else if m.dress == BI_TAILCOAT { RAVEN } else { m.fur }
+                k.tube([v3(0.030 * g, 0.085, 0.0), v3(0.036 * g, 0.045, 0.004).lerp(p.add(v3(0.0, 0.05, 0.0)), 0.5), p.add(v3(0.0, 0.020, -0.004))], [0.036, 0.029, 0.021], 10)
+            }
+            k.look = BI_FUR
+            k.dye = BI_EAR
+            k.ball(p.add(v3(0.0, 0.0125, 0.022)), v3(0.0235, 0.0135, 0.0430), 11)
+        }
+    }
+    let b1 = k.put(shift(0.0, 0.055, 0.0).then(turn_x(m.bow)).then(turn_z(m.tip)).then(shift(0.0, -0.055, 0.0)))
+    let bare = m.dress == BI_BARE || m.dress == BI_WAISTCOAT
+    k.look = if bare { BI_FUR } else { BI_SOFT_CLOTH }
+    k.dye = if m.dress == BI_BARE { m.fur } else if m.dress == BI_WAISTCOAT { m.belly } else if m.dress == BI_TAILCOAT { WHITE } else if m.dress == BI_OVERALLS { m.two } else { m.one }
+    let g = 1.0 + 0.022 * m.breath
+    k.carve(v3(-0.095, 0.0, -0.090), v3(0.095, 0.265, 0.095), 0.0098, { p => blend(egg(p, v3(0.0, 0.112, 0.0), v3(0.077 * g, 0.101, 0.071 * g)), egg(p, v3(0.0, 0.206, 0.004), v3(0.052, 0.056, 0.047)), 0.06) })
+    match m.dress {
+        0 => { k.dye = m.belly; k.ball(v3(0.0, 0.110, 0.026), v3(0.052, 0.076, 0.052), 13) }
+        1 => {
+            k.look = BI_SOFT_CLOTH
+            k.dye = m.one
+            k.sheet(28, 10, { u, v =>
+                let gap = 0.12 + 0.62 * power(sat((v - 0.42) / 0.58), 1.4)
+                let a = mix(gap, TAU - gap, u)
+                let y = mix(0.044, 0.236, v)
+                let r = bi_girth(y) * g + 0.0085
+                v3(sin(a) * r, y, cos(a) * r * 0.92)
+            })
+            k.look = GOLD
+            k.dye = 0
+            for i in 0..3 { let y = 0.078 + 0.032 * f(i); let r = bi_girth(y) * g + 0.013; k.ball(v3(-0.012, y, r * 0.92), v3(0.0066, 0.0066, 0.0045), 7) }
+            k.bi_neck_bow(m.two)
+        }
+        2 | 3 => {
+            k.look = BI_SOFT_CLOTH
+            k.dye = m.one
+            let w: f32 = if m.dress == BI_BALL_GOWN { 1.24 } else { 1.0 }
+            if sits { k.carve(v3(-0.120, -lift, -0.095), v3(0.120, 0.150, 0.165), 0.0110, { p => blend(egg(p, v3(0.0, 0.070, 0.014), v3(0.098, 0.066, 0.092)), cap(p, v3(0.0, 0.052, 0.080), v3(0.0, -lift + 0.055, 0.100), 0.072, 0.066), 0.045) }) } else {
+                k.sheet(40, 9, { u, v =>
+                    let a = u * TAU
+                    let y = mix(0.168, 0.008, v)
+                    let fold = if m.dress == BI_BALL_GOWN { 0.055 * v * cos(a * 9.0) } else { 0.030 * v * cos(a * 7.0) }
+                    let r = mix(0.053, 0.118 * w, power(v, if m.dress == BI_BALL_GOWN { 0.62 } else { 0.80 })) * (1.0 + fold)
+                    v3(sin(a) * r + 0.30 * m.tip * v * 0.10, y, cos(a) * r - 0.05 * m.bow * v)
+                })
+            }
+            k.dye = m.two
+            if m.dress == BI_FROCK {
+                if sits { k.sheet(10, 10, { u, v => let x = (u - 0.5) * mix(0.105, 0.140, v); let a = v * 1.6; v3(x, 0.168 - 0.032 * sin(min(a, 1.0) * 1.57) - 0.100 * max(a - 0.75, 0.0), 0.046 + 0.126 * sin(min(a, 1.5) * 1.05)) }) } else {
+                    k.sheet(12, 8, { u, v => let a = (u - 0.5) * 1.35; let y = mix(0.166, 0.034, v); let r = mix(0.060, 0.122, power(v, 0.80)) + 0.004; v3(sin(a) * r, y, cos(a) * r) })
+                }
+                k.sheet(8, 5, { u, v => let a = (u - 0.5) * 1.15; let y = mix(0.226, 0.158, v); let r = bi_girth(y) + 0.0075; v3(sin(a) * r, y, cos(a) * r * 0.92) })
+            } else if !sits {
+                for q in [0.62f32, 0.93] { k.tube([v3(sin(f(i) / 30.0 * TAU) * (mix(0.053, 0.118 * w, power(q, 0.62)) * (1.0 + 0.055 * q * cos(f(i) / 30.0 * TAU * 9.0)) + 0.004) + 0.03 * m.tip * q, mix(0.168, 0.008, q), cos(f(i) / 30.0 * TAU) * (mix(0.053, 0.118 * w, power(q, 0.62)) * (1.0 + 0.055 * q * cos(f(i) / 30.0 * TAU * 9.0)) + 0.004) - 0.05 * m.bow * q) for i in 0..31], [0.0062], 6) }
+                k.tube([v3(sin(f(i) / 20.0 * TAU) * 0.0585, 0.166, cos(f(i) / 20.0 * TAU) * 0.0555) for i in 0..21], [0.0085], 7)
+            }
+            k.lathe([v2(0.040, 0.240), v2(0.060, 0.232), v2(0.059, 0.241), v2(0.038, 0.252)], 18)
+        }
+        4 => {
+            k.look = BI_SOFT_CLOTH
+            k.dye = m.one
+            k.sheet(28, 8, { u, v => let a = u * TAU; let y = mix(0.022, 0.148, v); let r = bi_girth(y) * g + 0.0085; v3(sin(a) * r, y, cos(a) * r * 0.92) })
+            k.sheet(8, 5, { u, v => let a = (u - 0.5) * 1.35; let y = mix(0.146, 0.206, v); let r = bi_girth(y) + 0.0090; v3(sin(a) * r, y, cos(a) * r * 0.92) })
+            for e in [1.0f32, -1.0] { k.tube([v3(0.030 * e, 0.204, 0.056), v3(0.036 * e, 0.244, 0.030), v3(0.036 * e, 0.246, -0.018), v3(0.026 * e, 0.176, -0.062)], [0.0082], 6) }
+            k.look = GOLD
+            k.dye = 0
+            for e in [1.0f32, -1.0] { k.ball(v3(0.029 * e, 0.200, 0.0615), v3(0.0062, 0.0062, 0.0045), 7) }
+            k.mark([v3(-0.022, 0.186, 0.0660), v3(-0.020, 0.164, 0.0690), v3(0.020, 0.164, 0.0690), v3(0.022, 0.186, 0.0660)], 1.2, 25)
+        }
+        5 => {
+            k.look = BI_SOFT_CLOTH
+            k.dye = m.one
+            if sits { k.carve(v3(-0.110, -lift, -0.090), v3(0.110, 0.150, 0.150), 0.0110, { p => blend(egg(p, v3(0.0, 0.070, 0.014), v3(0.090, 0.066, 0.088)), cap(p, v3(0.0, 0.052, 0.074), v3(0.0, -lift + 0.050, 0.092), 0.066, 0.056), 0.045) }) } else {
+                k.sheet(32, 8, { u, v => let a = u * TAU; let y = mix(0.200, 0.018, v); let r = mix(0.054, 0.096, power(v, 0.75)) * (1.0 + 0.035 * v * cos(a * 6.0)); v3(sin(a) * r, y, cos(a) * r) })
+            }
+            k.dye = m.two
+            k.lathe([v2(0.040, 0.238), v2(0.063, 0.230), v2(0.062, 0.240), v2(0.038, 0.252)], 18)
+        }
+        _ => {
+            k.look = BI_SOFT_CLOTH
+            k.dye = m.one
+            k.sheet(28, 12, { u, v =>
+                let gap = mix(0.95, 0.42, step(0.0, 0.45, v)) + 0.42 * power(sat((v - 0.55) / 0.45), 1.3)
+                let a = mix(gap, TAU - gap, u)
+                let y = mix(0.052, 0.238, v)
+                let r = bi_girth(max(y, 0.070)) * g + 0.0090 + 0.012 * (1.0 - v) * step(1.2, 2.6, min(a, TAU - a))
+                v3(sin(a) * r, y - 0.030 * (1.0 - v) * step(1.6, 2.9, min(a, TAU - a)), cos(a) * r * 0.92)
+            })
+            k.bi_neck_bow(m.two)
+        }
+    }
+    for i in 0..2 {
+        let e: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let p = if i == 0 { m.left } else { m.right }
+        let a = v3(0.047 * e, 0.214, 0.004)
+        let d = p.sub(a)
+        let far = d.len()
+        let q = if far > 0.150 { a.go(d.norm(), 0.150) } else { p }
+        let mid = a.lerp(q, 0.5).add(v3(0.022 * e, -0.022, -0.008).mul(1.2 - 0.9 * sat(far / 0.150)))
+        k.look = if m.dress == BI_BARE || m.dress == BI_WAISTCOAT { BI_FUR } else { BI_SOFT_CLOTH }
+        k.dye = if m.dress == BI_BARE || m.dress == BI_WAISTCOAT { m.fur } else if m.dress == BI_OVERALLS { m.two } else { m.one }
+        k.tube(curve([a, mid, q], 4), [0.0200, 0.0205, 0.0205, 0.0200, 0.0190, 0.0185, 0.0185, 0.0190, 0.0165], 10)
+        k.look = BI_FUR
+        k.dye = BI_EAR
+        k.ball(q.go(q.sub(mid).norm(), 0.010), v3(0.0155, 0.0155, 0.0155), 9)
+    }
+    let head = k.put(shift(0.0, 0.302 + 0.003 * m.breath, 0.014).then(turn_y(m.aside)).then(turn_x(m.nod)).then(turn_z(m.lean)))
+    k.bi_mouse_head(m)
+    k.at = head
+    k.at = b1
+    k.at = b0
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_neck_bow(mut k: Kit, dye: u32) {
+    k.look = BI_SOFT_CLOTH
+    k.dye = dye
+    for s in [1.0f32, -1.0] { k.tube([v3(0.003 * s, 0.236, 0.050), v3(0.017 * s, 0.241, 0.053), v3(0.032 * s, 0.237, 0.047)], [0.0045, 0.0095, 0.0120], 8) }
+    k.ball(v3(0.0, 0.236, 0.053), v3(0.0075, 0.0075, 0.006), 7)
+}
+
+fn Kit.bi_mouse_at(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32, m: BiMouse) {
+    let b = k.put(shift(x, y, z).then(turn_y(turn)).then(scale(s, s, s)))
+    let was = k.folk
+    k.folk = true
+    k.bi_mouse(m)
+    k.folk = was
+    k.at = b
+}

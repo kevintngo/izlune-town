@@ -1,0 +1,240 @@
+namespace town
+
+const BS_LOW: f32 = -4.25
+const BS_SHOP: f32 = 0.45
+const BS_SHOP_TOP: f32 = 3.30
+const BS_LIB: f32 = 3.64
+const BS_SPRING: f32 = 7.06
+const BS_LIB_TOP: f32 = 8.66
+const BS_SKY: f32 = 9.10
+const BS_DRUM: f32 = 11.10
+const BS_CROWN: f32 = 14.95
+const BS_DEEP: f32 = 3.4
+const BS_HALF: f32 = 4.0
+const BS_ASHLAR: u32 = COMMON
+const BS_TRIM: u32 = COMMON + 1
+const BS_PATINA: u32 = COMMON + 2
+const BS_BRICKS: u32 = COMMON + 3
+const BS_CHECKER: u32 = COMMON + 4
+const BS_PARQUET: u32 = COMMON + 5
+const BS_NIGHT: u32 = COMMON + 6
+const BS_MARBLES: u32 = COMMON + 7
+const BS_MOSAIC: u32 = COMMON + 8
+const BS_SHINE: u32 = COMMON + 9
+const BS_FRESCO: u32 = COMMON + 10
+const BS_JOINER: u32 = COMMON + 11
+const BS_GLASS: u32 = COMMON + 12
+const BS_BOTTLE: u32 = COMMON + 13
+const BS_FIGURE: u32 = COMMON + 14
+const BS_GLOW: u32 = COMMON + 15
+const BS_BRASS: u32 = COMMON + 16
+const BS_VAULT: u32 = COMMON + 17
+const BS_PAPER: u32 = COMMON + 18
+const BS_DAWN: u32 = COMMON + 19
+
+fn bs_looks() -> Vec<Look> {
+    let out: Vec<Look> = [
+        Look { lay: .Ashlar, w: 0.50, h: 0.235, bevel: 0.012, pale: 0.97, rough: 0.04, mixed: 0.10, motley: 0.75, wash: v3(0.91, 0.69, 0.36), pitch: 9.0, ink: 7, most: 0.50 },
+        Look { pale: 1.0, rough: 0.05, wash: v3(0.955, 0.80, 0.50), pitch: 8.5, ink: 7, most: 0.52 },
+        Look { pale: 0.92, rough: 0.05, wash: v3(0.25, 0.57, 0.47), pitch: 8.5, ink: 9, most: 0.50 },
+        Look { lay: .Ashlar, w: 0.40, h: 0.145, bevel: 0.010, pale: 1.0, rough: 0.04, mixed: 0.14, motley: 0.85, wash: v3(0.90, 0.50, 0.36), lined: false, pitch: 13.0, ink: 7, line: 0.8, most: 0.16 },
+        Look { lay: .Tiles, w: 0.34, h: 0.34, bevel: 0.010, pale: 0.97, rough: 0.0, mixed: 0.08, wash: v3(0.985, 0.965, 0.90), pair: MIDNIGHT, pitch: 8.5, ink: 8, most: 0.50 },
+        Look { lay: .Herring, w: 0.085, h: 0.30, bevel: 0.006, pale: 0.90, mixed: 0.25, motley: 0.9, wash: v3(0.80, 0.55, 0.32), pitch: 8.0, ink: 7, most: 0.6 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.055, 0.105, 0.36), pitch: 11.0, ink: 8, line: 0.9, most: 0.30 },
+        Look { lay: .Tiles, w: 0.62, h: 0.62, bevel: 0.006, pale: 1.0, rough: 0.0, mixed: 0.05, wash: v3(0.985, 0.945, 0.86), pair: SAND, pitch: 11.0, ink: 7, most: 0.16 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.10, 0.19, 0.42), pitch: 9.0, ink: 8, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 1.0, 1.0), lined: false, ink: 1, edge: 1, line: 0.0, most: 0.10 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.975, 0.90, 0.71), lined: false, ink: 7, line: 0.8, most: 0.13 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.31, 0.105, 0.030), pitch: 8.5, ink: 7, line: 0.85, most: 0.30 },
+        Look { pale: 0.9, rough: 0.0, glow: 1.2, clear: true, thin: 2.4, wash: v3(0.9, 0.9, 0.9) },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.030, 0.165, 0.085), pitch: 8.5, ink: 6, line: 0.85, most: 0.26 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.17, 0.29, 0.62), lined: false, ink: 3, edge: 3, line: 0.3, most: 0.10 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.985, 0.95, 0.83), lined: false, ink: 3, edge: 3, line: 0.7, most: 0.10 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.78, 0.36), pitch: 10.0, ink: 7, line: 0.9, most: 0.40 },
+        Look { pale: 1.0, rough: 0.02, wash: v3(0.975, 0.82, 0.63), lined: false, pitch: 13.0, ink: 7, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.945, 0.84), lined: false, ink: 7, edge: 7, line: 0.9 },
+    ]
+    let sky = [v3(0.985, 0.76, 0.58), v3(0.995, 0.86, 0.67), v3(0.995, 0.93, 0.78), v3(0.97, 0.965, 0.89), v3(0.87, 0.945, 0.945), v3(0.74, 0.885, 0.955), v3(0.63, 0.82, 0.935), v3(0.54, 0.755, 0.91)]
+    for i in 0..16 { let t = f(i) / 15.0 * 6.999; let j = t.to_u64(); out.push(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: sky[j].lerp(sky[j + 1], t - f(j)), lined: false, ink: 21, edge: 21, line: 0.0 }) }
+    out
+}
+
+fn bs_bow(x: f32, y: f32, half: f32, spring: f32, rise: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y)]
+    for i in 0..n + 1 { let t = f(i) / f(n) * PI; out.push(v2(x + half * cos(t), spring + rise * sin(t))) }
+    out.push(v2(x - half, y))
+    out
+}
+fn bs_dome_half(y: f32) -> f32 { if y <= BS_DRUM { BS_HALF } else { BS_HALF * sqrt(max(1.0 - power((y - BS_DRUM) / (BS_CROWN - BS_DRUM), 2.0), 0.0)) } }
+fn bs_low_arch() -> Vec<V2> { bs_bow(0.0, BS_LOW - 0.03, 3.97, BS_LOW + 1.20, 1.45, 40) }
+fn bs_sky_floor(y: f32) -> Xf { Xf { x: v3(0.0, 0.78246, 1.76075), y: v3(0.0, 0.0, -1.0), z: v3(-1.0, 0.0, 0.0), o: v3(-6.0, y + 4.69477, 10.56448) } }
+fn bs_sky_front() -> Xf { Xf { x: v3(0.0, 0.78246, 1.76075), y: v3(0.0, 1.0, 0.0), z: v3(-1.0, 0.0, 0.0), o: v3(-6.0, 4.69477, 10.56448) } }
+
+fn Kit.bs_column(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, r: f32, gilt: bool) {
+    let h = y1 - y0
+    k.look = BS_TRIM
+    k.dye = 0
+    k.block(x, y0, z, r * 3.3, 0.055, r * 3.3)
+    k.turned(x, y0 + 0.055, z, [v2(0.0, 0.0), v2(r * 1.50, 0.0), v2(r * 1.55, 0.02), v2(r * 1.50, 0.045), v2(r * 1.18, 0.055), v2(r * 1.18, 0.07), v2(r * 1.30, 0.085), v2(r * 1.10, 0.105), v2(r, 0.14), v2(r * 0.98, h * 0.45), v2(r * 0.86, h - 0.30), v2(0.0, h - 0.30)], 16)
+    let top = y1 - 0.245
+    k.look = if gilt { GOLD } else { BS_TRIM }
+    k.turned(x, top, z, [v2(r * 0.86, 0.0), v2(r * 1.08, 0.008), v2(r * 1.08, 0.026), v2(r * 0.86, 0.034)], 16)
+    k.look = BS_TRIM
+    k.turned(x, top + 0.034, z, [v2(r * 0.84, 0.0), v2(r * 0.92, 0.07), v2(r * 1.30, 0.145), v2(r * 1.62, 0.165), v2(0.0, 0.165)], 16)
+    k.look = if gilt { GOLD } else { BS_TRIM }
+    for a in [-0.95f32, 0.0, 0.95] {
+        let d = v3(sin(a), 0.0, cos(a))
+        k.tube([v3(x + d.x * r * 0.90, top + 0.045, z + d.z * r * 0.90), v3(x + d.x * r * 1.12, top + 0.115, z + d.z * r * 1.12), v3(x + d.x * r * 1.62, top + 0.155, z + d.z * r * 1.62), v3(x + d.x * r * 1.72, top + 0.128, z + d.z * r * 1.72)], [0.030, 0.026, 0.020, 0.012], 6)
+    }
+    k.look = BS_TRIM
+    k.block(x, y1 - 0.048, z, r * 3.5, 0.048, r * 3.5)
+}
+
+fn Kit.bs_front(mut k: Kit) {
+    let skin: f32 = 0.10
+    k.look = BS_ASHLAR
+    k.dye = 0
+    let shop: Vec<V2> = [v2(BS_HALF, BS_SHOP), v2(BS_HALF, BS_SHOP_TOP), v2(-BS_HALF, BS_SHOP_TOP), v2(-BS_HALF, BS_SHOP)]
+    k.plate([v2(4.72, 0.30), v2(4.72, 8.80), v2(-4.72, 8.80), v2(-4.72, 0.30)], [shop, bs_bow(0.0, BS_LIB, BS_HALF, BS_SPRING, BS_LIB_TOP - BS_SPRING, 48)], 0.0, skin)
+    k.look = BS_ASHLAR
+    k.box(-4.80, 0.0, 0.0, 4.80, 0.36, 0.16)
+    k.look = BS_TRIM
+    k.box(-4.84, 0.36, 0.0, 4.84, 0.40, 0.20)
+    k.box(-4.80, 0.40, 0.0, 4.80, BS_SHOP + 0.004, 0.17)
+    for s in [-1.0f32, 1.0] {
+        k.bs_column(s * 4.38, BS_SHOP, BS_SHOP_TOP + 0.01, 0.22, 0.105, true)
+        for q in [-0.17f32, 0.17] { k.bs_column(s * 4.38 + q, BS_LIB, BS_SPRING + 0.02, 0.20, 0.072, true) }
+        k.look = BS_TRIM
+        k.box(s * 4.38 - 0.37, BS_SPRING + 0.02, 0.0, s * 4.38 + 0.37, BS_SPRING + 0.10, 0.34)
+        k.box(s * 4.38 - 0.34, BS_SPRING + 0.10, 0.0, s * 4.38 + 0.34, BS_SPRING + 0.20, 0.28)
+    }
+    k.look = BS_TRIM
+    k.box(-4.78, BS_SHOP_TOP, 0.0, 4.78, BS_SHOP_TOP + 0.05, 0.26)
+    k.box(-4.74, BS_SHOP_TOP + 0.05, 0.0, 4.74, BS_LIB - 0.09, 0.18)
+    k.box(-4.84, BS_LIB - 0.09, 0.0, 4.84, BS_LIB - 0.045, 0.28)
+    k.box(-4.90, BS_LIB - 0.045, 0.0, 4.90, BS_LIB + 0.004, 0.36)
+    let line = [v3(q.x, q.y, skin) for q in bs_bow(0.0, BS_LIB, BS_HALF, BS_SPRING, BS_LIB_TOP - BS_SPRING, 48)]
+    k.sweep(line, [v2(-0.20, 0.0), v2(-0.20, 0.020), v2(-0.165, 0.032), v2(-0.150, 0.018), v2(-0.050, 0.018), v2(-0.040, 0.050), v2(-0.005, 0.050), v2(0.0, 0.030), v2(0.0, -0.09)], v3(0.0, 0.0, 1.0), false)
+    k.look = BS_TRIM
+    k.box(-4.78, 8.72, 0.0, 4.78, 8.78, 0.24)
+    k.box(-4.74, 8.78, 0.0, 4.74, 8.98, 0.17)
+    k.box(-4.84, 8.98, 0.0, 4.84, 9.035, 0.28)
+    k.box(-4.92, 9.035, 0.0, 4.92, BS_SKY + 0.004, 0.38)
+}
+
+fn Kit.bs_dome(mut k: Kit) {
+    let outer = bs_bow(0.0, BS_DRUM + 0.10, BS_HALF + 0.48, BS_DRUM + 0.10, BS_CROWN - BS_DRUM + 0.42, 56)
+    let inner = bs_bow(0.0, BS_DRUM + 0.10, BS_HALF, BS_DRUM, BS_CROWN - BS_DRUM, 56)
+    k.look = BS_ASHLAR
+    k.dye = 0
+    for s in [-1.0f32, 1.0] { k.box(min(s * BS_HALF, s * 4.66), BS_SKY, 0.0, max(s * BS_HALF, s * 4.66), BS_DRUM, 0.10); k.bs_column(s * 4.34, BS_SKY, BS_DRUM - 0.04, 0.20, 0.085, true) }
+    k.look = BS_TRIM
+    for s in [-1.0f32, 1.0] {
+        k.box(min(s * BS_HALF, s * 4.72), BS_DRUM - 0.04, 0.0, max(s * BS_HALF, s * 4.72), BS_DRUM + 0.03, 0.30)
+        k.box(min(s * BS_HALF, s * 4.80), BS_DRUM + 0.03, 0.0, max(s * BS_HALF, s * 4.80), BS_DRUM + 0.10, 0.36)
+    }
+    k.look = BS_PATINA
+    let ring: Vec<V2> = []
+    for q in outer { ring.push(q) }
+    for i in 0..inner.len() { ring.push(inner[inner.len() - 1 - i]) }
+    k.prism(ring, 0.0, 0.10)
+    k.look = SPIRE
+    k.sheet(40, 8, { u, v =>
+        let a = PI * u
+        let e = PI * 0.5 * v
+        v3(cos(a) * (BS_HALF + 0.44) * cos(e), BS_DRUM + 0.10 + sin(a) * (BS_CROWN - BS_DRUM + 0.40) * cos(e), -0.02 - 3.8 * sin(e))
+    })
+    k.look = COPPER
+    k.tube([v3(q.x, q.y, 0.11) for q in outer], [0.045], 8)
+    k.look = GOLD
+    k.tube([v3(q.x, q.y, 0.10) for q in inner], [0.030], 8)
+    let n: u64 = 18
+    for i in 0..n + 1 {
+        let a = PI * f(i) / f(n)
+        let p = v2(cos(a) * (BS_HALF + 0.02), BS_DRUM + 0.05 + sin(a) * (BS_CROWN - BS_DRUM))
+        let q = v2(cos(a) * (BS_HALF + 0.46), BS_DRUM + 0.10 + sin(a) * (BS_CROWN - BS_DRUM + 0.40))
+        k.look = BS_PATINA
+        k.rod(v3(p.x, p.y, 0.11), v3(q.x, q.y, 0.11), 0.036, 8)
+    }
+    let y = BS_CROWN + 0.46
+    k.look = BS_PATINA
+    k.turned(0.0, y - 0.10, -0.30, [v2(0.0, 0.0), v2(0.62, 0.0), v2(0.60, 0.10), v2(0.46, 0.16), v2(0.44, 0.22), v2(0.0, 0.22)], 24)
+    k.look = PANE
+    k.dye = AMBER
+    k.turned(0.0, y + 0.12, -0.30, [v2(0.24, 0.0), v2(0.24, 0.42), v2(0.0, 0.42)], 16)
+    k.dye = 0
+    k.look = BS_TRIM
+    for i in 0..8 { let a = (f(i) + 0.5) / 8.0 * TAU; k.turned(cos(a) * 0.34, y + 0.12, -0.30 + sin(a) * 0.34, [v2(0.045, 0.0), v2(0.032, 0.03), v2(0.028, 0.38), v2(0.05, 0.42)], 8) }
+    k.look = BS_PATINA
+    k.turned(0.0, y + 0.54, -0.30, [v2(0.0, 0.0), v2(0.46, 0.0), v2(0.48, 0.03), v2(0.42, 0.06), v2(0.36, 0.17), v2(0.22, 0.28), v2(0.07, 0.34), v2(0.05, 0.40), v2(0.0, 0.40)], 24)
+    k.look = GOLD
+    k.ball(v3(0.0, y + 0.995, -0.30), v3(0.085, 0.085, 0.085), 14)
+    k.rod(v3(0.0, y + 1.05, -0.30), v3(0.0, y + 1.16, -0.30), 0.014, 7)
+    let star = k.put(shift(0.0, y + 1.215, -0.30))
+    k.look = GILT
+    k.star_plate(0.0, 0.0, 0.165, 8, 0.030)
+    k.at = star
+}
+
+pub fn bookshop() -> Room {
+    let k = Kit.new(113)
+    k.own = bs_looks()
+    k.east = stands("bookshop")
+    k.bs_print_shop()
+    k.bs_shop()
+    k.bs_library()
+    k.bs_observatory()
+    k.cut_ground(-5.0, 5.0, -5.0, FLAGS, 0, [bs_low_arch()], 20)
+    k.bs_low_front()
+    k.bs_front()
+    k.bs_dome()
+    k.bs_adorn()
+    k.bs_pavement()
+    let night = v3(1.30, 1.10, 0.66)
+    let eye = v3(0.0, BS_SKY + 2.0, 8.0)
+    let fronts: Vec<Front> = [
+        Front { x0: -BS_HALF, y0: BS_LOW, x1: BS_HALF, y1: -1.58, eye: v3(0.0, BS_LOW + 1.95, 8.0), mood: v3(0.72, 1.02, 1.20) },
+        Front { x0: -BS_HALF, y0: BS_SHOP, x1: BS_HALF, y1: BS_SHOP_TOP, eye: v3(0.0, BS_SHOP + 2.05, 8.0), mood: v3(1.20, 0.72, 0.96) },
+        Front { x0: -BS_HALF, y0: BS_LIB, x1: BS_HALF, y1: BS_LIB_TOP + 0.02, eye: v3(0.0, BS_LIB + 2.1, 8.0), mood: v3(0.48, 0.74, 1.16) },
+        Front { x0: -BS_HALF, y0: BS_SKY, x1: BS_HALF, y1: BS_DRUM, eye, mood: night, half: 4.2 }]
+    let cuts: [f32; 7] = [0.0, 0.38, 0.64, 0.82, 0.93, 0.985, 1.012]
+    for i in 0..6 {
+        let a = mix(BS_DRUM, BS_CROWN, cuts[i])
+        let b = mix(BS_DRUM, BS_CROWN, cuts[i + 1])
+        let wide = min(bs_dome_half(a) + 0.12, BS_HALF + 0.05)
+        fronts.push(Front { x0: -wide, y0: a, x1: wide, y1: b, eye, eave: a, top: bs_dome_half(b) + 0.12, mood: night, half: 4.2 })
+    }
+    let r = k.as_room(Daylight { soft: 0.0007, ..morning() }, 5.0, 5.0, 17.1, 5.6, fronts)
+    r.moves.push(Moving { name: "the world", frames: 30, hold: 4, at: v3(BS_GLOBE.x, BS_LIB + BS_GLOBE.y, BS_GLOBE.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "books in flight", frames: 18, hold: 3, at: v3(0.0, BS_SHOP, 0.0), ppm: 270.0 })
+    r.moves.push(Moving { name: "the planets", frames: 40, hold: 4, at: v3(BS_ORRERY.x, BS_SKY, BS_ORRERY.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "sheets that dry", frames: 12, hold: 5, at: v3(0.0, BS_LOW, 0.0), ppm: 270.0 })
+    r
+}
+
+pub fn bookshop_part(mut k: Kit, i: u64, t: f32) {
+    k.own = bs_looks()
+    if i == 0 {
+        k.at = shift(BS_GLOBE.x, BS_LIB + BS_GLOBE.y, BS_GLOBE.z)
+        k.bs_world(BS_GLOBE_R, t)
+    } else if i == 1 {
+        k.at = shift(0.0, BS_SHOP, 0.0)
+        k.bs_flock(t)
+    } else if i == 2 {
+        k.at = shift(BS_ORRERY.x, BS_SKY, BS_ORRERY.z)
+        k.bs_planets(t)
+    } else if i == 3 {
+        k.at = shift(0.0, BS_LOW, 0.0)
+        k.bs_front_row(t)
+    }
+}
+
+pub fn bookshop_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(113)
+    bs_library_folk(mut s)
+    bs_shop_folk(mut s)
+    bs_sky_folk(mut s)
+    bs_press_folk(mut s)
+    bs_street_folk(mut s)
+    s
+}

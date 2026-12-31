@@ -1,0 +1,83 @@
+namespace town
+
+fn skins(n: u32) -> u32 { let list: [u32; 8] = [PEACH, FAIR, HONEY, PEACH, BRONZE, FAIR, EBONY, HONEY]; list[(n % 8).to_u64()] }
+
+fn hairs(n: u32) -> u32 {
+    let s = skins(n)
+    if s == EBONY || s == BRONZE { return if n % 3 == 0 { UMBER } else { RAVEN } }
+    let list: [u32; 7] = [CHESTNUT, AUBURN, BLOND, RAVEN, CHESTNUT, UMBER, RUST]
+    list[(n / 2 % 7).to_u64()]
+}
+
+pub fn gentleman(n: u32, coat: u32, vest: u32, legs: u32) -> (Body, Wear) {
+    let d = dice(n * 7 + 1)
+    let styles: Vec<Hair> = [.Swept, .Short, .Tousled, .Curls]
+    let beards: Vec<Beard> = [.No, .Lip, .No, .Chin, .Full]
+    (Body { tall: d.span(1.49, 1.57), girth: d.span(0.95, 1.18) }, Wear { garb: .Coat, main: coat, vest, under: WHITE, legs, hose: if n % 3 == 2 { 0 } else { WHITE }, boots: n % 3 == 2, long: 3.0, flare: 0.09, band: CREAM, gilt: true, buttons: GOLD, skin: skins(n), hair: if n % 5 == 4 { SILVER } else { hairs(n) }, style: styles[(n % 4).to_u64()], beard: beards[(n % 5).to_u64()], collar: if n % 2 == 0 { 1 } else { 5 } })
+}
+
+pub fn lady(n: u32, gown: u32, band: u32) -> (Body, Wear) {
+    let d = dice(n * 11 + 3)
+    let styles: Vec<Hair> = [.Bun, .Wavy, .Long, .Curls, .Tail]
+    (Body { woman: true, tall: d.span(1.41, 1.48) }, Wear { main: gown, band, flare: 0.17, skin: skins(n), hair: hairs(n), style: styles[(n % 5).to_u64()], arms: if n % 2 == 0 { 3 } else { 0 }, collar: if n % 3 == 1 { 3 } else { 0 } })
+}
+
+pub fn maid(n: u32, skirt: u32, vest: u32, apron: u32) -> (Body, Wear) {
+    let d = dice(n * 13 + 5)
+    let styles: Vec<Hair> = [.Braid, .Bun, .Braids, .Bob, .Twins]
+    (Body { woman: true, tall: d.span(1.39, 1.46), girth: d.span(1.0, 1.10) }, Wear { main: skirt, vest, under: WHITE, band: vest, apron, long: 4.2, flare: 0.13, hose: CREAM, boots: n % 2 == 0, shoes: UMBER, arms: if n % 3 == 2 { 4 } else { 1 }, skin: skins(n), hair: hairs(n), style: styles[(n % 5).to_u64()] })
+}
+
+pub fn workman(n: u32, vest: u32, legs: u32, cap: u32) -> (Body, Wear) {
+    let d = dice(n * 17 + 7)
+    let beards: Vec<Beard> = [.Full, .Lip, .No, .Chin]
+    (Body { tall: d.span(1.47, 1.55), girth: d.span(1.0, 1.25) }, Wear { garb: .Shirt, under: if n % 2 == 0 { WHITE } else { IVORY }, vest, legs, boots: n % 3 == 0, hat: .Cap, hat_dye: cap, band: cap, belt: UMBER, beard: beards[(n % 4).to_u64()], skin: skins(n + 2), hair: hairs(n + 2), arms: 1 })
+}
+
+pub fn scholar(n: u32, robe: u32, under: u32) -> (Body, Wear) {
+    let woman = n % 3 == 1
+    (Body { woman, tall: if woman { 1.44 } else { 1.51 } }, Wear { garb: .Robe, main: robe, under, band: OCHRE, gilt: true, flare: 0.12, glasses: n % 2 == 0, skin: skins(n), hair: if n % 2 == 0 { SILVER } else { hairs(n) }, style: if woman { .Bun } else if n % 4 == 0 { .Bald } else { .Swept }, beard: if woman { .No } else if n % 2 == 0 { .Long_ } else { .Full }, arms: 2 })
+}
+
+pub fn youth(n: u32, tunic: u32, legs: u32, trim: u32) -> (Body, Wear) {
+    let d = dice(n * 29 + 13)
+    let woman = n % 2 == 1
+    let hers: Vec<Hair> = [.Tail, .Bob, .Wavy, .Twins]
+    let his: Vec<Hair> = [.Tousled, .Short, .Swept, .Curls]
+    (Body { woman, tall: if woman { d.span(1.38, 1.45) } else { d.span(1.44, 1.52) }, grown: 0.92 }, Wear { garb: .Tunic, main: tunic, under: CREAM, band: trim, legs, boots: true, shoes: UMBER, long: 1.9, flare: 0.05, belt: UMBER, collar: if n % 3 == 0 { 4 } else { 5 }, skin: skins(n), hair: hairs(n), style: if woman { hers[(n / 2 % 4).to_u64()] } else { his[(n / 2 % 4).to_u64()] } })
+}
+
+pub fn girl(n: u32, dress: u32, band: u32) -> (Body, Wear) {
+    let d = dice(n * 19 + 9)
+    let styles: Vec<Hair> = [.Braids, .Twins, .Bob, .Long, .Tail]
+    (Body { woman: true, tall: d.span(0.98, 1.10), grown: 0.30 }, Wear { main: dress, band, skin: skins(n), hair: hairs(n), style: styles[(n % 5).to_u64()], long: 3.3, flare: 0.11, hose: WHITE, shoes: UMBER, arms: if n % 2 == 0 { 3 } else { 4 } })
+}
+
+pub fn boy(n: u32, shirt: u32, legs: u32) -> (Body, Wear) {
+    let d = dice(n * 23 + 11)
+    let styles: Vec<Hair> = [.Tousled, .Short, .Curls]
+    (Body { tall: d.span(1.00, 1.12), grown: 0.32 }, Wear { garb: .Shirt, under: shirt, legs, hose: CREAM, vest: if n % 3 == 1 { legs } else { 0 }, hat: if n % 2 == 0 { .Cap } else { .No }, hat_dye: legs, hair: hairs(n), style: styles[(n % 3).to_u64()], band: UMBER, skin: skins(n) })
+}
+
+pub fn granny(n: u32, gown: u32, shawl: u32) -> (Body, Wear) {
+    (Body { woman: true, tall: 1.33, girth: 1.12 }, Wear { main: gown, band: shawl, flare: 0.13, collar: 2, glasses: n % 2 == 0, skin: skins(n), hair: SILVER, style: .Bun })
+}
+
+pub fn grandpa(n: u32, coat: u32, legs: u32) -> (Body, Wear) {
+    (Body { tall: 1.39, girth: 1.18 }, Wear { garb: .Tunic, main: coat, under: WHITE, band: CREAM, legs, shoes: CRIMSON, long: 1.5, flare: 0.02, buttons: OCHRE, collar: 5, glasses: n % 2 == 1, skin: skins(n), hair: SILVER, style: .Bald, beard: if n % 3 == 0 { .Long_ } else { .Full } })
+}
+
+pub fn sleeper(n: u32, gown: u32, cap: u32, small: bool) -> (Body, Wear) {
+    let woman = n % 2 == 1
+    (Body { woman, tall: if small { 1.02 } else if woman { 1.42 } else { 1.49 }, grown: if small { 0.30 } else { 1.0 } }, Wear { main: gown, band: cap, under: WHITE, flare: 0.08, long: 4.8, skin: skins(n), hair: hairs(n), style: if woman { .Long } else { .Tousled }, hat: .Night, hat_dye: cap, shoes: cap })
+}
+pub fn collared(p: (Body, Wear), collar: u32, band: u32) -> (Body, Wear) { (p.0, Wear { collar, band, ..p.1 }) }
+pub fn Stage.dress(mut s: Stage, p: (Body, Wear)) -> u32 needs { std.tasks.Tasks } { s.who(p.0, p.1) }
+pub fn hatted(p: (Body, Wear), hat: Hat, hat_dye: u32, band: u32) -> (Body, Wear) { (p.0, Wear { hat, hat_dye, band, ..p.1 }) }
+pub fn cloaked(p: (Body, Wear), cloak: u32) -> (Body, Wear) { (p.0, Wear { cloak, ..p.1 }) }
+pub fn aproned(p: (Body, Wear), apron: u32) -> (Body, Wear) { (p.0, Wear { apron, ..p.1 }) }
+pub fn haired(p: (Body, Wear), style: Hair, hair: u32) -> (Body, Wear) { (p.0, Wear { style, hair, ..p.1 }) }
+pub fn skinned(p: (Body, Wear), skin: u32) -> (Body, Wear) { (p.0, Wear { skin, ..p.1 }) }
+pub fn doing(act: Act) -> Doing { Doing { act } }
+pub fn holding(act: Act, hold: Prop, dye: u32) -> Doing { Doing { act, hold, dye } }
+pub fn sitting(act: Act, high: f32, far: f32, dye: u32) -> Doing { Doing { act, high, far, dye } }

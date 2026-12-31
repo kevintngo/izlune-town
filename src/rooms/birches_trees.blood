@@ -1,0 +1,332 @@
+namespace town
+
+@derive(Copy)
+struct BiTree { pub x: f32, pub z: f32, pub top: f32, pub lean: f32 = 0.0, pub bow: f32 = 0.0, pub r: f32 = 0.2, pub seed: u32 = 1 }
+fn BiTree.low(t: BiTree) -> f32 { 3.30 + (bi_on(t.x, t.z).y - 0.06 - 3.30) * bi_size(t.z) }
+fn BiTree.tall(t: BiTree) -> f32 { (t.top - t.low()) / bi_size(t.z) }
+
+fn BiTree.at(t: BiTree, h: f32) -> V3 {
+    let s = f((t.seed % 7).to_u64())
+    bi_at(t.x + t.lean * h + t.bow * sin(h * PI) + 0.030 * (sin(h * 9.0 + s) - sin(s)), mix(t.low(), t.top, h), t.z)
+}
+
+fn BiTree.wide(t: BiTree, h: f32) -> f32 {
+    let up = h * t.tall()
+    t.r * mix(1.0, 0.12, power(h, 0.80)) + t.r * 0.50 * std.f32.exp(-up / 0.20)
+}
+
+fn BiTree.on(t: BiTree, h: f32, a: f32, off: f32) -> V3 {
+    let c = t.at(h)
+    let w = std.f32.atan2(-c.x, 9.0 - c.z) + a
+    let r = t.wide(h) + off
+    v3(c.x + sin(w) * r, c.y, c.z + cos(w) * r)
+}
+
+fn bi_near() -> Vec<BiTree> {
+    [
+        BiTree { x: -5.02, z: -1.30, top: 11.10, lean: 0.24, bow: -0.10, r: 0.225, seed: 3 },
+        BiTree { x: -3.44, z: -4.70, top: 10.50, lean: -0.34, bow: 0.08, r: 0.170, seed: 11 },
+        BiTree { x: -3.10, z: -4.95, top: 10.10, lean: 0.50, bow: -0.06, r: 0.130, seed: 12 },
+        BiTree { x: 1.64, z: -1.35, top: 11.62, lean: -0.30, bow: 0.12, r: 0.215, seed: 5 },
+        BiTree { x: 2.12, z: -2.40, top: 10.90, lean: 0.46, bow: -0.08, r: 0.165, seed: 6 },
+        BiTree { x: 4.30, z: -2.40, top: 11.20, lean: 0.10, bow: 0.10, r: 0.190, seed: 9 },
+        BiTree { x: 4.98, z: -3.90, top: 9.60, lean: 0.10, bow: 0.04, r: 0.140, seed: 10 }
+    ]
+}
+
+fn bi_slender() -> Vec<BiTree> {
+    [
+        BiTree { x: -4.42, z: -6.00, top: 9.40, lean: 0.06, bow: -0.06, r: 0.120, seed: 25 },
+        BiTree { x: -2.22, z: -6.60, top: 9.20, lean: -0.10, bow: 0.06, r: 0.105, seed: 28 },
+        BiTree { x: -1.34, z: -5.40, top: 9.60, lean: 0.12, bow: 0.05, r: 0.085, seed: 21 },
+        BiTree { x: -0.26, z: -5.30, top: 10.40, lean: -0.24, bow: -0.05, r: 0.125, seed: 22 },
+        BiTree { x: 1.10, z: -5.20, top: 8.90, lean: 0.06, bow: 0.06, r: 0.078, seed: 23 },
+        BiTree { x: 3.26, z: -5.70, top: 9.40, lean: -0.06, bow: 0.05, r: 0.100, seed: 24 },
+        BiTree { x: 3.86, z: -6.40, top: 8.70, lean: 0.04, bow: -0.04, r: 0.085, seed: 26 }
+    ]
+}
+
+fn Kit.bi_trunk(mut k: Kit, t: BiTree, look: u32, near: f32) {
+    let tall = t.tall()
+    k.look = look
+    k.dye = 0
+    let s = f((t.seed % 5).to_u64())
+    k.skin(if near > 0.5 { 34 } else { 14 }, if near > 0.5 { 70 } else { 34 }, { _, _ => (look, 0) }, { u, v => v2(u * TAU * t.r, v * tall) }, { u, v =>
+        let h = v * (0.30 + 0.70 * v)
+        let a = -u * TAU
+        let c = t.at(h)
+        let r = t.wide(h) * (1.0 + 0.24 * cos(a * 5.0 + s) * std.f32.exp(-h * tall / 0.24))
+        v3(c.x + cos(a) * r, c.y, c.z + sin(a) * r)
+    })
+    let d = dice(t.seed * 31 + 7)
+    let up = 0.42
+    while up < tall * 0.94 {
+        let h = up / tall
+        let a = d.sway(1.20)
+        let big = d.roll() < 0.30
+        let w = if big { d.span(0.42, 0.80) } else { d.span(0.14, 0.34) }
+        let sag = d.sway(0.012)
+        let wide = if big { d.span(3.4, 6.2) } else { d.span(1.8, 3.4) }
+        k.touch([t.on(h, max(a - w, -1.5), 0.004).add(v3(0.0, sag, 0.0)), t.on(h, a, 0.004), t.on(h, min(a + w, 1.5), 0.004).add(v3(0.0, sag, 0.0))], wide * mix(0.55, 1.0, near), 25, 3, mix(0.55, 1.0, near))
+        up += d.span(0.05, 0.22) * mix(2.4, 1.0, near)
+    }
+    if near < 0.5 { return }
+    for i in 0..30 {
+        let q = d.roll()
+        let y = 0.04 + 0.95 * q * q
+        let a = d.sway(1.25)
+        let l = d.span(0.05, 0.16) * (1.1 - q * 0.5)
+        k.touch([t.on(y / tall, a, 0.005), t.on((y + l * 0.5) / tall, a + d.sway(0.10), 0.005), t.on((y + l) / tall, a + d.sway(0.05), 0.005)], d.span(3.0, 7.5) * (1.1 - q * 0.6), 25, 3, 0.95)
+    }
+    for i in 0..4 {
+        let h = d.span(0.9, 5.2) / tall
+        let m: f32 = if d.roll() < 0.5 { -1.0 } else { 1.0 }
+        let a = m * d.span(0.20, 0.85)
+        let l = d.span(0.030, 0.055)
+        let wide = d.span(0.30, 0.55)
+        k.look = BI_BARK
+        k.dye = BI_CORAL_PALE
+        k.sheet(9, 3, { u, v =>
+            let r = 0.050 * sin(min(u * 1.5, 1.0) * PI * 0.5)
+            t.on(h + (v * l * (1.0 - 0.55 * u) - 0.030 * u * u) / tall, a + m * u * wide, 0.005 + r * u + 0.012 * sin(u * 9.0) * u)
+        })
+        k.dye = 0
+        k.touch([t.on((h * tall + l * 1.05) / tall, a - m * 0.10, 0.005), t.on((h * tall + l * 1.10) / tall, a + m * wide * 0.4, 0.012), t.on((h * tall + l * 0.75) / tall, a + m * wide * 0.8, 0.030)], 2.2, 25, 3, 0.9)
+    }
+}
+
+fn Kit.bi_eye(mut k: Kit, t: BiTree, h: f32, a: f32, s: f32) {
+    let tall = t.tall()
+    for m in [-1.0f32, 1.0] { k.touch([t.on(h + 0.030 * s / tall, a, 0.005), t.on(h - 0.010 * s / tall, a + m * 0.35 * s, 0.005), t.on(h - 0.090 * s / tall, a + m * 0.80 * s, 0.005)], 5.0 * s, 25, 0, 1.0) }
+    k.touch([t.on(h - 0.020 * s / tall, a - 0.16 * s, 0.005), t.on(h - 0.034 * s / tall, a, 0.005), t.on(h - 0.020 * s / tall, a + 0.16 * s, 0.005)], 8.0 * s, 25, 1, 1.0)
+}
+
+fn Kit.bi_bough(mut k: Kit, t: BiTree, h: f32, to: V3, r0: f32) -> Vec<V3> {
+    let p0 = t.at(h)
+    let e = to.sub(p0)
+    let l = e.len()
+    let side = v3(e.x, 0.0, e.z)
+    let rise = max(e.y, 0.0)
+    let line = curve([p0, p0.go(side, 0.24).add(v3(0.0, rise * 0.44 + 0.07 * l, 0.0)), p0.go(side, 0.62).add(v3(0.0, rise * 0.84 + 0.10 * l, 0.0)), to], 6)
+    let n = line.len()
+    let cut_ = n * 3 / 5
+    k.look = BI_BRANCH
+    k.dye = 0
+    k.tube([line[i] for i in 0..cut_ + 1], [mix(r0, 0.017, f(i) / f(cut_)) for i in 0..cut_ + 1], 8)
+    k.mark([line[i] for i in cut_..n], 3.4, 7)
+    line
+}
+fn bi_green(q: f32) -> u32 { let list: [u32; 10] = [BI_GOLD, BI_LEMON, BI_LEMON, BI_LIME, BI_LIME, BI_FRESH, BI_FRESH, BI_SOFT, BI_COOL, BI_DEEP]; list[umin((sat(q) * 9.99).to_u64(), 9)] }
+
+fn Kit.bi_leaf(mut k: Kit, q: V3, e: V3, n: V3, l: f32, wide: f32) {
+    let c = e.cross(n).norm()
+    let h = n.go(e, -n.dot(e)).norm()
+    let o = v2(0.0, 0.0)
+    let w = l * wide
+    let a0 = q.go(e, l * 0.22)
+    let a1 = q.go(e, l * 0.52).go(h, -0.02 * l)
+    let tip = q.go(e, l).go(h, -0.10 * l)
+    k.tri(q, a0.go(c, -w * 0.86), a0.go(c, w * 0.86), n, n, n, o, o, o)
+    k.tri(a0.go(c, w * 0.86), a0.go(c, -w * 0.86), a1.go(c, -w * 0.80), n, n, n, o, o, o)
+    k.tri(a0.go(c, w * 0.86), a1.go(c, -w * 0.80), a1.go(c, w * 0.80), n, n, n, o, o, o)
+    k.tri(a1.go(c, w * 0.80), a1.go(c, -w * 0.80), tip, n, n, n, o, o, o)
+}
+
+fn Kit.bi_spray(mut k: Kit, p: V3, d: V3, up: V3, s: f32, n: u64) {
+    let side = d.cross(up).norm()
+    let _ = k.fresh()
+    for i in 0..n {
+        let g = f(i) / f(n - 1)
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let a = if i + 1 == n { 0.0 } else { m * mix(1.10, 0.60, g) + k.dice.sway(0.18) }
+        let e = d.mul(cos(a)).go(side, sin(a)).go(up, k.dice.span(-0.10, 0.22)).norm()
+        let nn = up.add(v3(k.dice.sway(0.25), 0.12, k.dice.sway(0.15))).norm()
+        k.bi_leaf(p.go(d, s * 1.25 * g), e, nn, s * mix(1.0, 0.84, g) * k.dice.span(0.82, 1.14), 0.33)
+    }
+}
+
+fn Kit.bi_weep(mut k: Kit, p: V3, long: f32, s: f32, tone: f32) {
+    let a = k.dice.sway(0.30)
+    let line = curve([p, p.add(v3(a * 0.45 * long, -0.34 * long, 0.02)), p.add(v3(a * 0.70 * long, -long, 0.03))], 5)
+    k.mark(line, 1.3, 7)
+    k.look = BI_LEAF
+    k.dye = bi_green(tone + k.dice.sway(0.12))
+    let _ = k.fresh()
+    let n = umax((long / (s * 0.62)).to_u64(), 3)
+    for i in 1..n + 1 {
+        let q = through3(line, f(i) / f(n))
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let e = if i == n { v3(a * 0.3, -1.0, 0.1) } else { v3(m * k.dice.span(0.55, 1.0), -0.85, k.dice.sway(0.3)) }.norm()
+        k.bi_leaf(q, e, v3(m * 0.25, 0.35, 1.0).norm(), s * k.dice.span(0.80, 1.10) * (1.0 - 0.18 * f(i) / f(n)), 0.33)
+    }
+}
+fn bi_lobes(a: f32, seed: u32) -> f32 { 1.0 + 0.30 * noise2(cos(a) * 1.3 + 3.0, sin(a) * 1.3, seed) + 0.22 * noise2(cos(a) * 3.4, sin(a) * 3.4 + 5.0, seed + 1) }
+
+fn Kit.bi_mass(mut k: Kit, c: V3, rx: f32, ry: f32, tip: f32, leaf: f32, seed: u32) {
+    let _ = k.fresh()
+    let d = dice(seed)
+    let n: u64 = 36
+    let u = v3(cos(tip), sin(tip), 0.0)
+    let w = v3(-sin(tip), cos(tip), 0.0)
+    let rim: Vec<V3> = []
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        let r = bi_lobes(a, seed)
+        rim.push(c.go(u, cos(a) * rx * r).go(w, sin(a) * ry * r))
+    }
+    let o = v2(0.0, 0.0)
+    let nn = v3(0.0, 0.0, 1.0)
+    for i in 0..n { k.tri(c, rim[i], rim[(i + 1) % n], nn, nn, nn, o, o, o) }
+    let m = umax((PI * (rx + ry) / (leaf * 0.66)).to_u64(), 7)
+    for i in 0..m {
+        let a = (f(i) + d.sway(0.45)) / f(m) * TAU
+        let r = bi_lobes(a, seed) * d.span(0.92, 1.05)
+        let e = u.mul(cos(a) / rx).go(w, sin(a) / ry).norm().add(v3(d.sway(0.5), -0.70 + d.sway(0.35), 0.0)).norm()
+        let l = leaf * d.span(0.75, 1.25) * if sin(a) < -0.2 { 1.12 } else { 0.94 }
+        k.bi_leaf(c.go(u, cos(a) * rx * r).go(w, sin(a) * ry * r).add(v3(0.0, 0.0, 0.003)).go(e, -0.34 * l), e, nn, l, 0.35)
+    }
+}
+
+@derive(Copy)
+struct BiCrown {
+    pub low: f32, pub high: f32, pub left: f32, pub right: f32, pub boughs: u64, pub lobe: f32 = 0.36,
+    pub tone: f32 = 0.4,
+    pub far: u64 = 0
+}
+
+fn Kit.bi_crown(mut k: Kit, t: BiTree, c: BiCrown) {
+    let d = dice(t.seed * 97 + 13)
+    let g = 1.0 / bi_size(t.z)
+    let foot = t.low()
+    let leaf: f32 = [0.112f32, 0.118, 0.12][c.far]
+    let cool = [BI_HAZE_COOL, BI_PALE_COOL, BI_MIST_COOL][c.far]
+    let mild = [BI_HAZE_LIME, BI_PALE_LIME, BI_MIST_LIME][c.far]
+    let sunny = [BI_HAZE_SUN, BI_PALE_LIME, BI_MIST_LIME][c.far]
+    let gold = [BI_HAZE_GOLD, BI_PALE_GOLD, BI_MIST_GOLD][c.far]
+    let mass = if c.far == 2 { BI_HAZE } else { BI_BLOT }
+    for j in 0..c.boughs {
+        let v = (f(j) + d.span(0.15, 0.55)) / f(c.boughs)
+        let m: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+        let wide = (if m > 0.0 { c.right } else { c.left }) * (sin(PI * power(v * 0.86 + 0.10, 0.62)) * 0.92 + 0.08) * d.span(0.74, 1.12)
+        let y = mix(c.low, c.high, v)
+        let h = sat((y - foot - 0.75 * wide - 0.10) / (t.top - foot))
+        let root = t.at(h)
+        let back = d.sway(0.45) - 0.10
+        let z = min(t.z + back, -0.30)
+        let sx = root.x * bi_size(root.z)
+        let ex = max(min(sx + m * wide, 5.20), -5.20)
+        let end = bi_at(ex, y - 0.10 * wide - d.span(0.0, 0.14), z)
+        let line = if c.far == 0 { k.bi_bough(t, h, end, 0.020 + 0.034 * wide) } else { curve([root, root.lerp(end, 0.40).add(v3(0.0, 0.16 * wide, 0.0)), end.add(v3(-m * 0.22 * wide, 0.12 * wide, 0.0)), end], 6) }
+        if c.far == 1 { k.mark(line, 2.2, 11) }
+        if c.far == 0 { k.bi_eye(t, h - 0.004, 0.55 * m, 0.55 + 0.5 * wide) }
+        let lobes = umax((wide / (c.lobe * 0.72)).to_u64(), 1)
+        for i in 0..lobes {
+            let u = if lobes == 1 { 1.0 } else { mix(0.42, 1.0, f(i) / f(lobes - 1)) }
+            let p = through3(line, u)
+            let last = i + 1 == lobes
+            let rx = c.lobe * g * d.span(0.72, 1.14) * mix(1.0, 0.74, v) * if last { 0.94 } else { 1.0 }
+            let ry = rx * d.span(0.40, 0.56)
+            let tip = m * (0.22 - 0.62 * u + d.sway(0.22))
+            let o = p.add(v3(d.sway(0.06), -ry * 0.42, 0.05 * f(i) + 0.03))
+            k.look = mass
+            if c.far == 0 && d.roll() < 0.62 {
+                k.dye = BI_HAZE_DEEP
+                k.bi_mass(o.add(v3(0.22 * rx, -0.86 * ry, -0.05)), rx * 0.66, ry * 0.60, tip, leaf * g, d.seed())
+            }
+            k.dye = if d.roll() < c.tone { cool } else { mild }
+            k.bi_mass(o.add(v3(0.05 * g, -0.40 * ry, -0.02)), rx, ry, tip, leaf * g, d.seed())
+            k.dye = if d.roll() < c.tone { mild } else { sunny }
+            k.bi_mass(o.add(v3(-0.16 * rx, 0.22 * ry, 0.0)), rx * 0.74, ry * 0.70, tip, leaf * g, d.seed())
+            if d.roll() < 0.75 - 0.4 * c.tone {
+                k.dye = gold
+                k.bi_mass(o.add(v3(-0.30 * rx, 0.46 * ry, 0.02)), rx * 0.42, ry * 0.40, tip, leaf * 0.9 * g, d.seed())
+            }
+            if c.far == 1 {
+                for n in 0..4 {
+                    let q = o.add(v3(d.sway(0.75) * rx, d.sway(0.7) * ry, 0.05))
+                    k.touch([q, q.add(v3(0.02, -0.05 * g, 0.0)), q.add(v3(d.sway(0.05), -0.10 * g, 0.0))], 1.7, 6, 3, 0.42)
+                }
+            }
+            if c.far == 0 { k.bi_loose(o, rx, ry, tip, c.tone, leaf, d.seed()) }
+        }
+    }
+    for i in 0..3 {
+        let m: f32 = [-1.0f32, 1.0, -0.2][i]
+        let rx = c.lobe * g * [0.44f32, 0.50, 0.36][i]
+        let o = t.at([0.950f32, 0.972, 1.0][i]).add(v3(m * rx * 0.62, -0.02 * g, 0.03 + 0.03 * f(i)))
+        let tip = -m * 0.50
+        k.look = mass
+        k.dye = [mild, cool, mild][i]
+        k.bi_mass(o.add(v3(0.0, -0.10 * rx, -0.02)), rx, rx * 0.56, tip, leaf * 0.9 * g, d.seed())
+        k.dye = [sunny, mild, gold][i]
+        k.bi_mass(o.add(v3(-0.14 * rx, 0.16 * rx, 0.0)), rx * 0.66, rx * 0.36, tip, leaf * 0.8 * g, d.seed())
+        if c.far == 0 { k.bi_loose(o, rx, rx * 0.56, tip, c.tone, leaf * 0.9, d.seed()) }
+    }
+    k.look = BI_LEAF
+    k.dye = 0
+}
+
+fn Kit.bi_loose(mut k: Kit, c: V3, rx: f32, ry: f32, tip: f32, tone: f32, s: f32, seed: u32) {
+    let d = dice(seed)
+    let u = v3(cos(tip), sin(tip), 0.0)
+    let w = v3(-sin(tip), cos(tip), 0.0)
+    let turn = d.roll() * TAU
+    k.look = BI_LEAF
+    let n = 5 + (rx * 6.0).to_u64()
+    for i in 0..n {
+        let a = turn + f(i) * 2.39996 + d.sway(0.3)
+        let q = if i % 2 == 0 { d.span(0.86, 1.18) } else { d.span(0.15, 0.70) }
+        let y = sin(a) * q
+        let p = c.go(u, cos(a) * q * rx).go(w, y * ry).add(v3(0.0, 0.0, 0.06 + 0.04 * (1.0 - q)))
+        let e = v3(cos(a) * 0.6 + d.sway(0.7), -0.75 + d.sway(0.35), d.sway(0.2)).norm()
+        let up = v3(d.sway(0.3), 0.35, 1.0).norm()
+        e = e.go(up, -e.dot(up)).norm()
+        k.dye = bi_green(0.42 - 0.26 * y + 0.10 * cos(a) + (tone - 0.45) * 0.55 + d.sway(0.15))
+        k.bi_spray(p, e, up, s * d.span(0.82, 1.15), if i % 3 == 0 { 4 } else { 5 })
+    }
+    for i in 0..2 {
+        if d.roll() < 0.62 { k.bi_weep(c.go(u, d.sway(0.85) * rx).go(w, -0.6 * ry).add(v3(0.0, 0.0, 0.05)), d.span(0.30, 0.85), s * 0.88, tone) }
+    }
+}
+
+fn Kit.bi_far_trunk(mut k: Kit, x: f32, z: f32, top: f32, r: f32, lean: f32, seed: u32) {
+    let t = BiTree { x, z, top, lean, bow: 0.03, r, seed }
+    k.look = BI_FAR
+    k.dye = 0
+    k.sheet(2, 18, { u, v => let c = t.at(v); let w = t.wide(v) * (u * 2.0 - 1.0); v3(c.x + w, c.y, c.z) })
+    let d = dice(seed * 17 + 5)
+    let up = 0.5
+    let tall = t.tall()
+    while up < tall * 0.9 {
+        let c = t.at(up / tall)
+        let w = t.wide(up / tall)
+        let a = d.sway(0.6) * w
+        let l = d.span(0.3, 0.7) * w
+        k.touch([v3(c.x + max(a - l, -w), c.y, c.z + 0.01), v3(c.x + a, c.y - 0.01, c.z + 0.01), v3(c.x + min(a + l, w), c.y, c.z + 0.01)], d.span(1.0, 2.2), 21, 3, 0.7)
+        up += d.span(0.25, 0.95)
+    }
+}
+
+fn Kit.bi_trees(mut k: Kit) {
+    let near = bi_near()
+    let slim = bi_slender()
+    let far: Vec<(f32, f32, f32, f32, f32)> = [
+        (-3.98, -9.0, 8.3, 0.095, 0.04), (-3.82, -10.2, 7.5, 0.075, 0.05), (-1.82, -8.9, 8.4, 0.090, 0.04), (-0.74, -10.2, 7.5, 0.070, -0.04),
+        (0.50, -9.0, 8.2, 0.085, 0.03), (2.62, -9.2, 8.1, 0.085, 0.05), (2.80, -10.3, 7.4, 0.070, -0.03)]
+    for i in 0..far.len() {
+        let q = far[i]
+        k.bi_far_trunk(q.0, q.1, q.2, q.3, q.4, 60 + i.to_u32())
+        let t = BiTree { x: q.0, z: q.1, top: q.2, r: q.3, lean: q.4, bow: 0.03, seed: 60 + i.to_u32() }
+        k.bi_crown(t, BiCrown { low: q.2 - 1.7, high: q.2 + 0.10, left: 0.44, right: 0.44, boughs: 4, lobe: 0.28, tone: 0.5, far: 2 })
+    }
+    for t in slim { k.bi_trunk(t, BI_MIDDLE, 0.3) }
+    for t in near { k.bi_trunk(t, BI_BARK, 1.0) }
+    for i in 0..slim.len() {
+        let q: (f32, f32, f32, f32) = [(7.00f32, 9.60f32, 0.62f32, 0.62f32), (7.10, 9.40, 0.60, 0.54), (7.30, 9.85, 0.60, 0.56), (7.60, 10.65, 0.66, 0.80), (7.00, 9.15, 0.50, 0.50), (7.00, 9.60, 0.58, 0.58), (6.80, 8.95, 0.48, 0.52)][i]
+        k.bi_crown(slim[i], BiCrown { low: q.0, high: q.1, left: q.2, right: q.3, boughs: 6, lobe: 0.32, tone: 0.45, far: 1 })
+    }
+    let q: Vec<(f32, f32, f32, f32, f32, u64)> = [(6.35, 11.25, 0.80, 1.36, 0.34, 12), (7.10, 10.75, 0.84, 0.50, 0.62, 8), (6.60, 10.35, 0.52, 1.02, 0.40, 8), (6.05, 11.80, 1.30, 0.80, 0.26, 11), (6.70, 11.10, 0.62, 1.16, 0.45, 8), (6.50, 11.40, 1.00, 1.10, 0.32, 10), (6.40, 9.80, 0.50, 0.60, 0.58, 6)]
+    for i in 0..near.len() { k.bi_crown(near[i], BiCrown { low: q[i].0, high: q[i].1, left: q[i].2, right: q[i].3, tone: q[i].4, boughs: q[i].5 }) }
+    k.look = BI_LEAF
+    k.dye = 0
+}

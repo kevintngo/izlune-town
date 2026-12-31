@@ -1,0 +1,526 @@
+namespace town
+
+const SC_POOL_X: f32 = 4.72
+const SC_WATER: f32 = -3.10
+const SC_EDGE: f32 = -3.24
+const SC_BASIN: f32 = -2.30
+const SC_RIM: f32 = -2.97
+const SC_STEP: f32 = -3.13
+fn Kit.sc_glow(mut k: Kit, c: V3) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: c, lined: false, ink: 9, edge: 9, line: 0.35 }) }
+
+fn sc_shade(x: f32, b: u64) -> f32 {
+    if b == 0 { return SC_WATER }
+    if b == 4 { return SC_POOL }
+    [0.0f32, -3.38, -3.78, -4.20][b] + 0.030 * sin(x * 2.1 + f(b) * 2.0) + 0.020 * sin(x * 4.7 + f(b))
+}
+
+fn sc_web(i: u64, j: u64) -> V3 {
+    let side: f32 = if j % 2 == 1 { 0.23 } else { 0.0 }
+    v3(SC_EDGE + 0.20 + side + 0.46 * f(i) + 0.13 * sway(hash((i * 31 + j * 7).to_u32())), SC_POOL + 0.005, -0.10 - 0.42 * f(j) + 0.12 * sway(hash((i * 17 + j * 57 + 5).to_u32())))
+}
+
+fn Kit.sc_waves(mut k: Kit, x0: f32, x1: f32, y: f32, h: f32, z: f32, n: u64, one: u32, two: u32) {
+    let w = (x1 - x0) / f(n)
+    let shape: [(f32, f32); 15] = [(0.0, 0.0), (1.0, 0.0), (1.0, 0.13), (0.91, 0.26), (0.85, 0.42), (0.855, 0.57), (0.92, 0.66), (1.02, 0.66), (0.98, 0.82), (0.86, 0.94), (0.70, 0.98), (0.52, 0.90), (0.34, 0.68), (0.18, 0.36), (0.06, 0.12)]
+    for i in 0..n {
+        let x = x0 + w * f(i)
+        k.dye = if i % 2 == 0 { one } else { two }
+        k.prism([v2(x + q.0 * w, y + q.1 * h) for q in shape], z - 0.004, z + 0.010)
+        k.touch(curve([v3(x + 0.20 * w, y + 0.22 * h, z + 0.013), v3(x + 0.44 * w, y + 0.60 * h, z + 0.013), v3(x + 0.66 * w, y + 0.76 * h, z + 0.013), v3(x + 0.80 * w, y + 0.70 * h, z + 0.013)], 4), 1.5, 1, 3, 0.9)
+    }
+}
+
+fn Kit.sc_hut(mut k: Kit, x: f32, z: f32, w: f32, one: u32, cloth_: u32, open_: f32) {
+    let y = SC_RIM
+    let a = w * 0.5
+    let eave: f32 = 0.98
+    let peak: f32 = 1.27
+    let n: u64 = 9
+    for i in 0..n {
+        let l = -a + w * f(i) / f(n)
+        let r = l + w / f(n)
+        let top_l = eave + (peak - eave) * (1.0 - abs(l) / a)
+        let top_r = eave + (peak - eave) * (1.0 - abs(r) / a)
+        let foot: f32 = if i > 1 && i < 7 { 0.86 } else { 0.0 }
+        k.sc_use(if i % 2 == 0 { SC_WALL } else { SC_PAINT }, if i % 2 == 0 { WHITE } else { one })
+        let board: Vec<V2> = [v2(x + l, y + foot), v2(x + r, y + foot), v2(x + r, y + top_r)]
+        if i == 4 { board.push(v2(x, y + peak)) }
+        board.push(v2(x + l, y + top_l))
+        k.prism(board, z - 0.03, z)
+    }
+    k.sc_use(SC_DARK, 0)
+    k.box(x - a, y, z - 0.34, x + a, y + eave, z - 0.30)
+    k.sc_use(SC_PLAIN, one)
+    for s in [-1.0f32, 1.0] { k.box(min(x + s * a, x + s * (a - 0.02)), y, z - 0.34, max(x + s * a, x + s * (a - 0.02)), y + eave, z - 0.03) }
+    k.sc_use(SC_PAINT, one)
+    for s in [-1.0f32, 1.0] {
+        k.prism([v2(x, y + peak + 0.055), v2(x, y + peak), v2(x + s * (a + 0.06), y + eave - 0.055), v2(x + s * (a + 0.06), y + eave)], z - 0.36, z + 0.05)
+        k.sc_use(SC_WALL, WHITE)
+        for i in 0..5 { let t = (f(i) + 0.5) / 5.0; k.prism(ring2(x + s * (a + 0.05) * t, mix(y + peak - 0.012, y + eave - 0.062, t), 0.034, 10), z + 0.050, z + 0.060) }
+        k.sc_use(SC_PAINT, one)
+    }
+    k.sc_use(GOLD, 0)
+    k.ball(v3(x, y + peak + 0.085, z), v3(0.026, 0.030, 0.026), 8)
+    if open_ < 0.2 {
+        for s in [-1.0f32, 1.0] {
+            k.sc_use(FLESH, if one == CORAL { HONEY } else { PEACH })
+            k.tube([v3(x + s * 0.052, y + 0.34, z - 0.13), v3(x + s * 0.054, y + 0.05, z - 0.12)], [0.034, 0.026], 9)
+            k.ball(v3(x + s * 0.060, y + 0.026, z - 0.085), v3(0.030, 0.024, 0.058), 9)
+            if one == YELLOW { k.sc_use(FABRIC, CORAL); k.tube([v3(x + s * 0.054 + 0.050 * cos(f(i) / 12.0 * TAU), y + 0.060 + 0.012 * sin(f(i) * 1.7), z - 0.12 + 0.046 * sin(f(i) / 12.0 * TAU)) for i in 0..13], [0.022], 7) }
+        }
+    }
+    let m = w * 5.0 / 18.0
+    k.sc_use(IRON, 0)
+    k.rod(v3(x - m, y + 0.84, z + 0.012), v3(x + m, y + 0.84, z + 0.012), 0.0135, 6)
+    k.curtain(x - m, x - m + (2.0 * m) * (1.0 - open_), y + 0.17, y + 0.84, z + 0.018, SC_PAINT, cloth_, 0.0)
+}
+
+fn Kit.sc_whale(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    let back = k.put(shift(x, y, z).then(scale(s, s, 1.0)))
+    let skin = k.tiling(.Tiles, 0.062, 0.062, TEAL, SKYBLUE, 0, 0)
+    let _ = k.sc_ground(skin, v3(0.22, 0.58, 0.70))
+    let pale = k.tiling(.Tiles, 0.062, 0.062, WHITE, IVORY, 0, 0)
+    for q in [skin, pale] { let _ = k.sc_soft(q, 0.5, 0.20, 13.0); let i = (q - k.first).to_u64(); k.own[i] = Look { lined: false, glow: 0.3, ..k.own[i] } }
+    let points: [V2; 20] = [v2(-0.500, 0.060), v2(-0.480, 0.150), v2(-0.400, 0.215), v2(-0.270, 0.235), v2(-0.100, 0.215), v2(0.080, 0.150), v2(0.240, 0.085), v2(0.345, 0.095), v2(0.405, 0.165), v2(0.375, 0.270), v2(0.455, 0.225), v2(0.560, 0.285), v2(0.505, 0.175), v2(0.445, 0.085), v2(0.350, 0.010), v2(0.200, -0.050), v2(0.000, -0.085), v2(-0.220, -0.095), v2(-0.390, -0.070), v2(-0.480, -0.010)]
+    let line = curve([v3(q.x, q.y, 0.0) for q in points], 4)
+    k.sc_use(skin, 0)
+    let shape: Vec<V2> = [v2(line[line.len() - 1 - i].x, line[line.len() - 1 - i].y) for i in 0..line.len()]
+    k.prism(shape, 0.0, 0.008)
+    k.sc_use(pale, 0)
+    let under = curve([v3(-0.492, 0.015, 0.0), v3(-0.40, 0.020, 0.0), v3(-0.22, -0.018, 0.0), v3(0.00, -0.032, 0.0), v3(0.16, -0.048, 0.0), v3(0.00, -0.079, 0.0), v3(-0.22, -0.089, 0.0), v3(-0.385, -0.064, 0.0), v3(-0.470, -0.012, 0.0)], 4)
+    k.prism([v2(under[under.len() - 1 - i].x, under[under.len() - 1 - i].y) for i in 0..under.len()], 0.008, 0.013)
+    for i in 0..5 { let u = f(i) / 5.0; k.touch(curve([v3(-0.44 + 0.05 * u, -0.012 - 0.050 * u, 0.017), v3(-0.25, 0.000 - 0.075 * u, 0.017), v3(-0.02 + 0.03 * u, -0.030 - 0.045 * u, 0.017)], 4), 1.2, 9, 1, 0.7) }
+    k.sc_use(PAINTED, NAVY)
+    k.prism(ring2(-0.375, 0.085, 0.018, 12), 0.008, 0.016)
+    k.touch([v3(-0.380, 0.092, 0.019), v3(-0.377, 0.093, 0.019)], 2.6, 1, 1, 1.0)
+    k.touch(curve([v3(-0.489, 0.040, 0.017), v3(-0.445, 0.046, 0.017), v3(-0.415, 0.070, 0.017)], 4), 2.0, 9, 2, 1.0)
+    k.sc_use(skin, 0)
+    k.prism([v2(-0.13, -0.045), v2(-0.04, -0.165), v2(0.03, -0.170), v2(-0.02, -0.040)], 0.013, 0.019)
+    k.sc_use(SC_WALL, WHITE)
+    for m in [-1.0f32, 1.0] { for i in 0..5 { let u = f(i + 1) / 5.0; let a = v2(-0.285 + m * 0.135 * u, 0.250 + 0.150 * sin(u * PI * 0.86)); k.prism(ring2(a.x, a.y, 0.019 + 0.006 * u, 10), 0.0, 0.010) } }
+    k.at = back
+}
+
+fn Kit.sc_fires(mut k: Kit) -> (u32, u32, u32) {
+    let embers = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.90, wash: v3(0.80, 0.27, 0.13), pitch: 12.0, ink: 7, edge: 7, line: 0.6, most: 0.06, lined: false })
+    let flame = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.05, wash: v3(1.0, 0.56, 0.15), pitch: 12.0, ink: 7, edge: 7, line: 0.25, most: 0.04, lined: false })
+    let heart = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(1.0, 0.86, 0.38), pitch: 12.0, ink: 7, edge: 7, line: 0.15, most: 0.04, lined: false })
+    (embers, flame, heart)
+}
+
+fn sc_flame(x: f32, y: f32, w: f32, h: f32, lean: f32) -> Vec<V2> {
+    let side: Vec<V3> = curve([v3(0.45, 0.0, 0.0), v3(0.93, 0.16, 0.0), v3(0.86, 0.42, 0.0), v3(0.40, 0.70, 0.0), v3(0.0, 1.0, 0.0)], 4)
+    let out: Vec<V2> = [v2(x + q.x * w + lean * q.y, y + q.y * h) for q in side]
+    for i in 1..side.len() { let q = side[side.len() - 1 - i]; out.push(v2(x - q.x * w + lean * q.y, y + q.y * h)) }
+    out
+}
+
+fn Kit.sc_boiler(mut k: Kit) {
+    let x0 = -SC_POOL_X
+    let x1 = SC_EDGE - 0.12
+    let y0 = SC_POOL
+    let y1 = SC_RIM - 0.12
+    let deep: f32 = 1.55
+    let warm = k.stuff(Look { lay: .Ashlar, w: 0.235, h: 0.095, bevel: 0.008, pale: 1.0, mixed: 0.14, motley: 0.5, rough: 0.02, wash: v3(0.36, 0.42, 0.56), pitch: 12.0, ink: 8, line: 0.7, most: 0.40, lined: false })
+    k.sc_use(warm, 0)
+    k.box(x0, y0, -deep - 0.06, x1, y1, -deep)
+    k.box(x0 - 0.06, y0, -deep, x0, y1, -0.021)
+    k.box(x1, y0, -deep, x1 + 0.02, y1, -0.021)
+    k.sc_use(SC_DECKING, 0)
+    k.box(x0, y0 - 0.05, -deep, x1, y0 + 0.012, -0.021)
+    k.sc_use(SC_WALL, 0)
+    k.box(x0, y1, -deep, x1 + 0.02, y1 + 0.02, -0.021)
+    let b = k.put(shift(-4.12, y0 + 0.012, -0.92))
+    let copper = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.92, 0.55, 0.32), pitch: 10.0, ink: 7, edge: 7, line: 0.85, most: 0.20, shine: 0.4 })
+    k.sc_use(copper, 0)
+    k.lathe([v2(0.0, 0.12), v2(0.24, 0.12), v2(0.335, 0.24), v2(0.360, 0.42), v2(0.340, 0.62), v2(0.265, 0.82), v2(0.165, 0.95), v2(0.105, 1.02), v2(0.100, 1.10)], 30)
+    k.rod(v3(0.0, 1.08, 0.0), v3(0.0, 1.70, 0.0), 0.088, 14)
+    k.sc_use(GOLD, 0)
+    for q in [(0.345f32, 0.265f32), (0.348, 0.60), (0.176, 0.93)] { k.turned(0.0, q.1, 0.0, [v2(q.0 - 0.02, 0.0), v2(q.0 + 0.018, 0.006), v2(q.0 + 0.018, 0.034), v2(q.0 - 0.02, 0.040)], 30) }
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.52; k.tube(curve([v3(cos(a) * 0.20, 0.16, sin(a) * 0.20), v3(cos(a) * 0.30, 0.10, sin(a) * 0.30), v3(cos(a) * 0.30, 0.02, sin(a) * 0.30)], 4), [0.036, 0.030, 0.028], 8) }
+    let (embers, flame, heart) = k.sc_fires()
+    k.sc_use(embers, 0)
+    k.prism(ring2(0.0, 0.425, 0.144, 28), 0.335, 0.360)
+    k.sc_use(flame, 0)
+    for q in [(-0.070f32, 0.034f32, 0.105f32, -0.012f32), (0.072, 0.034, 0.095, 0.012), (0.0, 0.066, 0.205, 0.016)] { k.prism(sc_flame(q.0, 0.316 + abs(q.0) * 0.35, q.1, q.2, q.3), 0.360, 0.366 + 0.004 * q.1 * 20.0) }
+    k.sc_use(heart, 0)
+    k.prism(sc_flame(0.0, 0.322, 0.036, 0.112, 0.006), 0.372, 0.377)
+    k.sc_use(GOLD, 0)
+    k.tube([v3(0.156 * cos(f(i) / 26.0 * TAU), 0.425 + 0.156 * sin(f(i) / 26.0 * TAU), 0.352) for i in 0..27], [0.026], 8)
+    k.ball(v3(0.186, 0.425, 0.356), v3(0.022, 0.030, 0.020), 10)
+    k.sc_use(CHINA, WHITE)
+    k.prism(ring2(0.0, 0.735, 0.062, 20), 0.27, 0.330)
+    k.sc_use(GOLD, 0)
+    k.tube([v3(0.064 * cos(f(i) / 20.0 * TAU), 0.735 + 0.064 * sin(f(i) / 20.0 * TAU), 0.328) for i in 0..21], [0.013], 7)
+    k.touch([v3(-0.006, 0.725, 0.336), v3(0.030, 0.765, 0.336)], 2.6, 2, 2, 1.0)
+    for i in 0..5 { let a = mix(3.5, -0.35, f(i) / 4.0); k.touch([v3(0.040 * cos(a), 0.735 + 0.040 * sin(a), 0.335), v3(0.051 * cos(a), 0.735 + 0.051 * sin(a), 0.335)], 1.3, 0, 1, 1.0) }
+    k.at = b
+    for i in 0..2 {
+        k.sc_use(SC_PAINT, [CORAL, TEAL][i])
+        let y = y0 + [0.98f32, 0.30][i]
+        let z: f32 = -1.30
+        k.tube(curve([v3(-4.02, y, -1.0), v3(-3.80, y, z), v3(-3.60, y, z), v3(x1 + 0.01, y, z)], 5), [0.046], 10)
+        k.sc_use(GOLD, 0)
+        k.rod(v3(-3.62, y, z), v3(-3.56, y, z), 0.064, 12)
+        k.rod(v3(-3.59, y, z), v3(-3.59, y + 0.12, z), 0.0145, 6)
+        k.tube([v3(-3.59 + 0.055 * cos(f(j) / 14.0 * TAU), y + 0.125, z + 0.055 * sin(f(j) / 14.0 * TAU)) for j in 0..15], [0.014], 6)
+    }
+    let h = k.put(shift(-4.52, y0 + 0.012, -0.46))
+    k.sc_use(WICKER, 0)
+    k.hamper(0.0, 0.0, 0.0, 0.125, 0.15, false)
+    for i in 0..5 { k.sc_use(SC_OAK, [NUT, HONEY, NUT, HONEY, NUT][i]); let a = -0.10 + 0.05 * f(i); k.rod(v3(a, 0.09, 0.02 * f(i % 2)), v3(a * 1.5, 0.29 + 0.02 * f(i % 3), 0.03 - 0.03 * f(i % 2)), 0.027, 9); k.sc_use(PAINTED, BUTTER); k.ball(v3(a * 1.5, 0.29 + 0.02 * f(i % 3), 0.03 - 0.03 * f(i % 2)), v3(0.023, 0.010, 0.023), 8) }
+    k.at = h
+    k.rag_rug(-3.80, y0 + 0.014, -0.40, 0.29, 0.20, [TEAL, CREAM, YELLOW, CREAM])
+    k.lamp(v3(-4.0, y0 + 0.46, -0.30), 2.2, 0.12, 2.6, v3(1.0, 0.62, 0.30))
+    k.lamp(v3(-3.85, y0 + 1.15, -0.25), 2.0, 0.30, 2.6, v3(1.0, 0.92, 0.80))
+}
+
+fn Kit.sc_pool(mut k: Kit) {
+    let aqua: [u32; 4] = [k.sc_glow(v3(0.73, 0.95, 0.92)), k.sc_glow(v3(0.58, 0.88, 0.875)), k.sc_glow(v3(0.455, 0.80, 0.82)), k.sc_glow(v3(0.36, 0.715, 0.765))]
+    let pale = k.sc_glow(v3(0.86, 0.985, 0.965))
+    let tile = k.tiling(.Subway, 0.30, 0.15, DUCK, DUCK, 0, 0)
+    let _ = k.sc_ground(tile, v3(0.61, 0.88, 0.875))
+    let _ = k.sc_soft(tile, 0.45, 0.42, 13.0)
+    let deck = k.tiling(.Tiles, 0.24, 0.24, IVORY, MINT, 0, 0)
+    let _ = k.sc_soft(deck, 0.45, 0.30, 13.0)
+    let edge = k.tiling(.Tiles, 0.085, 0.085, IVORY, DUCK, 0, 0)
+    let _ = k.sc_ground(edge, v3(0.97, 0.965, 0.91))
+    let _ = k.sc_soft(edge, 0.5, 0.26, 13.0)
+    for q in [tile, deck, edge] { let i = (q - k.first).to_u64(); k.own[i] = Look { lined: false, ..k.own[i] } }
+    let mosaic = k.stuff(Look { lay: .Tiles, w: 0.075, h: 0.075, bevel: 0.006, pale: 1.0, mixed: 0.10, motley: 0.5, rough: 0.0, glow: 0.8, wash: v3(1.0, 1.0, 1.0), pitch: 12.0, ink: 9, edge: 9, line: 0.5, lined: false })
+    let cut = k.tiling(.Tiles, 0.085, 0.085, IVORY, DUCK, 0, 0)
+    let _ = k.sc_ground(cut, v3(0.93, 0.945, 0.895))
+    { let i = (cut - k.first).to_u64(); k.own[i] = Look { lined: false, glow: 0.8, line: 0.4, ..k.own[i] } }
+    let deep_ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.30, 0.66, 0.72), pitch: 12.0, ink: 9, edge: 9, line: 0.6, most: 0.30, lined: false })
+    let back = -SC_DEEP
+    k.sc_use(edge, 0)
+    k.plate([v2(-4.96, SC_POOL - 0.14), v2(4.96, SC_POOL - 0.14), v2(4.96, SC_POOL_TOP + 0.14), v2(-4.96, SC_POOL_TOP + 0.14)], [sc_opening(-SC_POOL_X, SC_POOL, SC_POOL_X, SC_POOL_TOP, 0.55)], -0.02, 0.07)
+    k.sc_use(SC_STONE, 0)
+    k.sweep([v3(q.x, q.y, 0.07) for q in sc_opening(-SC_POOL_X, SC_POOL, SC_POOL_X, SC_POOL_TOP, 0.55)], [v2(-0.050, 0.0), v2(-0.050, 0.022), v2(-0.012, 0.034), v2(0.010, 0.014), v2(0.010, -0.09)], v3(0.0, 0.0, 1.0), true)
+
+    k.sc_use(tile, 0)
+    k.box(-SC_POOL_X - 0.06, SC_RIM - 0.2, back - 0.06, SC_POOL_X + 0.06, SC_POOL_TOP + 0.02, back)
+    k.box(-SC_POOL_X - 0.06, SC_RIM - 0.098, back, -SC_POOL_X, SC_POOL_TOP + 0.02, -0.021)
+    k.box(SC_POOL_X, SC_WATER - 0.4, back, SC_POOL_X + 0.06, SC_POOL_TOP + 0.02, -0.021)
+    k.ceiling(-SC_POOL_X, SC_POOL_X, SC_POOL_TOP + 0.02, SC_DEEP, WALL, IVORY)
+    for s in [-1.0f32, 1.0] {
+        k.sc_use(deep_, 0)
+        k.box(min(s * SC_POOL_X, s * (SC_POOL_X - 0.006)), -1.965, back, max(s * SC_POOL_X, s * (SC_POOL_X - 0.006)), -1.735, -0.022)
+        k.sc_use(SC_WALL, WHITE)
+        let b = k.put(shift(s * (SC_POOL_X - 0.012), 0.0, if s < 0.0 { 0.0 } else { back }).then(turn_y(-s * PI * 0.5)))
+        k.sc_waves(0.0, SC_DEEP, -1.965, 0.20, 0.0, 13, WHITE, WHITE)
+        k.at = b
+        k.sc_use(SC_EGG, 0)
+        k.box(min(s * SC_POOL_X, s * (SC_POOL_X - 0.020)), -2.010, back, max(s * SC_POOL_X, s * (SC_POOL_X - 0.020)), -1.965, -0.022)
+    }
+    k.sc_use(deep_, 0)
+    k.box(-SC_POOL_X, -1.965, back, SC_POOL_X, -1.735, back + 0.006)
+    k.sc_use(SC_WALL, WHITE)
+    k.sc_waves(-SC_POOL_X, SC_POOL_X, -1.965, 0.20, back + 0.012, 36, WHITE, WHITE)
+    k.sc_use(SC_EGG, 0)
+    k.box(-SC_POOL_X, -2.010, back, SC_POOL_X, -1.965, back + 0.020)
+    k.sc_whale(-0.72, -2.62, back + 0.004, 1.90)
+
+    k.sc_use(deck, 0)
+    k.box(-SC_POOL_X, SC_RIM - 0.10, back, SC_EDGE, SC_RIM, -0.021)
+    k.box(SC_EDGE, SC_RIM - 0.10, back, SC_POOL_X, SC_RIM, SC_BASIN - 0.10)
+    k.sc_use(SC_STONE, 0)
+    k.box(SC_EDGE - 0.12, SC_RIM - 0.075, SC_BASIN - 0.12, SC_EDGE + 0.045, SC_RIM + 0.012, -0.030)
+    k.box(SC_EDGE + 0.045, SC_RIM - 0.075, SC_BASIN - 0.13, SC_POOL_X, SC_RIM + 0.012, SC_BASIN + 0.045)
+    k.box(SC_EDGE - 0.12, SC_POOL, SC_BASIN, SC_EDGE - 0.002, SC_RIM - 0.075, -0.030)
+    k.sc_use(cut, 0)
+    k.box(-SC_POOL_X, SC_RIM - 0.120, -0.029, SC_EDGE, SC_RIM - 0.002, -0.016)
+    k.box(SC_EDGE - 0.12, SC_POOL, -0.029, SC_EDGE - 0.002, SC_RIM - 0.121, -0.014)
+    k.box(SC_EDGE - 0.12, SC_RIM - 0.120, -0.029, SC_EDGE + 0.045, SC_RIM + 0.014, -0.012)
+    k.sc_boiler()
+    k.sc_use(SC_EGG, 0)
+    k.taper(-3.70, SC_RIM, -1.52, 0.44, 0.30, 0.155, 0.36, 0.26)
+
+    k.dye = 0
+    for b in 0..4 {
+        k.look = aqua[b]
+        k.sheet(3, 60, { u, v => let x = mix(SC_EDGE, SC_POOL_X, v); v3(x, mix(sc_shade(x, b), sc_shade(x, b + 1), u), SC_BASIN) })
+        k.look = aqua[umin(b + 1, 3)]
+        k.sheet(16, 3, { u, v => let z = mix(SC_BASIN, 0.0, u); v3(SC_EDGE, mix(sc_shade(SC_EDGE + (SC_BASIN - z) * 0.7, b + 1), sc_shade(SC_EDGE + (SC_BASIN - z) * 0.7, b), v), z) })
+    }
+    k.look = aqua[2]
+    k.flat([v3(SC_EDGE, SC_POOL, 0.0), v3(SC_POOL_X, SC_POOL, 0.0), v3(SC_POOL_X, SC_POOL, SC_BASIN), v3(SC_EDGE, SC_POOL, SC_BASIN)])
+    for i in 1..27 { let x = SC_EDGE + 0.30 * f(i); if x > SC_POOL_X { break }; k.touch([v3(x, SC_WATER - 0.02, SC_BASIN + 0.004), v3(x, SC_POOL, SC_BASIN + 0.004)], 1.0, 14, 2, 0.75) }
+    for i in 1..5 { let y = SC_WATER - 0.30 * f(i); k.touch([v3(SC_EDGE, y, SC_BASIN + 0.004), v3(SC_POOL_X, y, SC_BASIN + 0.004)], 1.0, 14, 2, 0.75) }
+    for j in 0..6 { for i in 0..14 {
+        let a = sc_web(i, j)
+        let b = sc_web(i + 1, j)
+        if b.x > 2.50 { continue }
+        if j > 0 { k.touch(curve([a, a.lerp(b, 0.5).add(v3(0.0, 0.0, 0.07)), b], 4), 2.4, 14, 2, 0.85) }
+        if j < 5 { let c = sc_web(if j % 2 == 1 { i + 1 } else { i }, j + 1); if c.x < 2.50 { k.touch(curve([a, a.lerp(c, 0.5).add(v3(0.05, 0.0, 0.0)), c], 4), 2.2, 14, 2, 0.8) } }
+    } }
+
+    for i in 0..5 {
+        let x = [-2.55f32, -1.20, 0.15, 1.50, 2.85][i]
+        let y: f32 = -3.98
+        k.look = aqua[1]
+        k.prism(ring2(x, y, 0.34, 30), SC_BASIN + 0.001, SC_BASIN + 0.006)
+        k.look = aqua[0]
+        k.prism(ring2(x, y, 0.235, 28), SC_BASIN + 0.006, SC_BASIN + 0.011)
+        k.look = SC_LIT
+        k.prism(ring2(x, y, 0.115, 26), SC_BASIN + 0.011, SC_BASIN + 0.020)
+        k.sc_use(SC_WALL, WHITE)
+        k.sweep([v3(q.x, q.y, SC_BASIN + 0.012) for q in ring2(x, y, 0.115, 26)], [v2(-0.034, 0.0), v2(-0.030, 0.024), v2(-0.006, 0.024), v2(0.004, 0.0)], v3(0.0, 0.0, 1.0), true)
+        k.dye = 0
+        k.lamp(v3(x, y, SC_BASIN + 0.35), 1.2, 0.30, 3.0, v3(0.95, 1.0, 0.86))
+    }
+
+    let tread = k.sc_glow(v3(0.88, 0.985, 0.955))
+    let riser = k.sc_glow(v3(0.40, 0.75, 0.78))
+    let face = k.sc_glow(v3(0.66, 0.915, 0.90))
+    let sx = [3.46f32, 2.96, 2.70, 2.44]
+    let sy = [SC_STEP, SC_STEP - 0.34, SC_STEP - 0.67, SC_STEP - 1.00]
+    let z1: f32 = -0.14
+    for i in 0..4 {
+        let x1 = if i == 0 { SC_POOL_X } else { sx[i - 1] }
+        let low = if i == 3 { SC_POOL } else { sy[i + 1] }
+        k.look = tread
+        k.flat([v3(sx[i], sy[i], z1), v3(x1, sy[i], z1), v3(x1, sy[i], SC_BASIN), v3(sx[i], sy[i], SC_BASIN)])
+        k.look = riser
+        k.flat([v3(sx[i], low, SC_BASIN), v3(sx[i], low, z1), v3(sx[i], sy[i], z1), v3(sx[i], sy[i], SC_BASIN)])
+        k.look = face
+        k.flat([v3(sx[i], SC_POOL, z1), v3(x1, SC_POOL, z1), v3(x1, sy[i], z1), v3(sx[i], sy[i], z1)])
+        k.touch([v3(sx[i] + 0.02, sy[i] - 0.030, z1 + 0.004), v3(x1, sy[i] - 0.030, z1 + 0.004)], 2.6, 1, 0, 0.9)
+    }
+    for i in 0..4 { let y = SC_POOL + 0.30 * f(i) + 0.02; k.touch([v3(sx[umin(3 - i, 3)] + 0.03, y, z1 + 0.004), v3(SC_POOL_X, y, z1 + 0.004)], 1.0, 14, 2, 0.75) }
+    for q in [(3.42f32, -4.02f32, 0.40f32, 0u64), (4.02, -3.48, 0.30, 1), (4.14, -4.18, 0.50, 0), (3.70, -3.72, 0.26, 2), (3.16, -4.34, 0.30, 1), (4.36, -3.80, 0.26, 2), (3.62, -4.40, 0.28, 2)] {
+        let b = k.put(shift(q.0, q.1, z1).then(scale(q.2, q.2, 1.0)))
+        k.sc_use(mosaic, [CORAL, YELLOW, WHITE][q.3])
+        k.prism([v2(0.30 * cos(f(i) / 20.0 * TAU), 0.17 * sin(f(i) / 20.0 * TAU) * (1.0 - 0.25 * cos(f(i) / 20.0 * TAU))) for i in 0..20], 0.0, 0.008)
+        k.prism([v2(0.24, 0.0), v2(0.50, -0.17), v2(0.45, 0.0), v2(0.50, 0.17)], 0.0, 0.008)
+        k.sc_use(PAINTED, NAVY)
+        k.prism(ring2(-0.17, 0.045, 0.030, 10), 0.008, 0.012)
+        for i in 0..3 { let x = -0.05 + 0.10 * f(i); k.touch(curve([v3(x, 0.11, 0.013), v3(x + 0.035, 0.0, 0.013), v3(x, -0.11, 0.013)], 4), 1.6, if q.3 == 2 { 9 } else { 1 }, 1, 0.9) }
+        k.at = b
+    }
+
+    k.sc_use(pale, 0)
+    k.flat([v3(SC_EDGE + 0.045, SC_WATER, -0.004), v3(SC_POOL_X, SC_WATER, -0.004), v3(SC_POOL_X, SC_WATER, SC_BASIN), v3(SC_EDGE + 0.045, SC_WATER, SC_BASIN)])
+    let d = dice(77)
+    for i in 0..64 {
+        let z = SC_BASIN * power(d.roll(), 1.2) - 0.03
+        let x = d.span(SC_EDGE + 0.25, SC_POOL_X - 0.25)
+        let w = d.span(0.10, 0.26)
+        k.touch(curve([v3(x - w, SC_WATER + 0.004, z), v3(x - w * 0.3, SC_WATER + 0.004, z + 0.045), v3(x + w * 0.3, SC_WATER + 0.004, z - 0.035), v3(x + w, SC_WATER + 0.004, z + 0.015)], 4), if i % 3 == 0 { 1.3 } else { 2.2 }, if i % 3 == 0 { 9 } else { 14 }, 3, 0.8)
+    }
+    k.sc_use(SC_WALL, WHITE)
+    k.sheet(120, 1, { u, v => let x = mix(SC_EDGE, SC_POOL_X, u); v3(x, SC_WATER + 0.010 - (1.0 - v) * (0.016 + 0.018 * abs(sin(x * 5.2 + sin(x * 1.9)))), -0.003) })
+    for q in [(-1.95f32, -0.62f32, 0u64, 0.0f32), (-0.92, -0.30, 1, 0.0), (0.62, -0.78, 2, 0.0), (1.52, -0.36, 0, 0.0), (1.95, -1.10, 1, 0.0), (-2.62, -1.20, 2, 0.0)] {
+        k.sc_use(SC_PAINT, [CORAL, YELLOW, WHITE][q.2])
+        k.tube([v3(q.0 + 0.085 * cos(f(i) / 18.0 * TAU), SC_POOL + 0.026, q.1 + 0.085 * sin(f(i) / 18.0 * TAU)) for i in 0..19], [0.024], 8)
+    }
+
+    k.sc_hut(1.52, -2.98, 0.70, CORAL, YELLOW, 0.05)
+    k.sc_hut(2.32, -2.98, 0.70, YELLOW, SKYBLUE, 0.0)
+    k.sc_hut(3.12, -2.98, 0.70, SKYBLUE, CORAL, 0.35)
+    let y = SC_RIM
+    k.sc_satchel(0.66, y, -3.12, -0.10, CORAL)
+    for q in [(0.98f32, 0.000f32, WHITE), (0.98, 0.052, SKYBLUE), (0.98, 0.104, YELLOW)] { k.sc_use(SC_PAINT, q.2); k.tube([v3(q.0 - 0.12, y + q.1 + 0.030, -3.02), v3(q.0 + 0.12, y + q.1 + 0.030, -3.02)], [0.028], 9); k.box(q.0 - 0.12, y + q.1 + 0.001, -3.14, q.0 + 0.12, y + q.1 + 0.050, -3.02) }
+    for q in [(-1.60f32, 0.25f32, TEAL), (-1.49, -0.1, TEAL), (-0.42, 0.1, CORAL), (-0.31, -0.2, CORAL), (0.10, 0.5, YELLOW), (0.22, 0.2, YELLOW)] { let b = k.put(shift(q.0, y + 0.004, -2.90).then(turn_y(q.1))); k.sc_use(SC_PAINT, q.2); k.ball(v3(0.0, 0.022, 0.0), v3(0.038, 0.022, 0.082), 9); k.at = b }
+    let ring = k.put(shift(SC_POOL_X - 0.030, SC_RIM + 0.50, -0.64).then(turn_y(-PI * 0.5)))
+    for i in 0..8 { k.sc_use(SC_PAINT, if i % 2 == 0 { CORAL } else { WHITE }); k.tube([v3(0.185 * cos((f(i) + f(j) / 5.0) / 8.0 * TAU), 0.185 * sin((f(i) + f(j) / 5.0) / 8.0 * TAU), 0.02) for j in 0..6], [0.056], 10) }
+    k.at = ring
+
+    for x in [-3.3f32, -1.1, 1.1, 3.3] {
+        k.sc_use(GOLD, 0)
+        k.turned(x, SC_POOL_TOP - 0.03, -1.70, [v2(0.0, 0.0), v2(0.055, 0.0), v2(0.065, 0.05)], 14)
+        k.sc_use(SC_LIT, 0)
+        k.ball(v3(x, SC_POOL_TOP - 0.115, -1.70), v3(0.098, 0.090, 0.098), 18)
+    }
+    for x in [-3.6f32, -1.6, 0.6, 2.4, 4.0] { k.lamp(v3(x, -1.86, -1.40), 3.0, 0.5, 5.5, v3(0.97, 1.0, 0.985)) }
+    for x in [-3.6f32, -1.2, 1.2, 3.6] { k.lamp(v3(x, -2.45, 0.75), 2.6, 0.5, 4.5, v3(1.0, 1.0, 0.97)) }
+    for x in [-2.4f32, -0.8, 0.8, 2.6] { k.lamp(v3(x, -3.75, 0.55), 2.6, 0.6, 4.0, v3(1.0, 1.0, 0.97)) }
+}
+const SC_KICK: u32 = 0
+const SC_DIVE: u32 = 3
+const SC_TRY: u32 = 4
+const SC_FLOAT: u32 = 5
+const SC_LEAP: u32 = 6
+const SC_COACH: u32 = 7
+
+fn sc_small(n: u32, tall: f32, style: Hair, hair: u32, skin: u32) -> (Body, Wear) {
+    let g = girl(n, CORAL, WHITE)
+    (Body { tall, ..g.0 }, Wear { style, hair, skin, ..g.1 })
+}
+
+fn sc_pool_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let first = s.dress(sc_small(1, 1.00, .Bald, CHESTNUT, PEACH))
+    assert first == SC_KICK
+    let _ = s.dress(sc_small(2, 0.96, .Bald, RAVEN, BRONZE))
+    let _ = s.dress(sc_small(3, 1.02, .Bald, BLOND, FAIR))
+    let _ = s.dress(sc_small(4, 1.10, .Tousled, RUST, FAIR))
+    let _ = s.dress(sc_small(5, 1.04, .Bald, UMBER, HONEY))
+    let _ = s.dress(sc_small(6, 0.90, .Twins, AUBURN, PEACH))
+    let _ = s.dress(sc_small(7, 1.00, .Bald, RAVEN, EBONY))
+    let c = maid(4, CORAL, WHITE, 0)
+    let _ = s.dress((Body { tall: 1.46, girth: 1.12, ..c.0 }, Wear { style: .Bun, hair: SILVER, skin: PEACH, ..c.1 }))
+    s.part(0, v3(-1.2, SC_WATER, -0.45), 12, 2, FINER)
+    s.part(1, v3(-0.9, SC_POOL + 0.3, -0.62), 24, 2, FINER)
+    s.part(2, v3(3.9, SC_STEP, -0.52), 24, 2, FINER)
+    s.part(3, v3(2.98, SC_STEP - 0.34, -0.62), 12, 4, FINER)
+    s.part(4, v3(1.35, SC_WATER, -1.30), 12, 4, FINER)
+    s.part(5, v3(-2.45, SC_RIM + 0.2, -1.52), 16, 2, FINER)
+    s.part(6, v3(-3.9, SC_RIM, -0.50), 12, 4, FINER)
+    s.part(7, v3(-3.8, SC_POOL, -0.40), 12, 4, FINER)
+}
+
+fn Kit.sc_train(mut k: Kit, t: f32, stage: Stage) {
+    let wet = k.sc_wets()
+    for i in 0..3 {
+        let who = stage.folk[(SC_KICK + i.to_u32()).to_u64()]
+        let big = who.body.tall / TALL
+        let a = (t * 2.0 + f(i) * 0.31) * TAU
+        let u = (t + f(i) * 0.33) * TAU
+        let x = [-0.42f32, -1.66, -2.86][i]
+        let place = shift(x, SC_WATER - 0.275 + 0.014 * sin(u), -0.27).then(turn_z(0.40 + 0.03 * sin(u))).then(sc_prone())
+        let from = k.tris.len()
+        let m = place.then(scale(big, big, big))
+        let o = v3(x + 0.715, SC_WATER + 0.026 + 0.010 * sin(u), -0.27)
+        let l = m.back(o.add(v3(0.0, 0.0, -0.062)))
+        let r = m.back(o.add(v3(0.0, 0.0, 0.062)))
+        let ahead = v3(0.0, 0.92, 0.39)
+        let p = Pose {
+            chest: v3(0.0, -0.24, 0.05 * sin(u)), head: v3(0.0, -0.74, 0.0), face: [Face.Glad, Face.Wow, Face.Laugh][i],
+            foot_l: v3(0.055, 0.045, -0.02 + 0.115 * sin(a)), foot_r: v3(-0.055, 0.045, -0.02 - 0.115 * sin(a)), tip: v2(-1.05, -1.05), out_: v2(0.05, 0.05), knees: v3(0.05, 0.0, 1.0), beat: t * TAU + f(i) * 2.0,
+        }.arms(arm_so(l.x, l.y, l.z, ahead, v3(0.0, -0.39, 0.92), 2), arm_so(r.x, r.y, r.z, ahead, v3(0.0, -0.39, 0.92), 2))
+        let suit = [ScSuit { one: CORAL, two: WHITE, cap: YELLOW, cork: true }, ScSuit { one: YELLOW, two: WHITE, cap: TEAL, cork: true }, ScSuit { one: TEAL, two: WHITE, cap: WHITE, cork: true }][i]
+        let _ = k.sc_bather(who, p, place, suit, -0.62)
+        let b = k.put(shift(o.x + 0.10, o.y + 0.004, o.z).then(turn_z(0.05 * sin(u))).then(turn_x(-PI * 0.5)))
+        k.sc_use(PAINTED, [NAVY, CORAL, YELLOW][i])
+        k.prism([v2(0.13, -0.115), v2(0.19, -0.080), v2(0.215, 0.0), v2(0.19, 0.080), v2(0.13, 0.115), v2(-0.13, 0.115), v2(-0.13, -0.115)], -0.024, 0.008)
+        k.at = b
+        k.sc_dip(from, wet, SC_WATER - 0.012)
+        let e = place.then(scale(big, big, big)).point(v3(0.0, 0.03, 0.02))
+        for j in 0..4 {
+            let q = (f(j) + t * 2.0 + 0.3 * f(i)) / 4.0
+            q = q - std.f32.floor(q)
+            let c = v3(e.x - 0.03 - 0.16 * q, SC_WATER + 0.02 + 0.15 * sin(q * PI) * (0.6 + 0.4 * unit(hash((j * 7 + i).to_u32()))), e.z + 0.05 * sway(hash((j * 11 + i).to_u32())) + 0.06)
+            k.sc_use(PAINTED, WHITE)
+            k.ball(c, v3(0.016, 0.019, 0.016), 7)
+        }
+        k.sc_bubbles(v3(e.x - 0.06, SC_WATER - 0.26, e.z + 0.05), 0.24, 4, 0.020, t, f(i))
+    }
+}
+
+fn Kit.sc_diver(mut k: Kit, t: f32, stage: Stage) {
+    let wet = k.sc_wets()
+    let who = stage.folk[SC_DIVE.to_u64()]
+    let u = t * TAU
+    let big = who.body.tall / TALL
+    let grab = between_(t, 0.30, 0.78, 0.14)
+    let place = shift(-1.62 + 0.03 * sin(u), SC_POOL + 0.86 + 0.02 * sin(u + 1.0), -0.62).then(turn_z(-0.62 - 0.05 * sin(u))).then(sc_prone())
+    let a = u * 2.0
+    let from = k.tris.len()
+    let p = Pose {
+        chest: v3(0.0, -0.06, 0.0), head: v3(0.0, -0.62, 0.0), face: .Wow, foot_l: v3(0.10, 0.10, 0.10 * sin(a)), foot_r: v3(-0.10, 0.10, -0.10 * sin(a)), tip: v2(-1.1, -1.1), knees: v3(0.35, 0.0, 1.0), beat: u,
+    }.arms(arm_so(0.115, 1.125, 0.120, v3(-0.2, 1.0, 0.2), v3(-1.0, 0.0, 0.3), if grab > 0.5 { 1 } else { 0 }), arm_so(-0.115, mix(1.045, 1.160, grab), mix(0.085, 0.150, grab), v3(0.2, 1.0, 0.3), v3(1.0, 0.0, 0.3), if grab > 0.5 { 1 } else { 0 }))
+    let q = k.sc_bather(who, p, place, ScSuit { one: CRIMSON, two: WHITE }, -0.55)
+    k.sc_dip(from, wet, SC_WATER)
+    let m = place.then(scale(big, big, big))
+    let h = m.point(grip_at(q, 1))
+    k.sc_use(SC_PAINT, YELLOW)
+    k.tube([v3(h.x + 0.05 + 0.085 * cos(f(i) / 18.0 * TAU), h.y - 0.055 + 0.055 * sin(f(i) / 18.0 * TAU), h.z + 0.03 * sin(f(i) / 18.0 * TAU)) for i in 0..19], [0.022], 8)
+    k.dye = 0
+    let face = m.point(q.head.point(v3(0.0, -0.10, 0.34)))
+    k.sc_bubbles(v3(face.x + 0.10, face.y + 0.02, face.z), SC_WATER - face.y - 0.06, 9, 0.034, t, 0.0)
+}
+
+fn Kit.sc_trier(mut k: Kit, t: f32, stage: Stage) {
+    let wet = k.sc_wets()
+    let who = stage.folk[SC_TRY.to_u64()]
+    let u = t * TAU
+    let big = who.body.tall / TALL
+    let place = shift(3.02 + 0.012 * sin(u), SC_STEP - 0.34, -0.66).then(turn_y(0.50))
+    let from = k.tris.len()
+    let s = sin(u)
+    let p = Pose {
+        hips: v3(0.02 * s, -0.035, 0.0), chest: v3(0.0, -0.16, 0.06 * s), head: v3(0.0, -0.68, 0.05 * s), face: .Glad, foot_l: v3(0.10, ANKLE, 0.03), foot_r: v3(-0.10, ANKLE, -0.02), beat: u,
+    }.arms(arm_so(0.360, 0.865 + 0.05 * s, 0.075, v3(1.0, 0.25, 0.1), v3(0.0, -1.0, 0.2), 2), arm_so(-0.360, 0.865 - 0.05 * s, 0.075, v3(-1.0, 0.25, 0.1), v3(0.0, -1.0, 0.2), 2))
+    let q = k.sc_bather(who, p, place, ScSuit { one: YELLOW, two: TEAL, cap: SKYBLUE, cork: false }, 0.0)
+    k.sc_dip(from, wet, SC_WATER - 0.012)
+    let m = place.then(scale(big, big, big))
+    let nose = m.point(q.head.point(v3(0.006 * s, -0.10, 0.262)))
+    k.sc_use(PAINTED, CORAL)
+    k.ball(nose.add(v3(0.010 * s, 0.062, 0.018)), v3(0.066, 0.066, 0.066), 16)
+    k.touch(curve([nose.add(v3(-0.055 + 0.010 * s, 0.062, 0.050)), nose.add(v3(0.010 * s, 0.050, 0.087)), nose.add(v3(0.068 + 0.010 * s, 0.070, 0.050))], 5), 4.2, 1, 0, 1.0)
+}
+
+fn Kit.sc_floater(mut k: Kit, t: f32, stage: Stage) {
+    let wet = k.sc_wets()
+    let who = stage.folk[SC_FLOAT.to_u64()]
+    let u = t * TAU
+    let s = sin(u)
+    let place = shift(1.30, SC_WATER - 0.385 + 0.018 * s, -1.25).then(turn_y(-0.42 + 0.10 * s)).then(turn_z(0.04 * s))
+    let big = who.body.tall / TALL
+    let a = u * 2.0
+    let from = k.tris.len()
+    let p = Pose {
+        chest: v3(0.0, 0.02, 0.0), head: v3(0.12 * s, -0.10, 0.10 * s), face: .Laugh, foot_l: v3(0.075, 0.12 + 0.05 * sin(a), 0.11 * cos(a)), foot_r: v3(-0.075, 0.12 - 0.05 * sin(a), -0.11 * cos(a)), tip: v2(-0.5, -0.5), knees: v3(0.1, 0.3, 1.0), beat: u,
+    }.arms(arm_so(0.215, 1.060 + 0.05 * s, 0.080, v3(0.35, 1.0, 0.1), v3(0.0, 0.1, 1.0), 0), arm_so(-0.215, 1.060 - 0.05 * s, 0.080, v3(-0.35, 1.0, 0.1), v3(0.0, 0.1, 1.0), 0))
+    let _ = k.sc_bather(who, p, place, ScSuit { one: CORAL, two: YELLOW }, 0.0)
+    let b = k.put(place.then(scale(big, big, big)).then(shift(0.0, 0.655, 0.0)))
+    k.sc_use(PAINTED, YELLOW)
+    k.tube([v3(0.245 * sin(f(i) / 26.0 * TAU), 0.0, 0.245 * cos(f(i) / 26.0 * TAU)) for i in 0..27], [0.105], 14)
+    let h = k.put(shift(0.0, 0.0, 0.03).then(turn_y(0.0)))
+    k.tube(curve([v3(0.0, 0.04, 0.29), v3(0.0, 0.16, 0.335), v3(0.0, 0.26, 0.335)], 4), [0.092, 0.072, 0.066], 12)
+    k.ball(v3(0.0, 0.300, 0.345), v3(0.112, 0.102, 0.110), 18)
+    k.tube(curve([v3(0.0, 0.05, -0.31), v3(0.0, 0.11, -0.38), v3(0.0, 0.18, -0.395)], 4), [0.062, 0.042, 0.012], 9)
+    k.dye = ORANGE
+    k.ball(v3(0.0, 0.278, 0.465), v3(0.056, 0.021, 0.046), 10)
+    k.dye = GRAPHITE
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.060 * m, 0.325, 0.432), v3(0.016, 0.020, 0.012), 8) }
+    k.at = h
+    k.at = b
+    k.sc_dip(from, wet, SC_WATER - 0.012)
+}
+fn sc_plank(x: f32, bend: f32) -> f32 { SC_RIM + 0.215 + bend * power(sat((x + 3.75) / 1.45), 1.7) }
+
+fn Kit.sc_leaper(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[SC_LEAP.to_u64()]
+    let u = t * TAU
+    let shake = sin(u * 4.0)
+    let bend = 0.010 * sin(u * 2.0)
+    let y = SC_RIM + 0.205 + bend
+    let place = shift(-2.44, y + 0.022, -1.52).then(turn_y(0.72))
+    let p = Pose {
+        hips: v3(0.0, -0.075 + 0.006 * shake, -0.020), hip_turn: v3(0.0, 0.10, 0.0), chest: v3(0.0, 0.10, 0.0), head: v3(0.10 * sin(u), 0.30, 0.0), face: .Wow, foot_l: v3(0.052, ANKLE, 0.02), foot_r: v3(-0.052, ANKLE, 0.0), out_: v2(-0.10, -0.10), knees: v3(-0.35, 0.0, 1.0), beat: u,
+    }.arms(arm_so(-0.030, 0.770 + 0.006 * shake, 0.150, v3(-0.9, 0.35, 0.1), v3(0.0, 0.0, -1.0), 1), arm_so(0.035, 0.720 + 0.006 * shake, 0.165, v3(0.9, 0.35, 0.1), v3(0.0, 0.0, -1.0), 1))
+    let _ = k.sc_bather(who, p, place, ScSuit { one: WHITE, two: CORAL, cap: CORAL }, 0.0)
+    k.sc_use(SC_PAINT, WHITE)
+    k.sheet(14, 1, { a, v => let x = mix(-3.95, -2.26, a); v3(x, sc_plank(x, bend), mix(-1.36, -1.68, v)) })
+    k.dye = CORAL
+    k.sheet(14, 1, { a, v => let x = mix(-3.95, -2.26, a); v3(x, sc_plank(x, bend) - 0.046 * (1.0 - v), -1.355) })
+    k.flat([v3(-2.26, sc_plank(-2.26, bend) - 0.046, -1.36), v3(-2.26, sc_plank(-2.26, bend) - 0.046, -1.68), v3(-2.26, sc_plank(-2.26, bend), -1.68), v3(-2.26, sc_plank(-2.26, bend), -1.36)])
+    k.dye = 0
+}
+
+fn Kit.sc_coach(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[SC_COACH.to_u64()]
+    let u = t * TAU
+    let big = who.body.tall / TALL
+    let x: f32 = -3.98
+    let y = SC_RIM + 0.40
+    k.milk_stool(x, SC_RIM + 0.002, -0.52, 0.34, 0.175, CORAL)
+    let out_ = 0.5 - 0.5 * cos(u)
+    let pull = step(0.35, 0.75, t) * step(1.0, 0.80, t)
+    let place = shift(x - 0.560 * big, y + 0.055, -0.52).then(turn_z(0.05 + 0.02 * sin(u))).then(sc_prone())
+    let kick = between_(t, 0.40, 0.95, 0.20)
+    let foot = v3(mix(0.070, 0.210, kick), mix(0.055, 0.215, kick), 0.0)
+    let hand = v3(mix(0.075, 0.330, out_) , mix(1.170, 0.960, out_), mix(0.030, 0.060, pull))
+    let p = Pose {
+        chest: v3(0.0, -0.16, 0.0), head: v3(0.0, -0.88, 0.0), face: .Talk, foot_l: foot, foot_r: v3(-foot.x, foot.y, foot.z), tip: v2(-0.9, -0.9), out_: v2(0.3, 0.3), knees: v3(1.0, 0.0, 0.25), beat: u,
+    }.arms(reach(hand, v3(0.9, -0.2, 0.0), v3(-0.35, 1.0, 0.0), v3(0.0, 0.0, 1.0), 2), reach(v3(-hand.x, hand.y, hand.z), v3(0.9, -0.2, 0.0), v3(0.35, 1.0, 0.0), v3(0.0, 0.0, 1.0), 2))
+    let _ = k.sc_bather(who, p, place, ScSuit { one: CORAL, two: WHITE, cap: SKYBLUE, flowers: true }, -0.72)
+}
+
+fn Kit.sc_warm(mut k: Kit, t: f32) {
+    k.beast(Doing { act: .Cat, gait: 0.0, far: 1.0, high: 1.05, dye: ORANGE, side: -1.0 }, t, shift(-3.80, SC_POOL + 0.030, -0.40).then(turn_y(0.2)))
+    let b = k.put(shift(-4.10, SC_POOL + 0.014, -0.16).then(turn_y(0.5)))
+    k.mouse(1.35, t)
+    k.at = b
+}

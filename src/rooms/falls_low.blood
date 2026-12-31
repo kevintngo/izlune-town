@@ -1,0 +1,308 @@
+namespace town
+
+const WF_ROSE: u32 = 127
+const WF_PLUM: u32 = 128
+const WF_BAND: u32 = 129
+const WF_QUARTZ: u32 = 130
+const WF_SHINE: u32 = 131
+const WF_MILK: u32 = 132
+const WF_MILK_1: u32 = 133
+const WF_MILK_2: u32 = 134
+const WF_MILK_3: u32 = 135
+const WF_HIDE: u32 = 136
+const WF_SOFT: u32 = 137
+const WF_GHOST: u32 = 138
+const WF_GHOST_TWO: u32 = 139
+const WF_FUR: u32 = 140
+const WF_THIN: u32 = 141
+
+fn Kit.wf_low_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.08, motley: 0.5, wash: v3(0.93, 0.50, 0.63), pitch: 9.0, ink: 10, edge: 10, line: 0.85, most: 0.46 })
+    let _ = k.stuff(Look { pale: 0.84, rough: 0.10, motley: 0.5, wash: v3(0.52, 0.30, 0.55), pitch: 8.5, ink: 12, edge: 12, line: 0.85, most: 0.56 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.02, wash: v3(0.98, 0.88, 0.88), pitch: 10.0, ink: 10, edge: 10, line: 0.8, most: 0.24 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.0, motley: 0.4, shine: 0.35, wash: v3(0.98, 0.70, 0.80), pitch: 8.0, ink: 10, edge: 10, line: 0.85, most: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.72, wash: v3(1.0, 0.80, 0.88), pitch: 9.0, ink: 10, edge: 10, line: 0.8, most: 0.2 })
+    let _ = k.stuff(Look { lay: .Water, w: 1.0, h: 0.5, pale: 1.0, rough: 0.05, glow: 0.42, shine: 0.16, wash: v3(0.56, 0.92, 0.88), pitch: 13.0, ink: 9, most: 0.20, level: true })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.72, 0.96, 0.92), lined: false, ink: 9, edge: 9, line: 0.0 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.56, 0.88, 0.88), lined: false, ink: 9, edge: 9, line: 0.0 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.42, 0.77, 0.82), lined: false, ink: 9, edge: 9, line: 0.0 })
+    let _ = k.stuff(Look { pale: 0.96, rough: 0.05, wash: v3(0.84, 0.60, 0.40), pitch: 7.0, ink: 7, edge: 7, line: 1.1, most: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.60, 0.16), pitch: 7.0, ink: 7, edge: 7, line: 0.9, most: 0.34 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.58, 0.82, 0.76), lined: false, ink: 9, edge: 9, line: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.50, 0.76, 0.74), lined: false, ink: 9, edge: 9, line: 0.42 })
+    let _ = k.stuff(Look { pale: 0.99, rough: 0.04, wash: v3(0.98, 0.95, 0.90), lined: false, ink: 7, edge: 7, line: 0.95, most: 0.3 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.62, 0.89, 1.0), lined: false, ink: 9, edge: 9, line: 0.36 })
+}
+const WF_WARM: f32 = -3.30
+const WF_WARMER: f32 = -3.66
+fn wf_round(a: f32, p: f32) -> f32 { let s: f32 = if a < 0.0 { -1.0 } else { 1.0 }; s * power(abs(a), p) }
+
+fn wf_geode(deep: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    let n: u64 = 84
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        let c = wf_round(cos(a), 0.80)
+        let s = wf_round(sin(a), 0.80)
+        let wave = 1.0 + 0.35 * noise2(cos(a) * 2.3 + deep * 5.0, sin(a) * 2.3, 301)
+        let bump = 0.030 * noise2(cos(a) * 3.1, sin(a) * 3.1, 302)
+        let d = deep * wave
+        out.push(v2(0.55 + (3.92 - d * 1.05) * (1.0 + bump) * c, -3.15 + (1.56 - d * if s > 0.0 { 0.80 } else { 0.60 }) * (1.0 + bump) * s))
+    }
+    out
+}
+
+fn wf_reach(ring: [V2], x: f32) -> V2 {
+    let lo: f32 = 99.0
+    let hi: f32 = -99.0
+    let n = ring.len()
+    for i in 0..n {
+        let a = ring[i]
+        let b = ring[(i + 1) % n]
+        if (a.x <= x) == (b.x <= x) { continue }
+        let y = mix(a.y, b.y, (x - a.x) / (b.x - a.x))
+        lo = min(lo, y)
+        hi = max(hi, y)
+    }
+    v2(lo, hi)
+}
+
+fn wf_width(ring: [V2], y: f32) -> V2 {
+    let lo: f32 = 99.0
+    let hi: f32 = -99.0
+    let n = ring.len()
+    for i in 0..n {
+        let a = ring[i]
+        let b = ring[(i + 1) % n]
+        if (a.y <= y) == (b.y <= y) { continue }
+        let x = mix(a.x, b.x, (y - a.y) / (b.y - a.y))
+        lo = min(lo, x)
+        hi = max(hi, x)
+    }
+    v2(lo, hi)
+}
+
+fn Kit.wf_crystal(mut k: Kit, p: V3, d: V3, long: f32, r: f32, each: bool) {
+    let s = any_square(d)
+    let t = d.cross(s)
+    let spin = k.dice.roll() * TAU
+    let neck = k.dice.span(0.62, 0.78)
+    let off = v2(k.dice.sway(0.35), k.dice.sway(0.35))
+    let tip = p.go(d, long).go(s, off.x * r).go(t, off.y * r)
+    let _ = k.fresh()
+    for i in 0..6 {
+        let a = f(i) / 6.0 * TAU + spin
+        let b = f(i + 1) / 6.0 * TAU + spin
+        let ea = s.mul(cos(a)).go(t, sin(a))
+        let eb = s.mul(cos(b)).go(t, sin(b))
+        if each { let _ = k.fresh() }
+        k.flat3(p.go(ea, r), p.go(eb, r), p.go(d, long * neck).go(eb, r * 0.90))
+        k.flat3(p.go(ea, r), p.go(d, long * neck).go(eb, r * 0.90), p.go(d, long * neck).go(ea, r * 0.90))
+        if each { let _ = k.fresh() }
+        k.flat3(p.go(d, long * neck).go(ea, r * 0.90), p.go(d, long * neck).go(eb, r * 0.90), tip)
+    }
+}
+
+fn Kit.wf_hollow(mut k: Kit) {
+    let rim = wf_geode(0.30)
+    let n: u64 = 26
+    let rows: u64 = 5
+    let mid = v2(0.45, -3.05)
+    let d = dice(411)
+    let pts: Vec<V3> = []
+    for r in 0..rows + 1 {
+        let q = f(r) / f(rows)
+        for i in 0..n {
+            let p = rim[(i * rim.len()) / n]
+            let s = if r == 0 { 1.07 } else { cos(q * PI * 0.5 * 0.93) * 0.55 + 0.45 }
+            let jit = if r == 0 { 0.0 } else { 0.10 }
+            let e = mid.lerp(p, s)
+            pts.push(v3(e.x + d.sway(jit), e.y + d.sway(jit * 0.8), -0.24 - 3.3 * sin(q * PI * 0.5) + d.sway(jit * 1.4)))
+        }
+    }
+    for r in 0..rows {
+        for i in 0..n {
+            let a = pts[r * n + i]
+            let b = pts[r * n + (i + 1) % n]
+            let c = pts[(r + 1) * n + (i + 1) % n]
+            let e = pts[(r + 1) * n + i]
+            k.look = if d.roll() < 0.30 + 0.14 * f(r) { WF_PLUM } else { WF_ROSE }
+            k.dye = 0
+            let _ = k.fresh()
+            if d.roll() < 0.5 { k.flat3(a, e, b); if d.roll() < 0.5 { let _ = k.fresh() }; k.flat3(b, e, c) } else { k.flat3(a, e, c); if d.roll() < 0.5 { let _ = k.fresh() }; k.flat3(a, c, b) }
+        }
+    }
+    k.look = WF_PLUM
+    let _ = k.fresh()
+    let end = [pts[rows * n + i] for i in 0..n]
+    let m = v3(mid.x, mid.y, -3.62)
+    for i in 0..n { if i % 3 == 0 { let _ = k.fresh() }; k.flat3(end[i], m, end[(i + 1) % n]) }
+}
+
+fn Kit.wf_basins(mut k: Kit) {
+    let rim = wf_geode(0.30)
+    k.dye = 0
+    k.look = WF_ROSE
+    let shelf: Vec<V2> = [v2(-4.4, -3.6), v2(5.6, -3.6)]
+    for i in 0..15 { let x = mix(5.5, -4.3, f(i) / 14.0); shelf.push(v2(x, -1.92 + 0.10 * noise2(x * 1.7, 2.0, 412))) }
+    let top = WF_SHELF
+    let cut = ears(shelf)
+    let i: u64 = 0
+    let _ = k.fresh()
+    while i + 2 < cut.len() {
+        let a = shelf[cut[i].to_u64()]
+        let b = shelf[cut[i + 1].to_u64()]
+        let c = shelf[cut[i + 2].to_u64()]
+        k.flat3(v3(a.x, top, a.y), v3(c.x, top, c.y), v3(b.x, top, b.y))
+        i += 3
+    }
+    k.look = WF_PLUM
+    for i in 2..shelf.len() - 1 {
+        let a = shelf[i]
+        let b = shelf[i + 1]
+        if i % 2 == 0 { let _ = k.fresh() }
+        k.flat([v3(b.x, -4.4, b.y + 0.12), v3(a.x, -4.4, a.y + 0.12), v3(a.x, top, a.y), v3(b.x, top, b.y)])
+    }
+    let a0 = wf_width(rim, WF_WARM)
+    let b0 = wf_width(rim, WF_WARMER)
+    for right in [false, true] {
+        let y = if right { WF_WARMER } else { WF_WARM }
+        let x0 = if right { WF_RIDGE + 0.31 } else { a0.x }
+        let x1 = if right { b0.y } else { WF_RIDGE - 0.31 }
+        k.look = WF_MILK
+        k.dye = 0
+        let _ = k.fresh()
+        k.flat([v3(x0, y, -0.012), v3(x1, y, -0.012), v3(x1, y, -2.9), v3(x0, y, -2.9)])
+        for q in 0..3 {
+            k.look = [WF_MILK_1, WF_MILK_2, WF_MILK_3][q]
+            let _ = k.fresh()
+            k.sheet(56, 1, { u, v =>
+                let x = mix(x0 + 0.001, x1 - 0.001, u)
+                let low = min(wf_reach(rim, x).x - 0.01, y - 0.004)
+                let part = [0.0f32, 0.26, 0.60][q]
+                let head = mix(y, low, part) + if q == 0 { 0.0 } else { 0.035 * sin(x * 5.0 + f(q) * 2.0) + 0.02 * sin(x * 11.0) }
+                v3(x, mix(low, min(head, y), v), -0.010 + 0.003 * f(q))
+            })
+        }
+        k.mark([v3(mix(x0, x1, f(i) / 40.0), y + 0.004 + 0.004 * sin(f(i) * 1.3), 0.002) for i in 0..41], 3.2, 1)
+        k.mark([v3(mix(x0, x1, f(i) / 40.0), y - 0.055 + 0.008 * sin(f(i) * 0.9), 0.002) for i in 0..41], 1.6, 1)
+    }
+    let rings = [(0.0f32, WF_PLUM, 0u32), (0.052, WF_BAND, PINK), (0.135, WF_ROSE, 0), (0.178, WF_BAND, 0), (0.245, WF_PLUM, 0)]
+    let foot = [0.29f32, 0.215, 0.155, 0.095, 0.03]
+    for i in 0..5 {
+        let w = rings[i].0
+        let low = wf_geode(foot[i])
+        let ring: Vec<V2> = []
+        let m: u64 = 12
+        for j in 0..m + 1 { let v = f(j) / f(m); let x = WF_RIDGE + wf_flank(v, w); ring.push(v2(x, mix(wf_reach(low, x).x, WF_RIM - w * 1.05, v))) }
+        for j in 0..m + 1 { let v = 1.0 - f(j) / f(m); let x = WF_RIDGE - wf_flank(v, w); ring.push(v2(x, mix(wf_reach(low, x).x, WF_RIM - w * 1.05, v))) }
+        k.look = rings[i].1
+        k.dye = rings[i].2
+        if i == 0 { k.plate(ring, [], -2.2, 0.006) } else { k.plate(ring, [], 0.0, 0.006 + 0.003 * f(i)) }
+    }
+    k.dye = 0
+}
+const WF_RIDGE: f32 = -0.16
+const WF_RIM: f32 = -3.06
+
+fn wf_flank(v: f32, w: f32) -> f32 {
+    let half = 0.30 + 0.13 * power(1.0 - v, 1.2) + 0.42 * power(1.0 - v, 5.0)
+    let round = if v > 0.90 { 0.09 * power((v - 0.90) / 0.10, 2.0) } else { 0.0 }
+    max(half - round - w * (1.0 + 0.3 * power(1.0 - v, 4.0)), 0.012)
+}
+const WF_SHELF: f32 = -3.10
+
+fn Kit.wf_agate(mut k: Kit) {
+    let steps = [0.0f32, 0.055, 0.135, 0.175, 0.255, 0.30]
+    let looks = [WF_PLUM, WF_BAND, WF_ROSE, WF_BAND, WF_PLUM]
+    let dyes = [0u32, 0, 0, PINK, 0]
+    for i in 0..5 {
+        k.look = looks[i]
+        k.dye = dyes[i]
+        k.plate(wf_geode(steps[i]), [wf_geode(steps[i + 1])], -0.26, -0.004 + 0.002 * f(i))
+    }
+    let rim = wf_geode(0.27)
+    let n = rim.len()
+    let d = dice(417)
+    for row in 0..2 {
+        for i in 0..74 {
+            let g = (f(i) + d.sway(0.3)) / 74.0 * f(n)
+            let j = (g + f(n)).to_u64() % n
+            let p = rim[j]
+            let level = if p.x < WF_RIDGE { WF_WARM } else { WF_WARMER }
+            if p.y < level + 0.42 || (abs(p.x) > 2.3 && p.x < 0.0 && p.y < level + 0.72) || (p.x > 3.4 && p.y < level + 0.80) { continue }
+            if abs(p.x - WF_RIDGE) < 0.42 || abs(p.x + 1.32) < 0.20 || abs(p.x - 1.16) < 0.22 || abs(p.x - 2.72) < 0.22 { continue }
+            let e = rim[(j + 1) % n].sub(p).norm()
+            let in_ = v2(-e.y, e.x)
+            let top = sat((p.y + 3.0) / 1.0)
+            let long = d.span(0.12, 0.30) * (1.0 + 0.45 * top) * if row == 0 { 1.0 } else { 1.35 }
+            let way = v3(in_.x + d.sway(0.42), in_.y + d.sway(0.42), if row == 0 { 0.25 } else { 0.05 }).norm()
+            k.look = if d.roll() < 0.22 { WF_SHINE } else { WF_QUARTZ }
+            k.dye = if k.look == WF_QUARTZ { [0u32, 0, LILAC, BLUSH, WISTERIA][(d.roll() * 4.99).to_u64()] } else { 0 }
+            k.wf_crystal(v3(p.x - in_.x * 0.05, p.y - in_.y * 0.05, if row == 0 { -0.09 } else { -0.34 }), way, long, long * d.span(0.17, 0.24), long > 0.30)
+        }
+    }
+    k.dye = 0
+}
+
+fn Kit.wf_cluster(mut k: Kit, p: V3, size: f32, n: u64, lean: f32, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let q = f(i) / f(n - 1) * 2.0 - 1.0
+        let long = size * (1.0 - 0.45 * abs(q)) * d.span(0.8, 1.1)
+        k.look = if i % 3 == 1 { WF_QUARTZ } else { WF_SHINE }
+        k.dye = [0u32, LILAC, WISTERIA, BLUSH][i % 4]
+        if k.look == WF_SHINE { k.dye = [0u32, 0, LILAC, 0, BLUSH][i % 5] }
+        k.wf_crystal(p.add(v3(q * size * 0.34, -0.04, d.sway(0.08))), v3(q * 0.75 + lean, 1.0, d.span(0.0, 0.3)).norm(), long, size * d.span(0.10, 0.15), true)
+    }
+    k.dye = 0
+}
+
+fn Kit.wf_left(mut k: Kit) {
+    let y = WF_SHELF
+    k.look = WF_PLANK
+    k.dye = CLAY
+    let rack = k.put(shift(1.42, y + 0.02, -2.06).then(turn_x(0.95)))
+    k.box(-0.92, -0.012, -0.30, 0.92, 0.012, 0.02)
+    k.box(-0.92, 0.0, 0.0, 0.92, 0.040, 0.028)
+    for i in 0..6 {
+        let at = k.put(shift(-0.76 + 0.305 * f(i), 0.014, -0.125).then(turn_y(if i == 3 { 0.35 } else { 0.03 })).then(scale(1.15, 1.15, 1.15)))
+        k.mu_slippers([CRIMSON, BUTTER, TEAL, WHITE, COBALT, ROSE][i])
+        k.at = at
+    }
+    k.at = rack
+    k.look = CASK
+    k.dye = 0
+    k.turned(3.42, y, -2.30, [v2(0.21, 0.0), v2(0.245, 0.24), v2(0.222, 0.24), v2(0.215, 0.19), v2(0.0, 0.19)], 20)
+    k.look = COPPER
+    for h in [0.045f32, 0.170] { let q = 0.21 + 0.035 * h / 0.24; k.turned(3.42, y + h, -2.30, [v2(q, 0.0), v2(q + 0.012, 0.004), v2(q + 0.012, 0.026), v2(q + 0.002, 0.030)], 20) }
+    k.look = WF_PLANK
+    k.dye = CLAY
+    k.rod(v3(3.24, y + 0.26, -2.20), v3(3.76, y + 0.33, -2.24), 0.016, 6)
+    k.turned(3.20, y + 0.21, -2.18, [v2(0.050, 0.0), v2(0.062, 0.075), v2(0.05, 0.075), v2(0.0, 0.05)], 12)
+    k.linen(0.30, y, -2.05, 0.34, 0.26, 6, [WHITE, ROSE, WHITE, SKYBLUE, WHITE, BUTTER])
+    k.dye = 0
+}
+
+fn Kit.wf_spring(mut k: Kit) {
+    let was = k.look
+    k.wf_hollow()
+    k.wf_basins()
+    k.wf_agate()
+    k.wf_cluster(v3(-2.05, WF_SHELF, -2.60), 0.92, 6, 0.05, 31)
+    k.wf_cluster(v3(-0.62, WF_SHELF, -2.75), 0.66, 5, -0.10, 32)
+    k.wf_cluster(v3(4.10, WF_SHELF, -2.45), 0.98, 6, -0.12, 33)
+    k.wf_cluster(v3(2.35, WF_SHELF, -2.90), 0.62, 5, 0.06, 34)
+    k.wf_left()
+    for q in [(-1.42f32, -2.10f32, -0.95f32, 0.17f32, ORANGE), (1.16, -2.02, -1.25, 0.18, AMBER), (2.72, -2.16, -0.95, 0.165, ROSE)] {
+        k.mark([v3(q.0, -1.70, q.2), v3(q.0, q.1, q.2)], 1.6, 0)
+        k.paper_lantern(v3(q.0, q.1, q.2), q.3, 1.05, q.4)
+        k.lamp(v3(q.0, q.1 - 0.36, q.2 + 0.25), 2.6, 0.30, 3.6, v3(1.0, 0.80, 0.56))
+    }
+    k.lamp(v3(-0.4, -2.3, 3.0), 26.0, 0.9, 12.0, v3(1.0, 0.90, 0.88))
+    k.lamp(v3(2.2, -3.3, -1.2), 1.4, 0.4, 3.0, v3(0.55, 0.95, 0.95))
+    k.lamp(v3(-2.0, -3.0, -1.2), 1.0, 0.4, 2.6, v3(0.55, 0.95, 0.95))
+    for q in [(-2.05f32, -2.35f32), (4.0, -2.4), (2.35, -2.6)] { k.lamp(v3(q.0, WF_SHELF + 0.5, q.1), 1.3, 0.2, 1.6, v3(1.0, 0.62, 0.86)) }
+    k.look = was
+    k.dye = 0
+}

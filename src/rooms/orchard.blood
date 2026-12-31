@@ -1,0 +1,132 @@
+namespace town
+
+const OR_LAWN: u32 = 108
+const OR_SUNNY: u32 = 109
+const OR_DRIFT: u32 = 110
+const OR_BARK: u32 = 111
+const OR_SNOW: u32 = 112
+const OR_CREAM: u32 = 113
+const OR_BLUSH: u32 = 114
+const OR_PINK: u32 = 115
+const OR_ROSE: u32 = 116
+const OR_FLOWER: u32 = 117
+const OR_SHEEN: u32 = 118
+const OR_LEAF: u32 = 119
+const OR_LINEN: u32 = 120
+const OR_FRUIT: u32 = 121
+const OR_GLASS: u32 = 122
+const OR_SPONGE: u32 = 123
+const OR_VEIL: u32 = 124
+const OR_PAPER: u32 = 125
+const OR_NIGHT: u32 = 126
+const OR_GOLDEN: u32 = 127
+const OR_TAIL: u32 = 128
+const OR_FACE: u32 = 129
+const OR_WING: u32 = 130
+const OR_HONEY: u32 = 131
+const OR_WAX: u32 = 137
+const OR_MOSS: u32 = 138
+const OR_CLAY: u32 = 139
+const OR_COMBS: u32 = 140
+
+fn Kit.or_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.08, wash: v3(0.66, 0.84, 0.42), lined: false, ink: 6, edge: 6, line: 0.7 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.08, wash: v3(0.82, 0.92, 0.52), lined: false, ink: 6, edge: 6, line: 0.7 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.08, wash: v3(1.0, 0.88, 0.92), lined: false, ink: 10, edge: 6, line: 0.5 })
+    let _ = k.stuff(Look { pale: 0.80, rough: 0.12, wash: v3(0.19, 0.105, 0.155), pitch: 7.5, ink: 0, edge: 0, most: 0.74, least: 0.20 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.985, 0.985), lined: false, ink: 10, edge: 10, line: 0.55, crease: 0.0, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.92, 0.945), lined: false, ink: 10, edge: 10, line: 0.55, crease: 0.0, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.80, 0.86), lined: false, ink: 10, edge: 10, line: 0.55, crease: 0.0, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.64, 0.75), lined: false, ink: 10, edge: 10, line: 0.55, crease: 0.0, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.86, 0.46, 0.62), lined: false, ink: 10, edge: 10, line: 0.55, crease: 0.0, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.96, 0.95), lined: false, ink: 10, edge: 10, line: 0.50, most: 0.30 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.12, wash: v3(0.42, 0.29, 0.38), pitch: 7.5, ink: 0, edge: 0, most: 0.60, least: 0.10 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.66, 0.78, 0.40), lined: false, ink: 6, edge: 6, line: 0.50, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(1.0, 0.99, 0.98), pitch: 7.0, ink: 8, edge: 0, line: 0.85, crease: 0.5, most: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.80, 0.10, 0.16), pitch: 5.0, ink: 10, edge: 10, line: 0.75, most: 0.40, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.90, 0.97, 0.97), pitch: 6.0, ink: 9, edge: 9, line: 0.60, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.84, 0.55), pitch: 5.0, ink: 7, edge: 7, line: 0.70, most: 0.30, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(1.0, 0.985, 0.985), pitch: 7.0, ink: 8, edge: 8, line: 0.70, crease: 0.7, most: 0.30, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.99, 0.97), pitch: 6.0, ink: 7, edge: 7, line: 0.62, most: 0.30, lined: false })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.05, wash: v3(0.27, 0.19, 0.22), pitch: 5.0, ink: 0, edge: 0, line: 0.80, most: 0.55, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.05, wash: v3(1.0, 0.80, 0.24), pitch: 5.0, ink: 7, edge: 0, line: 0.80, most: 0.35, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.05, wash: v3(0.99, 0.965, 0.92), pitch: 5.0, ink: 7, edge: 0, line: 0.80, most: 0.35, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.90, 0.68), pitch: 5.0, ink: 7, edge: 0, line: 0.70, most: 0.12, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.90, 0.955, 0.975), pitch: 6.0, ink: 8, edge: 8, line: 0.62, lined: false })
+    for c in [v3(1.0, 0.90, 0.46), v3(1.0, 0.80, 0.28), v3(0.98, 0.66, 0.16), v3(0.90, 0.48, 0.10), v3(0.70, 0.31, 0.08), v3(0.46, 0.18, 0.08)] { let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.06, wash: c, pitch: 6.0, ink: 7, edge: 7, line: 0.70, lined: false }) }
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.86, 0.50), pitch: 6.5, ink: 7, edge: 7, line: 0.75, most: 0.36 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.25, wash: v3(0.56, 0.66, 0.30), pitch: 6.0, ink: 6, edge: 6, line: 0.70, most: 0.34, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.06, wash: v3(0.95, 0.76, 0.46), pitch: 8.0, ink: 7, edge: 7, line: 0.75, most: 0.20 })
+    let _ = k.stuff(Look { lay: .Hexes, w: 0.30, h: 0.30, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.05, wash: v3(1.0, 0.885, 0.56), pair: BUTTER, net: BUTTER, spot: CREAM, pitch: 9.5, ink: 7, most: 0.06 })
+}
+const OR_EYE: V3 = V3 { x: 0.0, y: 3.60, z: 9.0 }
+fn or_size(z: f32) -> f32 { OR_EYE.z / (OR_EYE.z - z) }
+fn or_at(x: f32, y: f32, z: f32) -> V3 { let t = or_size(z); v3(x / t, OR_EYE.y + (y - OR_EYE.y) / t, z) }
+
+fn or_lawn(x: f32, z: f32) -> f32 {
+    let bank = 0.200 + 0.085 * min(max(-z - 0.35, 0.0), 0.90)
+    let back = max(-z - 3.20, 0.0)
+    bank + 0.115 * back + 0.05 * step(0.2, 2.0, back) * noise2(x * 0.5, z * 0.55, 31)
+}
+fn or_left(v: f32) -> f32 { -5.08 + 0.55 * power(v, 1.7) + 0.22 * v + 1.25 * power(v, 6.0) + 0.045 * noise2(v * 4.0, 2.0, 84) + 0.022 * noise2(v * 13.0, 5.0, 85) }
+fn or_right(v: f32) -> f32 { 5.06 - 0.60 * power(v, 1.7) - 0.16 * v - 1.35 * power(v, 6.0) + 0.045 * noise2(v * 4.0, 6.0, 86) + 0.022 * noise2(v * 13.0, 2.0, 87) }
+const OR_DEEPEST: f32 = 9.2
+
+fn or_fallen(x: f32, z: f32) -> f32 {
+    let d = noise2(x * 0.62 + 3.0, z * 1.05, 411) + 0.45 * noise2(x * 1.9, z * 3.1, 412) + 0.16 * noise2(x * 5.5, z * 8.0, 413)
+    d - 0.42
+}
+
+fn Kit.or_meadow(mut k: Kit) {
+    let first = k.tris.len()
+    k.look = OR_LAWN
+    k.dye = 0
+    k.sheet(170, 120, { u, v =>
+        let z = -0.02 - OR_DEEPEST * power(v, 1.35)
+        let x = mix(or_left(v), or_right(v), u) / or_size(z)
+        v3(x, or_lawn(x, z), z)
+    })
+    for i in first..k.tris.len() {
+        let t = k.tris[i]
+        let x = (t.a.x + t.b.x + t.c.x) / 3.0
+        let z = (t.a.z + t.b.z + t.c.z) / 3.0
+        let look = if or_fallen(x, z) > 0.0 { OR_DRIFT } else if noise2(x * 0.45, z * 0.8, 421) + 0.3 * noise2(x * 1.6, z * 2.4, 422) > 0.12 { OR_SUNNY } else { OR_LAWN }
+        k.tris[i] = Tri { look, ..t }
+    }
+    k.look = RUBBLE
+    k.box(-4.78, -0.02, -0.02, OR_GATE - 0.42, 0.196, 0.14)
+    k.box(OR_GATE + 0.42, -0.02, -0.02, 4.78, 0.196, 0.14)
+    for m in [-1.0f32, 1.0] {
+        k.box(min(4.78 * m, 4.90 * m), -0.02, -0.02, max(4.78 * m, 4.90 * m), 0.130, 0.13)
+        k.box(min(4.90 * m, 5.00 * m), -0.02, -0.02, max(4.90 * m, 5.00 * m), 0.070, 0.12)
+    }
+}
+
+pub fn orchard() -> Room {
+    let k = Kit.new(142)
+    k.east = stands("orchard")
+    k.or_stuff()
+    k.or_meadow()
+    k.or_trees()
+    k.or_arch()
+    k.or_cloth()
+    k.or_feast()
+    k.or_strings()
+    k.or_finches()
+    k.or_fence(-4.70, -3.62, -0.10)
+    k.or_fence(0.98, OR_GATE - 0.50, -0.10)
+    k.or_fence(OR_GATE + 0.50, 4.70, -0.10)
+    k.or_gate()
+    k.or_box(-5.245, -1.63, 0.36, 0.272, 0.42)
+    k.or_hive(-3.56, -5.30, 0.20, 1.0, LEMON)
+    k.or_hive(-2.84, -5.55, 0.10, 1.0, WHITE)
+    k.house_ladder(3.02, or_lawn(3.0, -2.95), -2.92, 2.76, -3.22, 0.26, OCHRE)
+    k.or_flora()
+    k.or_snowfall()
+    k.or_dairy()
+    k.cut_ground(-5.4, 5.4, -5.0, FLAGS, 0, [or_burrow(0.0)], 52)
+    let fronts: Vec<Front> = [
+        Front { x0: -12.0, y0: 0.0, x1: 12.0, y1: 15.0, eye: OR_EYE, mood: v3(0.62, 0.70, 0.92), half: 4.6 },
+        Front { x0: -4.40, y0: OR_DAIRY - 0.06, x1: 4.40, y1: -1.40, eye: OR_LOW_EYE, mood: v3(0.46, 0.80, 1.36), half: 2.4 }]
+    k.as_room(morning(), 5.4, 5.4, 8.7, 5.6, fronts)
+}

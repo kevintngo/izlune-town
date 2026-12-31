@@ -1,0 +1,106 @@
+namespace town
+
+fn bi_owl_at() -> V3 { let t = bi_near()[1]; let h = 5.35 / t.tall(); let c = t.at(h); v3(c.x + 0.42, c.y + 0.155, c.z + 0.10) }
+
+fn Kit.bi_little_door(mut k: Kit, t: BiTree, a: f32) {
+    let look = k.look
+    let foot = 0.075 / t.tall()
+    let p = t.on(foot, a, 0.030)
+    let c = t.at(foot)
+    let w = std.f32.atan2(p.x - c.x, p.z - c.z)
+    let b = k.put(shift(p.x, p.y, p.z).then(turn_y(w)).then(turn_x(-0.06)))
+    k.look = BI_ROOT
+    k.dye = BI_ROOTY
+    k.sweep([v3(q.x, q.y, 0.0) for q in hole(0.0, 0.0, 0.200, 0.250, .Round)], [v2(-0.030, -0.06), v2(-0.030, 0.016), v2(-0.012, 0.028), v2(0.006, 0.020), v2(0.006, -0.06)], v3(0.0, 0.0, 1.0), true)
+    k.look = PAINTED
+    k.dye = BI_TOMATO
+    k.flat([v3(q.x, q.y, 0.004) for q in hole(0.0, 0.0, 0.200, 0.250, .Round)])
+    for x in [-0.034f32, 0.034] { k.touch([v3(x, 0.006, 0.007), v3(x + 0.002, 0.110, 0.007), v3(x, 0.222, 0.007)], 1.1, 25, 2, 0.7) }
+    k.look = BI_GLOWING
+    k.dye = BI_GLOW_WARM
+    k.flat([v3(0.030 * cos(f(j) / 16.0 * TAU), 0.158 + 0.030 * sin(f(j) / 16.0 * TAU), 0.009) for j in 0..16])
+    k.touch([v3(0.0, 0.128, 0.012), v3(0.0, 0.188, 0.012)], 1.3, 25, 2, 1.0)
+    k.touch([v3(-0.030, 0.158, 0.012), v3(0.030, 0.158, 0.012)], 1.3, 25, 2, 1.0)
+    k.look = GOLD
+    k.dye = 0
+    k.ball(v3(0.072, 0.105, 0.014), v3(0.0095, 0.0095, 0.0095), 9)
+    k.look = STONE
+    k.box(-0.110, -0.030, -0.03, 0.110, 0.0, 0.085)
+    k.look = BI_ROOT
+    k.dye = BI_ROOTY
+    k.tube(curve([v3(0.128, 0.190, -0.02), v3(0.168, 0.232, 0.05), v3(0.196, 0.222, 0.07)], 4), [0.0085, 0.0070, 0.0060], 7)
+    k.look = BI_GLOWING
+    k.dye = BI_GLOW_WARM
+    k.ball(v3(0.198, 0.178, 0.072), v3(0.020, 0.026, 0.018), 10)
+    k.look = IRON
+    k.dye = 0
+    k.turned(0.198, 0.202, 0.072, [v2(0.024, 0.0), v2(0.016, 0.012), v2(0.0, 0.016)], 12)
+    k.turned(0.198, 0.146, 0.072, [v2(0.0, 0.0), v2(0.021, 0.0), v2(0.022, 0.007), v2(0.0, 0.007)], 12)
+    k.at = b
+    k.look = BI_GLOWING
+    for i in 0..5 {
+        k.dye = [BI_IVORY, BI_SNOW][i % 2]
+        let x = p.x + 0.035 + 0.052 * f(i) + 0.016 * f(i % 2)
+        let z = p.z + 0.150 + 0.082 * f(i) - 0.006 * f(i * i)
+        k.ball(v3(x, bi_lawn(x, z) + 0.004, z), v3(0.040 - 0.002 * f(i), 0.013, 0.029), 12)
+    }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_periscope(mut k: Kit) {
+    let look = k.look
+    let p = bi_on(-0.56, -0.12)
+    k.look = BI_CLAYEY
+    k.dye = BI_COPPERY
+    k.tube(curve([p.add(v3(0.0, -0.05, 0.0)), p.add(v3(0.0, 0.150, 0.0)), p.add(v3(0.004, 0.188, 0.008)), p.add(v3(0.018, 0.206, 0.040)), p.add(v3(0.026, 0.206, 0.070))], 5), [0.0230], 12)
+    k.look = GOLD
+    k.dye = 0
+    k.turned(p.x, p.y + 0.060, p.z, [v2(0.027, 0.0), v2(0.029, 0.004), v2(0.029, 0.014), v2(0.027, 0.018)], 14)
+    let e = k.put(shift(p.x + 0.027, p.y + 0.206, p.z + 0.074).then(turn_y(0.36)))
+    k.look = GOLD
+    k.dye = 0
+    k.tube([v3(0.026 * cos(f(i) / 18.0 * TAU), 0.026 * sin(f(i) / 18.0 * TAU), 0.0) for i in 0..19], [0.0055], 7)
+    k.look = BI_GLOWING
+    k.dye = BI_AQUA_PALE
+    k.flat([v3(0.022 * cos(f(j) / 14.0 * TAU), 0.022 * sin(f(j) / 14.0 * TAU), 0.002) for j in 0..14])
+    k.touch([v3(-0.010, 0.004, 0.005), v3(-0.002, 0.012, 0.005)], 1.8, 1, 1, 1.0)
+    k.at = e
+    k.look = BI_BARK
+    k.dye = BI_CRUST_DEEP
+    k.turned(p.x + 0.006, p.y + 0.214, p.z + 0.014, [v2(0.0, -0.010), v2(0.036, -0.008), v2(0.040, 0.004), v2(0.030, 0.024), v2(0.010, 0.034), v2(0.005, 0.036), v2(0.004, 0.050), v2(0.0, 0.051)], 16)
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_guest_at_the_fire(mut k: Kit) {
+    let look = k.look
+    let p = bi_on(-0.360, -1.02)
+    let f0 = bi_fire_at()
+    let w = std.f32.atan2(f0.x - p.x, f0.z - p.z) * 0.72
+    k.look = STONE
+    k.dye = 0
+    k.ball(p.add(v3(0.0, 0.022, -0.01)), v3(0.075, 0.045, 0.060), 12)
+    k.bi_mouse_at(p.x, p.y, p.z, w, 0.80, BiMouse { dress: BI_WAISTCOAT, one: BI_AQUA, two: BI_SNOW, fur: BI_MOUSE_GRAY, belly: BI_SNOW, hat: BI_NIGHTCAP, hat_dye: BI_TANGERINE, seat: 0.075, left: v3(0.030, 0.196, 0.128), right: v3(-0.030, 0.180, 0.118), nod: 0.02, aside: 0.10, tail: -1.0, up: 0.10 })
+    let b = k.put(shift(p.x, p.y, p.z).then(turn_y(w)).then(scale(0.80, 0.80, 0.80)))
+    k.touch([v3(-0.036, 0.206, 0.085), v3(0.030, 0.240, 0.150), v3(0.110, 0.300, 0.300)], 3.0, 7, 1, 1.0)
+    k.look = BI_CLAYEY
+    k.dye = BI_CRUST_PALE
+    k.ball(v3(0.114, 0.304, 0.306), v3(0.028, 0.024, 0.024), 9)
+    k.at = b
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_small_finds(mut k: Kit) {
+    k.bi_little_door(bi_near()[0], 0.12)
+    k.bi_periscope()
+    k.bi_guest_at_the_fire()
+    let t = bi_near()[1]
+    let o = bi_owl_at()
+    let h = (o.y - 0.20 - t.at(0.0).y) / t.tall()
+    k.look = BI_BRANCH
+    k.dye = 0
+    k.tube(curve([t.at(h), v3(mix(t.at(h).x, o.x, 0.45), o.y - 0.080, o.z), v3(o.x - 0.02, o.y - 0.040, o.z), v3(o.x + 0.20, o.y + 0.010, o.z)], 5), [0.070, 0.055, 0.045, 0.040], 9)
+    k.dye = 0
+}

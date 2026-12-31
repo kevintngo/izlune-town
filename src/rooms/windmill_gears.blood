@@ -1,0 +1,164 @@
+namespace town
+
+const WM_PEGS: f32 = 1.14
+const WM_WHEEL_Z: f32 = WM_AXIS - WM_PEGS * 0.25 - 0.13
+fn wm_spin(t: f32) -> f32 { -t * TAU / 3.0 }
+
+fn Kit.wm_pole(mut k: Kit, y0: f32, y1: f32, turn: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.dye = 0
+    let n = umax(((y1 - y0) / 0.07).to_u64(), 2)
+    let ribbons: [(f32, f32, u32); 4] = [(0.0, 0.44, WM_RASP), (0.44, 0.66, WM_CREAM), (0.66, 0.78, WM_GILD), (0.78, 1.0, WM_CREAM)]
+    for s in 0..3 { for q in ribbons {
+        k.look = q.2
+        k.sheet(3, n, { u, v => let y = mix(y0, y1, v); let a = (mix(q.0, q.1, u) + f(s)) * TAU / 3.0 - y * TAU / 1.26 + turn; v3(sin(a) * WM_POLE, y, cos(a) * WM_POLE) })
+    } }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.wm_lantern(mut k: Kit, r: f32, tall: f32, n: u64, turn: f32) {
+    let look = k.look
+    for m in [-1.0f32, 1.0] {
+        k.look = WM_OAK
+        k.turned(0.0, m * tall * 0.5 - 0.030, 0.0, [v2(0.0, 0.0), v2(r * 1.26, 0.0), v2(r * 1.30, 0.010), v2(r * 1.30, 0.050), v2(r * 1.26, 0.060), v2(0.0, 0.060)], 26)
+        k.look = IRON
+        k.turned(0.0, m * tall * 0.5 - 0.014, 0.0, [v2(r * 1.28, 0.0), v2(r * 1.325, 0.0), v2(r * 1.325, 0.028), v2(r * 1.28, 0.028)], 26)
+    }
+    for i in 0..n {
+        let a = PI + (f(i) + 0.5) / f(n) * TAU + turn
+        k.look = WM_CREAM
+        k.rod(v3(sin(a) * r, -tall * 0.5 + 0.03, cos(a) * r), v3(sin(a) * r, tall * 0.5 - 0.03, cos(a) * r), 0.030, 7)
+    }
+    k.look = look
+}
+
+fn Kit.wm_brake(mut k: Kit, turn: f32) {
+    let b = k.put(turn_z(turn))
+    let r = WM_PEGS
+    k.dye = 0
+    k.look = WM_OAK
+    k.prism_ring(r - 0.13, r + 0.13, -0.055, 0.045, 64)
+    k.look = WM_POPPY
+    k.prism_ring(r - 0.165, r - 0.128, -0.045, 0.030, 56)
+    for i in 0..12 {
+        let e = k.put(turn_z(f(i) / 12.0 * TAU))
+        k.look = WM_OAK
+        k.prism([v2(0.036, 0.0), v2(0.052, r - 0.14), v2(-0.052, r - 0.14), v2(-0.036, 0.0)], -0.050, 0.055)
+        k.look = WM_CREAM
+        k.prism([v2(0.0, r - 0.085), v2(0.050, r - 0.035), v2(0.040, r + 0.005), v2(0.0, r - 0.015), v2(-0.040, r + 0.005), v2(-0.050, r - 0.035)], 0.045, 0.052)
+        let g = k.put(turn_z(PI / 12.0))
+        k.touch([v3(0.0, r - 0.125, 0.050), v3(0.0, r + 0.125, 0.050)], 1.6, 7, 2, 0.9)
+        k.at = g
+        k.at = e
+    }
+    for i in 0..48 {
+        let a = -PI * 0.5 + f(i) / 48.0 * TAU
+        k.look = WM_CLOTH
+        k.prism(ring2(cos(a) * r, sin(a) * r, 0.030, 9), 0.030, 0.185)
+    }
+    k.look = IRON
+    k.prism(ring2(0.0, 0.0, 0.225, 24), 0.050, 0.070)
+    k.look = WM_POPPY
+    k.prism(ring2(0.0, 0.0, 0.185, 24), 0.065, 0.085)
+    k.at = b
+}
+
+fn Kit.wm_head(mut k: Kit, t: f32) {
+    let a = k.put(shift(WM_CX, WM_WIND, WM_WHEEL_Z))
+    k.wm_brake(t * TAU / 12.0)
+    k.at = a
+    let b = k.put(shift(WM_CX, 0.0, WM_AXIS))
+    k.wm_pole(7.76, WM_WIND - WM_PEGS - 0.10, wm_spin(t))
+    let e = k.put(shift(0.0, WM_WIND - WM_PEGS - 0.02, 0.0))
+    k.wm_lantern(WM_PEGS * 0.25, 0.30, 12, wm_spin(t))
+    k.at = e
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.wm_head_frame(mut k: Kit) {
+    let y = WM_WIND - WM_PEGS + 0.20
+    k.look = BEAMS
+    k.dye = HONEY
+    k.box(-1.70, y, WM_AXIS - 0.09, 1.70, y + 0.15, WM_AXIS + 0.09)
+    k.look = IRON
+    k.dye = 0
+    k.turned(0.0, y - 0.05, WM_AXIS, [v2(0.0, 0.0), v2(0.07, 0.0), v2(0.10, 0.05), v2(0.0, 0.05)], 14)
+    k.look = WM_OAK
+    k.rod(v3(0.0, WM_WIND, 0.0), v3(0.0, WM_WIND, -2.0), 0.13, 12)
+    k.lamp(v3(-0.55, WM_WIND + 0.55, 0.10), 3.4, 0.25, 4.5, v3(1.0, 0.88, 0.66))
+    k.lamp(v3(0.0, 9.55, 0.05), 1.6, 0.20, 3.0, v3(1.0, 0.90, 0.72))
+}
+
+fn Kit.wm_tray(mut k: Kit, t: f32) {
+    let b = k.put(shift(WM_CX, 0.0, WM_AXIS))
+    k.wm_pole(-0.35, 2.88, wm_spin(t))
+    let e = k.put(shift(0.0, WM_KITCHEN + 0.505, 0.0).then(turn_y(wm_spin(t))))
+    k.look = WM_CREAM
+    k.dye = 0
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.12, 0.020), v2(0.375, 0.024), v2(0.385, 0.036), v2(0.375, 0.046), v2(0.0, 0.046)], 34)
+    k.look = WM_GILD
+    k.turned(0.0, 0.046, 0.0, [v2(WM_POLE + 0.005, 0.0), v2(WM_POLE + 0.040, 0.0), v2(WM_POLE + 0.030, 0.035), v2(WM_POLE + 0.005, 0.035)], 20)
+    for i in 0..3 {
+        let a = f(i) / 3.0 * TAU
+        let g = k.put(turn_y(a).then(shift(0.0, 0.046, 0.258)))
+        k.bake_of(1, 0.62)
+        k.at = g
+        let g = k.put(turn_y(a + TAU / 6.0).then(shift(0.0, 0.046, 0.262)))
+        k.look = GLAZED
+        k.dye = CRIMSON
+        k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.052, 0.0), v2(0.058, 0.02), v2(0.056, 0.085), v2(0.044, 0.098), v2(0.0, 0.098)], 14)
+        k.look = FABRIC
+        k.dye = WHITE
+        k.turned(0.0, 0.094, 0.0, [v2(0.062, -0.012), v2(0.052, 0.010), v2(0.0, 0.020)], 14)
+        k.dye = 0
+        k.at = g
+    }
+    k.at = e
+    k.at = b
+}
+
+fn Kit.wm_pass(mut k: Kit, t: f32) {
+    let b = k.put(shift(WM_CX, 0.0, WM_AXIS))
+    k.wm_pole(WM_MEAL + 0.005, WM_MEAL + 2.19, wm_spin(t))
+    k.at = b
+}
+
+fn Kit.wm_stone_works(mut k: Kit, t: f32) {
+    let b = k.put(shift(WM_CX, WM_STONES, WM_AXIS))
+    k.wm_pole(0.005, 2.24, wm_spin(t))
+    let r: f32 = 0.613
+    let e = k.put(shift(0.0, 1.655, 0.0).then(turn_y(wm_spin(t))))
+    k.look = WM_OAK
+    k.dye = 0
+    k.turned(0.0, -0.055, 0.0, [v2(r - 0.17, 0.0), v2(r - 0.03, 0.0), v2(r - 0.03, 0.11), v2(r - 0.17, 0.11), v2(r - 0.17, 0.0)], 54)
+    for i in 0..6 { let g = k.put(turn_y((f(i) + 0.5) / 6.0 * TAU)); k.box(-0.040, -0.040, 0.05, 0.040, 0.040, r - 0.14); k.at = g }
+    k.look = WM_POPPY
+    k.turned(0.0, -0.014, 0.0, [v2(r - 0.04, 0.0), v2(r - 0.022, 0.0), v2(r - 0.022, 0.028), v2(r - 0.04, 0.028)], 54)
+    k.look = WM_CREAM
+    for i in 0..36 { let a = f(i) / 36.0 * TAU; k.rod(v3(sin(a) * (r - 0.04), 0.0, cos(a) * (r - 0.04)), v3(sin(a) * (r + 0.060), 0.0, cos(a) * (r + 0.060)), 0.022, 6) }
+    for i in 0..3 { let g = k.put(turn_y((f(i) + 0.22) / 3.0 * TAU).then(shift(0.0, 0.055, r - 0.095)).then(turn_y(-PI * 0.5 + 0.40))); k.wm_mouse(0.172, IVORY, SCARLET, false, 1.0, sin(t * TAU)); k.at = g }
+    k.at = e
+    let e = k.put(shift(WM_NUT_X, 1.655, 0.0))
+    k.wm_lantern(r * 0.5, 0.24, 18, -wm_spin(t) * 2.0)
+    k.at = e
+    let e = k.put(shift(WM_NUT_X, 0.0, 0.0).then(turn_y(-wm_spin(t) * 2.0)))
+    k.look = IRON
+    k.rod(v3(0.0, 0.30, 0.0), v3(0.0, 1.60, 0.0), 0.030, 8)
+    k.look = WM_GRIT
+    k.turned(0.0, 0.200, 0.0, [v2(0.085, 0.0), v2(0.52, 0.0), v2(0.53, 0.02), v2(0.53, 0.15), v2(0.50, 0.17), v2(0.085, 0.17), v2(0.085, 0.0)], 40)
+    k.look = IRON
+    k.turned(0.0, 0.260, 0.0, [v2(0.528, 0.0), v2(0.542, 0.0), v2(0.542, 0.045), v2(0.528, 0.045)], 40)
+    k.look = WM_POPPY
+    for i in 0..3 {
+        let a = f(i) / 3.0 * TAU
+        k.touch([v3(sin(a) * 0.12, 0.375, cos(a) * 0.12), v3(sin(a + 0.35) * 0.30, 0.375, cos(a + 0.35) * 0.30), v3(sin(a + 0.60) * 0.49, 0.373, cos(a + 0.60) * 0.49)], 2.6, 8, 2, 0.9)
+        k.wm_stud(v3(sin(a) * 0.545, 0.283, cos(a) * 0.545), 0.035)
+    }
+    k.at = e
+    k.at = b
+    k.dye = 0
+}
+fn Kit.wm_stud(mut k: Kit, c: V3, s: f32) { k.ball(c, v3(s, s, s), 9) }

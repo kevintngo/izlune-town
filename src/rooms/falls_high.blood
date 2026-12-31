@@ -1,0 +1,357 @@
+namespace town
+
+fn Kit.wf_flight(mut k: Kit, a: V3, b: V3, deep: f32, n: u64, rail_: f32) {
+    let rail = abs(rail_)
+    let side = if rail_ > 0.0 { 0.05 } else { 0.03 - deep }
+    let was = k.look
+    let dye = k.dye
+    k.look = WF_PLANK
+    let way = b.sub(a)
+    let run = way.x / f(n)
+    let rise = way.y / f(n)
+    k.dye = CLAY
+    for z in [a.z - deep + 0.05, a.z] {
+        let up = 0.10
+        let _ = k.fresh()
+        k.sweep([v3(a.x - run * 0.2, a.y - 0.02, z), v3(b.x + run * 0.1, b.y - 0.02, z)], [v2(-0.12, -0.025), v2(-0.12, 0.025), v2(up * 0.2, 0.025), v2(up * 0.2, -0.025), v2(-0.12, -0.025)], v3(0.0, 0.0, 1.0), false)
+    }
+    k.dye = 0
+    for i in 0..n {
+        let x = a.x + run * (f(i) + 0.5)
+        let y = a.y + rise * (f(i) + 1.0)
+        let w = abs(run) * 0.62
+        let _ = k.fresh()
+        k.box(x - w, y - 0.035, a.z - deep, x + w, y, a.z + 0.035)
+    }
+    if rail > 0.0 {
+        k.dye = CLAY
+        let h: f32 = 0.74
+        let m = umax((f(n) * rail / 3.0).to_u64(), 2)
+        let e = a.lerp(b, rail)
+        for i in 0..m + 1 {
+            let t = f(i) / f(m) * rail
+            let p = a.lerp(b, t).add(v3(0.0, 0.02, side))
+            let _ = k.fresh()
+            k.rod(p, p.add(v3(0.0, h, 0.0)), 0.026, 6)
+        }
+        let _ = k.fresh()
+        k.rod(a.add(v3(-way.x * 0.04, h - way.y * 0.04, side + 0.005)), e.add(v3(way.x * 0.02, h + way.y * 0.02, side + 0.005)), 0.030, 6)
+        let _ = k.fresh()
+        k.rod(a.add(v3(0.0, h * 0.52, side + 0.005)), e.add(v3(0.0, h * 0.52, side + 0.005)), 0.018, 6)
+    }
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.wf_landing(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32, prop: f32) {
+    let was = k.look
+    let dye = k.dye
+    k.look = WF_PLANK
+    k.dye = 0
+    k.box(x0, y - 0.05, z - deep, x1, y, z + 0.04)
+    k.dye = CLAY
+    k.box(x0 + 0.03, y - 0.17, z - 0.05, x1 - 0.03, y - 0.052, z + 0.012)
+    for x in [x0 + 0.12, x1 - 0.12] {
+        let _ = k.fresh()
+        k.rod(v3(x, y - 0.12, z - 0.06), v3(x, y - prop, z - deep - 0.05), 0.036, 6)
+    }
+    k.look = was
+    k.dye = dye
+}
+const WF_TEA: V3 = V3 { x: 3.56, y: 5.02, z: -3.36 }
+fn wf_tea() -> V3 { wf_at(WF_TEA.x, WF_TEA.y, WF_TEA.z) }
+
+fn wf_roof(x: f32, v: f32) -> V3 {
+    let half = mix(1.70, 1.24, power(v, 0.8))
+    let q = x * half
+    v3(q, 1.98 + 1.02 * (0.34 * v + 0.66 * v * v) + 0.20 * power(abs(x), 3.5) * power(1.0 - v, 2.0) + 0.05 * x * x * v, mix(0.46, -0.78, v))
+}
+
+fn Kit.wf_hut(mut k: Kit) {
+    let was = k.look
+    let p0 = wf_tea()
+    let at = k.put(shift(p0.x, p0.y, p0.z))
+    k.look = WF_PLANK
+    k.dye = 0
+    k.box(-1.68, -0.07, -1.95, 1.62, 0.0, 0.03)
+    k.dye = CLAY
+    k.box(-1.64, -0.21, -0.12, 1.58, -0.072, -0.02)
+    for x in [-1.40f32, -0.45, 0.50, 1.42] {
+        let _ = k.fresh()
+        k.rod(v3(x, -0.14, -0.07), v3(x + 0.02, -0.95, -0.98), 0.050, 7)
+    }
+    k.look = WF_PLANK
+    k.dye = CHESTNUT
+    for x in [-1.32f32, 1.32] {
+        for z in [-0.10f32, -1.55] { let _ = k.fresh(); k.rod(v3(x, 0.0, z), v3(x, 2.02, z), 0.050, 8) }
+    }
+    let _ = k.fresh()
+    k.box(-1.42, 1.84, -0.15, 1.42, 1.95, -0.05)
+    k.look = WF_WOOL
+    k.dye = IVORY
+    k.plate([v2(-1.30, 0.0), v2(1.30, 0.0), v2(1.30, 1.98), v2(-1.30, 1.98)], [ring2(0.82, 1.17, 0.37, 28)], -1.64, -1.56)
+    k.look = WF_PLANK
+    k.dye = CHESTNUT
+    k.bar(ring2(0.82, 1.17, 0.38, 28), -1.55, 0.055, 0.05, true)
+    for q in [-0.14f32, 0.14] {
+        let l = sqrt(0.137 - q * q)
+        k.rod(v3(0.82 + q, 1.17 - l, -1.60), v3(0.82 + q, 1.17 + l, -1.60), 0.0135, 5)
+        k.rod(v3(0.82 - l, 1.17 + q, -1.60), v3(0.82 + l, 1.17 + q, -1.60), 0.0135, 5)
+    }
+    k.look = WF_PLANK
+    k.dye = TEAL
+    k.box(-1.30, 0.0, -1.555, 1.30, 0.62, -1.53)
+    k.dye = CHESTNUT
+    for y in [0.98f32, 1.36] { let _ = k.fresh(); k.box(-1.22, y, -1.54, -0.18, y + 0.035, -1.32) }
+    k.look = CHINA
+    for i in 0..5 {
+        k.dye = [WHITE, SKYBLUE, WHITE, PINK, WHITE][i]
+        k.turned(-1.10 + 0.20 * f(i), 1.015, -1.42, [v2(0.035, 0.0), v2(0.075, 0.045), v2(0.085, 0.095), v2(0.0, 0.095)], 12)
+    }
+    for i in 0..3 {
+        k.dye = [COBALT, WHITE, TEAL][i]
+        k.turned(-1.02 + 0.30 * f(i), 1.395, -1.42, [v2(0.06, 0.0), v2(0.095, 0.05), v2(0.085, 0.15), v2(0.045, 0.19), v2(0.0, 0.20)], 12)
+    }
+    k.look = WF_PLANK
+    k.dye = CLAY
+    k.box(-1.24, 0.0, -1.10, -0.70, 0.52, -0.55)
+    k.look = IRON
+    k.dye = 0
+    k.turned(-0.97, 0.52, -0.82, [v2(0.17, 0.0), v2(0.19, 0.05), v2(0.16, 0.10), v2(0.0, 0.10)], 14)
+    k.look = WF_TILE
+    k.dye = NAVY
+    k.turned(-0.97, 0.62, -0.82, [v2(0.10, 0.0), v2(0.155, 0.07), v2(0.15, 0.15), v2(0.09, 0.21), v2(0.0, 0.22)], 16)
+    k.ball(v3(-0.97, 0.86, -0.82), v3(0.025, 0.025, 0.025), 8)
+    k.tube([v3(-0.83, 0.72, -0.80), v3(-0.74, 0.76, -0.79), v3(-0.70, 0.83, -0.78)], [0.034, 0.026, 0.018], 7)
+    k.tube([v3(-1.09, 0.78, -0.82), v3(-1.08, 0.94, -0.82), v3(-0.97, 1.00, -0.82), v3(-0.86, 0.94, -0.82), v3(-0.85, 0.78, -0.82)], [0.013, 0.013], 6)
+    k.look = WF_PLANK
+    k.dye = CLAY
+    k.box(0.26, 0.40, -0.72, 0.84, 0.445, -0.30)
+    for x in [0.31f32, 0.79] { let _ = k.fresh(); k.rod(v3(x, 0.0, -0.36), v3(x, 0.41, -0.36), 0.024, 6) }
+    for x in [-0.22f32, 1.15] {
+        k.look = WF_PLANK
+        k.dye = CLAY
+        k.turned(x, 0.0, -0.52, [v2(0.13, 0.0), v2(0.15, 0.21), v2(0.0, 0.21)], 12)
+        k.look = WF_WOOL
+        k.dye = ROSE
+        k.turned(x, 0.21, -0.52, [v2(0.16, 0.0), v2(0.18, 0.03), v2(0.16, 0.065), v2(0.0, 0.07)], 14)
+    }
+    k.look = CHINA
+    for x in [0.40f32, 0.70] { k.dye = WHITE; k.turned(x, 0.445, -0.48, [v2(0.025, 0.0), v2(0.05, 0.035), v2(0.055, 0.07), v2(0.0, 0.07)], 10) }
+    k.dye = PINK
+    k.turned(0.55, 0.445, -0.60, [v2(0.05, 0.0), v2(0.09, 0.012), v2(0.0, 0.014)], 12)
+    k.look = WF_WOOL
+    for i in 0..7 {
+        let x = -1.24 + 0.355 * f(i)
+        k.dye = if i % 2 == 0 { ROSE } else { BLUSH }
+        k.sheet(4, 4, { u, v => v3(x + 0.335 * u, 1.86 - 0.30 * (1.0 - v) - 0.012 * sin(u * PI), -0.03 + 0.018 * sin(u * 6.0 + f(i)) * (1.0 - v)) })
+    }
+    k.look = WF_TILE
+    k.dye = 0
+    k.sheet(40, 14, { u, v => wf_roof(u * 2.0 - 1.0, v) })
+    for m in [-1.0f32, 1.0] {
+        k.sheet(12, 14, { u, v =>
+            let w = if m > 0.0 { u } else { 1.0 - u }
+            let e = wf_roof(m, v)
+            let b = v3(e.x, e.y, mix(-2.02, -0.78, v))
+            e.lerp(b, w)
+        })
+    }
+    k.look = WF_PLANK
+    k.dye = CHESTNUT
+    k.sheet(40, 2, { u, v => let p = wf_roof(u * 2.0 - 1.0, 0.0); v3(p.x * 0.99, p.y - 0.10 * (1.0 - v), p.z - 0.015) })
+    k.sheet(40, 3, { u, v => let p = wf_roof(u * 2.0 - 1.0, 0.0); v3(p.x * 0.985, p.y - 0.10 - 0.02 * v, mix(p.z - 0.02, -0.10, v)) })
+    for m in [-1.0f32, 1.0] {
+        let e = wf_roof(m, 0.0)
+        k.sheet(8, 2, { u, v => v3(e.x * 0.99, mix(e.y, 2.02, u) - 0.10 * (1.0 - v), mix(e.z - 0.02, -2.02, u)) })
+        k.sheet(8, 2, { u, v => v3(mix(e.x * 0.985, m * 1.32, v), mix(e.y, 2.02, u) - 0.10, mix(e.z - 0.02, -2.02, u)) })
+    }
+    k.look = WF_TILE
+    k.dye = COBALT
+    let ridge: Vec<V3> = []
+    for i in 0..13 { let p = wf_roof(f(i) / 6.0 - 1.0, 1.0); ridge.push(v3(p.x * 1.05, p.y + 0.045, p.z + 0.02)) }
+    k.tube(ridge, [0.070, 0.070], 9)
+    for m in [-1.0f32, 1.0] {
+        let e = wf_roof(m, 1.0)
+        k.tube([v3(e.x * 1.04, e.y + 0.05, e.z), v3(e.x * 1.13, e.y + 0.12, e.z), v3(e.x * 1.16, e.y + 0.23, e.z), v3(e.x * 1.10, e.y + 0.30, e.z)], [0.065, 0.05, 0.036, 0.014], 8)
+        let hip: Vec<V3> = []
+        for i in 0..11 { let p = wf_roof(m, 1.0 - f(i) / 10.0); hip.push(p.add(v3(0.0, 0.030, 0.012))) }
+        let last = hip[10]
+        hip.push(last.add(v3(m * 0.09, 0.055, 0.05)))
+        k.tube(hip, [0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.045, 0.018], 7)
+    }
+    k.lamp(v3(0.35, 1.70, -0.40), 3.2, 0.40, 3.4, v3(1.0, 0.86, 0.66))
+    k.lamp(v3(-0.60, 0.95, -0.40), 0.9, 0.25, 1.8, v3(1.0, 0.76, 0.52))
+    for x in [-1.50f32, 1.50] { k.paper_lantern(v3(x, 1.86, 0.10), 0.11, 1.25, IVORY) }
+    k.look = was
+    k.dye = 0
+    k.at = at
+}
+fn wf_bridge(right: bool) -> V3 { if right { wf_at(1.30, 7.20, -3.42) } else { wf_at(-2.46, 6.96, -3.42) } }
+
+fn Kit.wf_heads(mut k: Kit) {
+    let was = k.look
+    for right in [false, true] {
+        let p = wf_bridge(right)
+        let m: f32 = if right { 1.0 } else { -1.0 }
+        let x0 = if right { p.x - 0.02 } else { p.x - 1.92 }
+        let x1 = if right { p.x + 1.20 } else { p.x + 0.02 }
+        k.wf_landing(x0, x1, p.y, p.z + 0.14, 1.00, 0.85)
+        k.look = WF_PLANK
+        k.dye = CHESTNUT
+        for z in [p.z + 0.08, p.z - 0.325] {
+            let _ = k.fresh()
+            k.rod(v3(p.x + m * 0.08, p.y - 0.10, z), v3(p.x + m * 0.08, p.y + 0.96, z), 0.052, 8)
+            k.look = WF_PLANK
+            let _ = k.fresh()
+            k.ball(v3(p.x + m * 0.08, p.y + 0.97, z), v3(0.062, 0.05, 0.062), 9)
+            for y in [0.74f32, 0.80] { k.mark([v3(p.x + m * 0.08 - 0.055, p.y + y, z + 0.056), v3(p.x + m * 0.08 + 0.055, p.y + y + 0.01, z + 0.056)], 2.4, 7) }
+        }
+        k.dye = 0
+    }
+    k.look = was
+}
+fn wf_mouth() -> Vec<V2> { [v2(0.14, 2.20), v2(0.60, 2.14), v2(1.44, 2.18), v2(1.52, 2.70), v2(1.42, 3.26), v2(1.08, 3.66), v2(0.62, 3.76), v2(0.24, 3.46), v2(0.06, 2.86)] }
+
+fn Kit.wf_den(mut k: Kit) {
+    let was = k.look
+    let z: f32 = -4.15
+    let t = wf_size(z)
+    let mouth = wf_mouth()
+    let ring: Vec<V2> = [wf_flat(p, t) for p in [v2(1.74, 0.62), v2(1.60, 1.30), v2(1.78, 2.05), v2(1.66, 2.80), v2(1.84, 3.50), v2(1.70, 4.10), v2(1.76, 4.52), v2(1.48, 4.86), v2(0.40, 4.95), v2(-1.95, 4.95), v2(-2.06, 3.80), v2(-1.90, 2.70), v2(-2.04, 1.60), v2(-1.98, 0.62)]]
+    let hole: Vec<V2> = [wf_flat(p, t) for p in mouth]
+    k.look = WF_WET
+    k.dye = 0
+    let _ = k.fresh()
+    k.plate([v2(p.x, max(p.y, 0.02)) for p in ring], [hole.clone()], z - 0.12, z)
+    let n = mouth.len()
+    let mid = v2(0.80, 2.86)
+    let back: Vec<V2> = []
+    let half: Vec<V2> = []
+    let d = dice(57)
+    for p in mouth {
+        half.push(mid.lerp(p, d.span(0.92, 1.06)))
+        back.push(mid.lerp(p, d.span(0.74, 0.86)))
+    }
+    k.look = WF_CAVE
+    for i in 0..n {
+        let j = (i + 1) % n
+        let a = wf_at(mouth[i].x, mouth[i].y, z - 0.02)
+        let b = wf_at(mouth[j].x, mouth[j].y, z - 0.02)
+        let c = wf_at(half[i].x, half[i].y, z - 0.58)
+        let e = wf_at(half[j].x, half[j].y, z - 0.58)
+        let g = wf_at(back[i].x, back[i].y, z - 1.14)
+        let h = wf_at(back[j].x, back[j].y, z - 1.14)
+        let _ = k.fresh()
+        k.flat3(a, c, e)
+        k.flat3(a, e, b)
+        let _ = k.fresh()
+        k.flat3(c, g, h)
+        k.flat3(c, h, e)
+    }
+    let _ = k.fresh()
+    k.wf_face(back, { x, _ => z - 1.14 - 0.05 * (x - 0.8) })
+    let floor = wf_at(0.8, 2.20, z).y
+    k.look = WF_WOOL
+    k.dye = CRIMSON
+    k.box(0.52, floor - 0.02, -4.92, 1.98, floor + 0.022, -4.30)
+    k.dye = CREAM
+    for x in [0.66f32, 1.84] { k.mark([v3(x, floor + 0.026, -4.90), v3(x, floor + 0.026, -4.30)], 3.0, 1) }
+    let l = wf_at(0.80, 3.62, z - 0.62)
+    k.paper_lantern(l, 0.15, 1.30, BUTTER)
+    k.lamp(v3(l.x, l.y - 0.36, l.z + 0.10), 5.2, 0.26, 4.5, v3(1.0, 0.80, 0.50))
+    k.lamp(v3(l.x - 0.1, l.y - 0.95, -3.55), 1.8, 0.30, 2.6, v3(1.0, 0.82, 0.56))
+    k.dye = 0
+    let brow = wf_crag_of([v2(1.60, 3.62), v2(1.62, 3.90), v2(1.16, 4.06), v2(0.30, 4.12), v2(-0.10, 3.86), v2(0.16, 3.66), v2(0.90, 3.72)], -3.62, 0.62, 0.16, 0.18, 0.10, 0.12, 1, WF_WET, 61)
+    k.wf_crag(brow)
+    let p = wf_at(1.42, 2.24, -3.42)
+    k.wf_landing(p.x, wf_at(2.02, 2.24, -3.42).x, p.y, -3.42, 0.62, 0.8)
+    k.look = was
+}
+fn wf_flat(p: V2, t: f32) -> V2 { v2(p.x / t, WF_EYE + (p.y - WF_EYE) / t) }
+
+fn wf_arch(u: f32, w: f32) -> V2 {
+    if u < 0.30 { return v2(w, u / 0.30 * 1.24) }
+    if u > 0.70 { return v2(-w, (1.0 - u) / 0.30 * 1.24) }
+    let a = (u - 0.30) / 0.40 * PI
+    v2(w * cos(a), 1.24 + w * sin(a))
+}
+
+fn Kit.wf_door(mut k: Kit) {
+    let was = k.look
+    let deck = wf_bridge(false).y
+    let x: f32 = -3.14
+    let face = wf_crags()[2].on(x, 7.35, 0.0)
+    let at = k.put(shift(face.x, deck, face.z + 0.03))
+    let arch: Vec<V2> = [v2(0.36, 0.0), v2(0.36, 1.24)]
+    for i in 1..9 { let a = f(i) / 9.0 * PI; arch.push(v2(0.36 * cos(a), 1.24 + 0.36 * sin(a))) }
+    arch.push(v2(-0.36, 1.24))
+    arch.push(v2(-0.36, 0.0))
+    k.look = WF_PLANK
+    k.dye = LEMON
+    k.plate(arch, [ring2(0.0, 1.20, 0.13, 14)], -0.05, 0.02)
+    k.look = LAMP_GLASS
+    k.dye = AMBER
+    k.plate(ring2(0.0, 1.20, 0.13, 14), [], -0.04, 0.0)
+    k.look = WF_PLANK
+    k.dye = CHESTNUT
+    k.bar(ring2(0.0, 1.20, 0.135, 14), 0.03, 0.035, 0.03, true)
+    k.rod(v3(0.0, 1.07, 0.02), v3(0.0, 1.33, 0.02), 0.010, 5)
+    k.rod(v3(-0.13, 1.20, 0.02), v3(0.13, 1.20, 0.02), 0.010, 5)
+    k.look = GOLD
+    k.dye = 0
+    k.ball(v3(0.25, 0.80, 0.05), v3(0.032, 0.032, 0.032), 9)
+    let d = dice(8)
+    let n: u64 = 13
+    for i in 0..n {
+        let a = f(i) + 0.05
+        let b = f(i + 1) - 0.05
+        let r1 = d.span(0.53, 0.61)
+        let r2 = d.span(0.53, 0.61)
+        k.look = [WF_LILAC, WF_WET, WF_LILAC, WF_ROCK][i % 4]
+        k.dye = [0u32, CLOUD, HAZE, CLOUD, 0][i % 5]
+        let _ = k.fresh()
+        k.plate([wf_arch(a / f(n), 0.365), wf_arch(a / f(n), r1), wf_arch((a + b) * 0.5 / f(n), max(r1, r2) + 0.012), wf_arch(b / f(n), r2), wf_arch(b / f(n), 0.365)], [], -0.06, d.span(0.050, 0.085))
+    }
+    k.dye = 0
+    k.paper_lantern(v3(-0.82, 1.52, 0.10), 0.10, 1.3, IVORY)
+    k.at = at
+    k.look = CHINA
+    k.dye = COBALT
+    k.turned(-5.08, deck, -3.47, [v2(0.095, 0.0), v2(0.150, 0.16), v2(0.165, 0.19), v2(0.150, 0.20), v2(0.0, 0.19)], 16)
+    k.dye = 0
+    k.wf_azalea(v3(-5.08, deck + 0.34, -3.45), v3(0.225, 0.185, 0.20), true, 41)
+    let o = wf_crags()[2].on(-2.70, 8.13, 0.0)
+    k.look = IRON
+    k.dye = GRAPHITE
+    let _ = k.fresh()
+    k.tube([o.add(v3(0.0, 0.0, -0.05)), o.add(v3(0.0, 0.0, 0.07)), o.add(v3(0.0, 0.035, 0.125)), o.add(v3(0.0, 0.09, 0.14)), o.add(v3(0.0, 0.40, 0.14))], [0.052], 10)
+    for y in [0.13f32, 0.33] { k.turned(o.x, o.y + y, o.z + 0.14, [v2(0.054, 0.0), v2(0.064, 0.012), v2(0.064, 0.030), v2(0.054, 0.042)], 12) }
+    k.turned(o.x, o.y + 0.45, o.z + 0.14, [v2(0.0, 0.0), v2(0.115, 0.0), v2(0.060, 0.05), v2(0.0, 0.08)], 12)
+    k.smoke(o.x + 0.02, o.y + 0.50, o.z + 0.16, 0.85, 7)
+    k.dye = 0
+    k.look = was
+}
+
+fn Kit.wf_ways(mut k: Kit) {
+    let near: f32 = -2.80
+    let far: f32 = -3.36
+    let a0 = wf_at(4.10, 1.04, near)
+    let a1 = wf_at(2.66, 2.30, near)
+    k.wf_flight(a0, a1, 0.54, 9, -1.0)
+    k.wf_landing(a1.x - 0.98, a1.x + 0.10, a1.y, near, 1.12, 1.5)
+    let b0 = v3(a1.x - 0.02, a1.y, far)
+    let b1 = wf_at(4.12, 3.62, far)
+    k.wf_flight(b0, b1, 0.54, 10, 1.0)
+    let c0 = v3(b1.x - 0.02, b1.y, near)
+    k.wf_landing(b1.x - 0.10, b1.x + 0.80, b1.y, near, 1.12, 1.3)
+    let c1 = wf_at(2.86, 4.98, near)
+    k.wf_flight(c0, c1, 0.54, 10, 0.66)
+    k.wf_landing(c1.x - 0.80, c1.x + 0.06, c1.y, near, 0.56, 0.9)
+    k.wf_hut()
+    k.wf_heads()
+    k.wf_door()
+    k.wf_den()
+    let l0 = wf_at(2.26, 5.02, -3.70)
+    k.house_ladder(l0.x, l0.y, -3.66, wf_bridge(true).y + 0.06, -3.98, 0.50, CLAY)
+}

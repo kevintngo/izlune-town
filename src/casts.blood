@@ -1,0 +1,35 @@
+namespace town
+
+pub fn stage_of(name: str) -> Stage needs { std.tasks.Tasks } {
+    match name {
+        "bakehouse" => bakehouse_folk()
+        "share" => share_folk()
+        "falls" => falls_folk()
+        "birches" => birches_folk()
+        "school" => school_folk()
+        "windmill" => windmill_folk()
+        "homes" => homes_folk()
+        "vet" => vet_folk()
+        "station" => station_folk()
+        "lake" => lake_folk()
+        "clocktower" => clocktower_folk()
+        "theater" => theater_folk()
+        "palmhouse" => palmhouse_folk()
+        "museum" => museum_folk()
+        "orchard" => orchard_folk()
+        "sweets" => sweets_folk()
+        "park" => park_folk()
+        "florist" => florist_folk()
+        "courtyard" => courtyard_folk()
+        "bookshop" => bookshop_folk()
+        "market" => market_folk()
+        "inn" => inn_folk()
+        "alley" => alley_folk()
+        "makers" => makers_folk()
+        "garden" => garden_folk()
+        "music" => music_folk()
+        "harbor" => harbor_folk()
+        "way1" | "way2" | "way3" | "way4" | "way5" => street_folk(way_of(name))
+        _ => Stage.new(1)
+    }
+}

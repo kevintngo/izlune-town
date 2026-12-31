@@ -1,0 +1,380 @@
+namespace town
+
+const MK_TOOTH: f32 = 0.045
+const MK_TRAIN: f32 = -1.72
+const MK_BRASS: V3 = V3 { x: 1.0, y: 0.76, z: 0.30 }
+
+@derive(Copy)
+struct MkWheel { x: f32, y: f32, teeth: f32 }
+
+fn mk_train_wheels() -> Vec<MkWheel> {
+    let a = MkWheel { x: -1.761, y: 1.30, teeth: 48.0 }
+    let b = MkWheel { x: 0.0, y: 1.674, teeth: 32.0 }
+    let c = mk_next(b, 20.0, -0.84)
+    let d = mk_next(c, 12.0, 0.56)
+    [a, b, c, d]
+}
+fn mk_next(a: MkWheel, teeth: f32, way: f32) -> MkWheel { let r = (a.teeth + teeth) * MK_TOOTH * 0.5; MkWheel { x: a.x + cos(way) * r, y: a.y + sin(way) * r, teeth } }
+
+fn mk_mesh(a: MkWheel, b: MkWheel, turn: f32) -> f32 {
+    let way = std.f32.atan2(b.y - a.y, b.x - a.x)
+    way + PI - ((turn - way) * a.teeth / TAU + 0.5) * TAU / b.teeth
+}
+fn mk_beat(t: f32) -> f32 { t - 0.80 * sin(t * TAU * 4.0) / (TAU * 4.0) }
+fn Kit.mk_brass(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: MK_BRASS, pitch: 8.0, ink: 7, edge: 7, line: 0.95, most: 0.30 }) }
+fn Kit.mk_copper(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.94, 0.52, 0.32), pitch: 8.0, ink: 7, edge: 7, line: 0.95, most: 0.34 }) }
+fn Kit.mk_enamel(mut k: Kit, wash: V3) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash, pitch: 8.5, ink: 8, line: 0.95, most: 0.34 }) }
+
+fn mk_cog_line(teeth: f32) -> Vec<V2> {
+    let m = MK_TOOTH
+    let r = teeth * m * 0.5
+    let step_ = TAU / teeth
+    let out: Vec<V2> = []
+    for i in 0..(teeth + 0.5).to_u64() {
+        for q in [(-0.31f32, r - 1.15 * m), (-0.24, r - 0.10 * m), (-0.13, r + 0.90 * m), (0.13, r + 0.90 * m), (0.24, r - 0.10 * m), (0.31, r - 1.15 * m)] {
+            let a = (f(i) + q.0) * step_
+            out.push(v2(cos(a) * q.1, sin(a) * q.1))
+        }
+    }
+    out
+}
+
+fn mk_spoke_holes(n: u64, w: f32, r0: f32, r1: f32, arch: f32) -> Vec<Vec<V2>> {
+    let holes: Vec<Vec<V2>> = []
+    for i in 0..n {
+        let c = (f(i) + 0.5) * TAU / f(n)
+        let ring: Vec<V2> = []
+        let h0 = max(PI / f(n) - w * 0.5 / r0, 0.02)
+        for q in 0..9 { let u = f(q) / 4.0 - 1.0; let r = r1 - arch * (1.0 - sqrt(max(1.0 - u * u * 0.96, 0.0))); let h = PI / f(n) - w * 0.5 / r; ring.push(v2(cos(c + u * h) * r, sin(c + u * h) * r)) }
+        for q in 0..3 { let u = 1.0 - f(q); ring.push(v2(cos(c + u * h0) * r0, sin(c + u * h0) * r0)) }
+        holes.push(ring)
+    }
+    holes
+}
+
+fn Kit.mk_cog(mut k: Kit, teeth: f32, spokes: u64, metal: u32, trim: u32, turn: f32) {
+    let r = teeth * MK_TOOTH * 0.5
+    let b = k.put(turn_z(turn))
+    k.look = metal
+    let rim = r - MK_TOOTH * 1.15
+    let hub = min(r * 0.24, 0.20)
+    let wide = mix(0.050, 0.058, sat((r - 0.4) * 2.0))
+    k.plate(mk_cog_line(teeth), mk_spoke_holes(spokes, wide, hub + 0.045, rim - 0.075, 0.14 * r), -0.060, 0.060)
+    k.look = trim
+    k.prism_ring(rim - 0.062, rim - 0.018, 0.058, 0.078, 56)
+    k.prism(ring2(0.0, 0.0, hub, 24), 0.058, 0.090)
+    k.look = metal
+    k.prism(ring2(0.0, 0.0, hub * 0.62, 18), 0.088, 0.125)
+    k.at = b
+}
+
+fn Kit.mk_star_wheel(mut k: Kit, r: f32, metal: u32, trim: u32, turn: f32) {
+    let b = k.put(turn_z(turn))
+    k.look = metal
+    let line: Vec<V2> = []
+    for i in 0..6 {
+        let a = f(i) * TAU / 6.0
+        for q in [(-0.36f32, 0.50f32), (-0.12, 0.60), (0.10, 1.0), (0.16, 0.99), (0.17, 0.56)] { let g = a + q.0 * TAU / 6.0; line.push(v2(cos(g) * r * q.1, sin(g) * r * q.1)) }
+    }
+    k.plate(line, [ring2(cos(f(i) * TAU / 6.0 + 0.10) * r * 0.36, sin(f(i) * TAU / 6.0 + 0.10) * r * 0.36, r * 0.075, 12) for i in 0..6], -0.030, 0.030)
+    k.look = trim
+    k.prism(ring2(0.0, 0.0, r * 0.20, 18), 0.028, 0.055)
+    k.at = b
+}
+
+fn Kit.mk_bevel(mut k: Kit, r: f32, teeth: u64, metal: u32, turn: f32) {
+    let b = k.put(turn_z(turn))
+    let up = k.put(turn_x(PI * 0.5))
+    k.look = metal
+    k.lathe([v2(0.0, -0.075), v2(r + 0.005, -0.075), v2(r + 0.010, -0.040), v2(r * 0.66, 0.020), v2(r * 0.34, 0.020), v2(r * 0.34, 0.055), v2(0.0, 0.055)], 28)
+    k.at = up
+    for i in 0..teeth { let a = f(i) / f(teeth) * TAU; let w: f32 = 0.30 * PI * r / f(teeth); let c = cos(a); let s = sin(a); k.flat([v3(c * r * 1.05 + s * w, s * r * 1.05 - c * w, -0.022), v3(c * r * 1.05 - s * w, s * r * 1.05 + c * w, -0.022), v3(c * r * 0.68 - s * w * 0.7, s * r * 0.68 + c * w * 0.7, 0.036), v3(c * r * 0.68 + s * w * 0.7, s * r * 0.68 - c * w * 0.7, 0.036)]) }
+    k.at = b
+}
+const MK_STAR: f32 = 0.36
+const MK_SWING_X: f32 = 2.44
+const MK_SWING_Y: f32 = 2.27
+const MK_SWING: f32 = 1.0
+
+pub fn Kit.mk_dial(mut k: Kit, r: f32, rim: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = rim
+    k.dye = 0
+    k.prism_ring(r * 0.90, r * 1.12, 0.0, 0.030 + r * 0.05, 30)
+    k.look = CHINA
+    k.dye = WHITE
+    k.prism(ring2(0.0, 0.0, r * 0.94, 30), 0.0, 0.018)
+    for i in 0..12 { let a = f(i) * TAU / 12.0; let l: f32 = if i % 3 == 0 { 0.70 } else { 0.78 }; k.touch([v3(cos(a) * r * l, sin(a) * r * l, 0.021), v3(cos(a) * r * 0.86, sin(a) * r * 0.86, 0.021)], if i % 3 == 0 { 2.4 } else { 1.5 }, 8, 1, 1.0) }
+    k.mk_hands(r, 10.0 / 12.0 + 1.0 / 72.0, 1.0 / 6.0, 0.026)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_hands(mut k: Kit, r: f32, hour: f32, minute: f32, z: f32) {
+    k.look = PAINTED
+    k.dye = NAVY
+    for i in 0..2 {
+        let b = k.put(turn_z(-(if i == 0 { hour } else { minute }) * TAU))
+        let l: f32 = if i == 0 { 0.50 } else { 0.76 }
+        let w: f32 = if i == 0 { 0.075 } else { 0.050 }
+        k.prism([v2(-w * 0.45 * r, -0.14 * r), v2(w * 0.45 * r, -0.14 * r), v2(w * r, l * 0.62 * r), v2(0.0, l * r), v2(-w * r, l * 0.62 * r)], z + 0.006 * f(i), z + 0.006 * f(i) + 0.005)
+        k.at = b
+    }
+    k.look = GOLD
+    k.dye = 0
+    k.ball(v3(0.0, 0.0, z + 0.012), v3(r * 0.075, r * 0.075, 0.010), 9)
+}
+
+fn Kit.mk_train_frame(mut k: Kit) {
+    let w = mk_train_wheels()
+    let brass = k.mk_brass()
+    let iron = k.mk_enamel(v3(0.60, 0.80, 0.77))
+    let z0 = MK_TRAIN - 0.34
+    k.look = iron
+    k.dye = 0
+    for x in [-3.04f32, 2.94] {
+        k.box(x - 0.055, 0.06, z0, x + 0.055, 2.44, z0 + 0.12)
+        k.box(x - 0.13, 0.0, z0 - 0.04, x + 0.13, 0.06, z0 + 0.22)
+    }
+    k.box(-3.16, 2.40, z0, 3.06, 2.50, z0 + 0.14)
+    k.box(-3.04, 0.0, z0 + 0.02, 2.94, 0.09, z0 + 0.10)
+    let b = k.put(shift(0.0, 0.0, z0 + 0.03))
+    k.mk_bracket(-2.985, 2.40, 0.52, VERDIGRIS)
+    k.mk_bracket(2.885, 2.40, -0.40, VERDIGRIS)
+    k.at = b
+    k.look = iron
+    k.dye = 0
+    let z = MK_TRAIN + 0.16
+    let a = w[0]
+    k.bar([v2(a.x - 0.50, 0.03), v2(a.x, a.y)], z, 0.075, 0.055, false)
+    k.bar([v2(a.x + 0.50, 0.03), v2(a.x, a.y)], z, 0.075, 0.055, false)
+    k.bar([v2(a.x - 0.36, 0.42), v2(a.x + 0.36, 0.42)], z, 0.055, 0.045, false)
+    for s in [-1.0f32, 1.0] { k.block(a.x + s * 0.50, 0.0, z + 0.02, 0.20, 0.045, 0.16) }
+    let c = w[2]
+    k.block(c.x, 0.0, z + 0.03, 0.22, 0.05, 0.18)
+    k.bar([v2(c.x, 0.04), v2(c.x, c.y)], z, 0.080, 0.055, false)
+    let d = w[3]
+    let px: f32 = 2.02
+    k.box(px - 0.040, 0.0, z + 0.10, px + 0.040, 2.44, z + 0.17)
+    k.block(px, 0.0, z + 0.135, 0.22, 0.05, 0.18)
+    k.box(px - 0.05, 2.36, z0 + 0.10, px + 0.05, 2.46, z + 0.17)
+    k.bar([v2(px, d.y - 0.36), v2(d.x, d.y)], z + 0.115, 0.050, 0.045, false)
+    k.bar([v2(px, d.y + MK_STAR + 0.42), v2(d.x, d.y + MK_STAR + 0.15)], z + 0.115, 0.050, 0.045, false)
+    k.box(MK_SWING_X - 0.05, MK_SWING_Y - 0.03, z0 + 0.10, MK_SWING_X + 0.05, 2.46, z - 0.02)
+    k.look = brass
+    for q in [(c.x, c.y, z + 0.05, 0.085f32), (d.x, d.y, z + 0.155, 0.060), (d.x, d.y + MK_STAR + 0.15, z + 0.155, 0.045), (MK_SWING_X, MK_SWING_Y, z - 0.02, 0.060)] { k.prism(ring2(q.0, q.1, q.3, 18), q.2, q.2 + 0.035) }
+    let dial = k.put(shift(a.x, a.y, z + 0.045))
+    k.mk_dial(0.185, brass)
+    k.at = dial
+    let s = w[1]
+    k.look = brass
+    k.dye = 0
+    k.rod(v3(s.x, s.y, MK_TRAIN + 0.10), v3(s.x, s.y, -0.62), 0.034, 10)
+    k.rod(v3(s.x, s.y + 0.20, -0.35), v3(s.x, 2.86, -0.35), 0.030, 10)
+    for y in [2.10f32, 2.50] { k.turned(s.x, y, -0.35, [v2(0.030, 0.0), v2(0.058, 0.010), v2(0.058, 0.045), v2(0.030, 0.055)], 14) }
+    k.look = iron
+    for x in [-0.27f32, 0.27] { k.box(x - 0.020, s.y - 0.12, -0.40, x + 0.020, 2.76, -0.36) }
+    k.box(-0.27, 2.30, -0.40, 0.27, 2.345, -0.36)
+    k.box(-0.27, s.y - 0.12, -0.40, 0.27, s.y - 0.075, -0.36)
+    k.look = 0
+}
+
+fn Kit.mk_train_turning(mut k: Kit, t: f32) {
+    let w = mk_train_wheels()
+    let brass = k.mk_brass()
+    let copper = k.mk_copper()
+    let blue = k.mk_enamel(v3(0.26, 0.58, 0.74))
+    let base = k.at
+    let ta = mk_beat(t) * TAU * 4.0 / 48.0
+    let tb = mk_mesh(w[0], w[1], ta)
+    let tc = mk_mesh(w[1], w[2], tb)
+    let td = mk_mesh(w[2], w[3], tc)
+    let set = [(w[0], 12u64, brass, copper, ta), (w[1], 8, blue, brass, tb), (w[2], 5, copper, brass, tc)]
+    for q in set { k.at = base.then(shift(q.0.x, q.0.y, MK_TRAIN)); k.mk_cog(q.0.teeth, q.1, q.2, q.3, q.4) }
+    k.at = base.then(shift(w[3].x, w[3].y, MK_TRAIN))
+    k.look = brass
+    let b = k.put(turn_z(td))
+    k.plate(mk_cog_line(12.0), [ring2(cos(f(i) * TAU / 3.0) * 0.12, sin(f(i) * TAU / 3.0) * 0.12, 0.050, 12) for i in 0..3], -0.060, 0.060)
+    k.at = b
+    let star = k.put(shift(0.0, 0.0, 0.16))
+    k.mk_star_wheel(MK_STAR, brass, copper, td)
+    k.at = star
+    let swing = 0.105 * cos(t * TAU * 2.0)
+    let rock = swing * 1.30
+    let anchor = k.put(shift(0.0, MK_STAR + 0.15, 0.16).then(turn_z(rock)))
+    k.look = blue
+    let arc: Vec<V2> = []
+    for i in 0..13 { let a = mix(-0.98, 0.98, f(i) / 12.0); arc.push(v2(-sin(a) * 0.405, -(MK_STAR + 0.15) + cos(a) * 0.405)) }
+    for i in 0..13 { let a = mix(0.98, -0.98, f(i) / 12.0); let r: f32 = if i == 0 || i == 12 { 0.345 } else { 0.375 + 0.055 * (cos(a) - 0.55) }; arc.push(v2(-sin(a) * r, -(MK_STAR + 0.15) + cos(a) * r)) }
+    arc.reverse()
+    k.prism(arc, -0.022, 0.022)
+    k.bar([v2(0.0, -0.12), v2(0.0, 0.24)], 0.0, 0.044, 0.036, false)
+    k.at = anchor
+    let ax = w[3].x - sin(rock) * 0.22
+    let ay = w[3].y + MK_STAR + 0.15 + cos(rock) * 0.22
+    let deep = MK_SWING_Y - ay
+    k.at = base
+    k.look = brass
+    k.rod(v3(ax, ay, MK_TRAIN + 0.17), v3(MK_SWING_X + sin(swing) * deep, ay, MK_TRAIN + 0.17), 0.012, 7)
+    k.ball(v3(ax, ay, MK_TRAIN + 0.18), v3(0.026, 0.026, 0.020), 9)
+    k.at = base.then(shift(MK_SWING_X, MK_SWING_Y, MK_TRAIN + 0.17)).then(turn_z(swing))
+    k.mk_pendulum(MK_SWING, 0.215, brass, copper)
+    k.at = base.then(shift(w[1].x, w[1].y, -0.52))
+    k.mk_bevel(0.17, 16, brass, tb)
+    k.at = base.then(shift(w[1].x, w[1].y + 0.17, -0.35)).then(turn_x(PI * 0.5))
+    k.mk_bevel(0.17, 16, copper, -tb - TAU / 32.0)
+    k.at = base
+    k.look = 0
+    k.dye = 0
+}
+
+fn Kit.mk_pendulum(mut k: Kit, long: f32, r: f32, metal: u32, trim: u32) {
+    k.look = trim
+    k.box(-0.016, -long + r * 0.8, -0.008, 0.016, 0.0, 0.008)
+    k.look = metal
+    k.box(-0.045, -0.46 * long, -0.012, 0.045, -0.43 * long, 0.012)
+    let b = k.put(shift(0.0, -long, 0.0))
+    let line: Vec<V2> = []
+    for i in 0..32 { let a = f(i) * TAU / 32.0; let q = r * if i % 2 == 0 { 1.0 } else { 0.84 }; line.push(v2(cos(a) * q, sin(a) * q)) }
+    k.prism(line, -0.016, 0.016)
+    k.look = trim
+    k.prism(ring2(0.0, 0.0, r * 0.70, 28), 0.014, 0.026)
+    k.look = metal
+    k.prism(ring2(0.0, 0.0, r * 0.62, 28), 0.024, 0.036)
+    for s in [-1.0f32, 1.0] { k.touch([v3(s * r * 0.36, r * 0.10, 0.038), v3(s * r * 0.24, r * 0.03, 0.038), v3(s * r * 0.12, r * 0.10, 0.038)], 1.6, 7, 1, 1.0) }
+    k.touch([v3(-r * 0.20, -r * 0.20, 0.038), v3(0.0, -r * 0.30, 0.038), v3(r * 0.20, -r * 0.20, 0.038)], 1.6, 7, 1, 1.0)
+    k.at = b
+}
+
+fn Kit.mk_boiler(mut k: Kit, tall: f32) {
+    let look = k.look
+    let dye = k.dye
+    let brass = k.mk_brass()
+    let copper = k.mk_copper()
+    k.look = BRICK
+    k.dye = 0
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.62, 0.0), v2(0.62, 0.15), v2(0.0, 0.15)], 12)
+    k.look = copper
+    k.lathe([v2(0.0, 0.15), v2(0.46, 0.15), v2(0.47, 0.30), v2(0.47, 1.26), v2(0.42, 1.42), v2(0.28, 1.55), v2(0.13, 1.61), v2(0.12, 1.70)], 28)
+    k.rod(v3(0.0, 1.66, 0.0), v3(0.0, tall, 0.0), 0.105, 14)
+    k.look = brass
+    for y in [0.22f32, 0.80, 1.22] { k.turned(0.0, y, 0.0, [v2(0.46, 0.0), v2(0.490, 0.006), v2(0.490, 0.044), v2(0.46, 0.050)], 28) }
+    for y in [1.70f32, tall - 0.12] { k.turned(0.0, y, 0.0, [v2(0.10, 0.0), v2(0.140, 0.008), v2(0.140, 0.046), v2(0.10, 0.054)], 16) }
+    k.look = PAINTED
+    k.dye = PETROL
+    k.plate([v2(-0.24, 0.29), v2(0.24, 0.29), v2(0.24, 0.58), v2(0.17, 0.70), v2(0.0, 0.745), v2(-0.17, 0.70), v2(-0.24, 0.58)], [hole(0.0, 0.34, 0.34, 0.33, .Round)], 0.36, 0.525)
+    k.look = COALS
+    k.dye = AMBER
+    k.flat([v3(q.x, q.y, 0.470) for q in hole(0.0, 0.33, 0.35, 0.35, .Round)])
+    k.look = LAMP_GLASS
+    k.dye = YELLOW
+    k.flat([v3(q.x, q.y, 0.474) for q in hole(0.0, 0.35, 0.20, 0.20, .Round)])
+    k.look = PAINTED
+    k.dye = PETROL
+    for i in 0..3 { let x = (f(i) - 1.0) * 0.085; k.box(x - 0.010, 0.33, 0.478, x + 0.010, 0.66, 0.498) }
+    k.lamp(v3(0.0, 0.50, 0.80), 1.3, 0.10, 2.4, v3(1.0, 0.55, 0.22))
+    let g = k.put(shift(0.0, 1.01, 0.475))
+    k.look = brass
+    k.dye = 0
+    k.prism_ring(0.100, 0.128, 0.0, 0.040, 24)
+    k.look = CHINA
+    k.dye = WHITE
+    k.prism(ring2(0.0, 0.0, 0.106, 24), 0.0, 0.024)
+    for i in 0..7 { let a = mix(3.7, -0.55, f(i) / 6.0); k.touch([v3(cos(a) * 0.066, sin(a) * 0.066, 0.027), v3(cos(a) * 0.088, sin(a) * 0.088, 0.027)], 1.4, 0, 1, 1.0) }
+    k.look = PAINTED
+    k.dye = CRIMSON
+    k.prism([v2(-0.030, -0.030), v2(-0.018, -0.040), v2(0.060, 0.050)], 0.028, 0.034)
+    k.at = g
+    k.look = brass
+    k.dye = 0
+    k.tube(curve([v3(0.40, 0.98, 0.20), v3(0.56, 0.98, 0.28), v3(0.58, 0.86, 0.29)], 4), [0.030], 8)
+    k.look = PAINTED
+    k.dye = CRIMSON
+    k.prism([v2(0.545 + cos(f(i) / 12.0 * TAU) * 0.055, 1.075 + sin(f(i) / 12.0 * TAU) * 0.030) for i in 0..12], 0.255, 0.300)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_spanners(mut k: Kit, x0: f32, x1: f32, y: f32, h: f32) {
+    let look = k.look
+    let dye = k.dye
+    let brass = k.mk_brass()
+    let steel = k.mk_enamel(v3(0.80, 0.86, 0.90))
+    k.wood(HONEY)
+    k.box(x0, y, 0.0, x1, y + h, 0.025)
+    for i in 0..5 {
+        let u = f(i) / 4.0
+        let l = h * mix(0.44, 0.84, u)
+        let w = mix(0.030, 0.050, u)
+        let x = mix(x0 + 0.09, x1 - 0.11, u)
+        let top = y + h - 0.06
+        k.look = if i % 2 == 0 { brass } else { steel }
+        k.dye = 0
+        k.box(x - w * 0.42, top - l + w, 0.028, x + w * 0.42, top - w, 0.045)
+        for q in [(top - w, 1.0f32), (top - l + w, -1.0)] {
+            let line: Vec<V2> = []
+            for j in 0..11 { let a = PI * 0.5 * q.1 + 0.55 + (TAU - 1.10) * f(j) / 10.0; line.push(v2(x + cos(a) * w * 1.15, q.0 + sin(a) * w * 1.15)) }
+            line.push(v2(x, q.0))
+            k.prism(line, 0.026, 0.048)
+        }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_blueprint(mut k: Kit, x: f32, y: f32, w: f32, h: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = COBALT
+    k.box(x - w * 0.5, y, 0.0, x + w * 0.5, y + h, 0.008)
+    k.wood(HONEY)
+    for q in [y - 0.012, y + h - 0.014] { k.rod(v3(x - w * 0.54, q + 0.012, 0.014), v3(x + w * 0.54, q + 0.012, 0.014), 0.018, 7) }
+    let z = 0.012f32
+    for q in [(-0.20f32, 0.40f32, 0.24f32), (0.16, 0.62, 0.15), (0.24, 0.30, 0.10)] {
+        let c = v2(x + q.0 * w, y + q.1 * h)
+        for r in [q.2 * w, q.2 * w * 0.72, q.2 * w * 0.20] { k.faint_mark([v3(c.x + cos(f(i) / 20.0 * TAU) * r, c.y + sin(f(i) / 20.0 * TAU) * r, z) for i in 0..21], 1.5, 1, 1.0) }
+        for i in 0..6 { let a = f(i) * TAU / 6.0; k.faint_mark([v3(c.x + cos(a) * q.2 * w * 0.2, c.y + sin(a) * q.2 * w * 0.2, z), v3(c.x + cos(a) * q.2 * w * 0.72, c.y + sin(a) * q.2 * w * 0.72, z)], 1.3, 1, 1.0) }
+    }
+    k.faint_mark([v3(x - 0.42 * w, y + 0.10 * h, z), v3(x + 0.42 * w, y + 0.10 * h, z)], 1.3, 1, 1.0)
+    k.faint_mark([v3(x - 0.42 * w, y + 0.86 * h, z), v3(x - 0.05 * w, y + 0.86 * h, z)], 1.3, 1, 1.0)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_spiral(mut k: Kit, x: f32, z: f32, y1: f32, r: f32, a0: f32, a1: f32, n: u64) {
+    let look = k.look
+    let dye = k.dye
+    let iron = k.mk_enamel(v3(0.60, 0.80, 0.77))
+    let brass = k.mk_brass()
+    let b = k.put(shift(x, 0.0, z))
+    k.look = iron
+    k.dye = 0
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.11, 0.0), v2(0.11, 0.05), v2(0.045, 0.10), v2(0.045, y1 + 0.6)], 14)
+    let each = (a1 - a0) / f(n)
+    let rise = y1 / f(n)
+    let rail: Vec<V3> = []
+    for i in 0..n {
+        let a = a0 + each * (f(i) + 0.5)
+        let y = rise * f(i + 1)
+        let s = k.put(shift(0.0, y, 0.0).then(turn_y(-a)))
+        k.look = iron
+        let h = abs(each) * 0.56
+        let line: Vec<V2> = [v2(0.03, -0.03), v2(r, -r * sin(h) / cos(h)), v2(r, r * sin(h) / cos(h)), v2(0.03, 0.03)]
+        k.solid(line, -0.045, 0.0)
+        k.rod(v3(r * 0.93, 0.0, 0.0), v3(r * 0.93, 0.66, 0.0), 0.011, 6)
+        k.look = brass
+        k.ball(v3(r * 0.93, 0.012, 0.0), v3(0.022, 0.014, 0.022), 7)
+        k.at = s
+        rail.push(v3(cos(a) * r * 0.93, y + 0.67, sin(a) * r * 0.93))
+    }
+    k.look = iron
+    k.sheet(n * 3, 1, { u, v => let a = a0 + (a1 - a0) * u; let q = r * 1.02; v3(cos(a) * q, y1 * u + mix(-0.05, 0.13, v), sin(a) * q) })
+    k.sheet(n * 3, 1, { u, v => let a = a0 + (a1 - a0) * u; let q = r * 1.00; v3(cos(a) * q, y1 * u + mix(0.13, -0.05, v), sin(a) * q) })
+    k.look = brass
+    k.tube(curve(rail, 3), [0.022], 7)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}

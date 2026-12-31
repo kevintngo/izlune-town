@@ -1,0 +1,14 @@
+namespace town
+
+pub const ON_SKIN: u8 = 1
+pub const ON_LEGS: u8 = 2
+pub const ON_TRUNK: u8 = 3
+pub const ON_SKIRT: u8 = 4
+pub const ON_APRON: u8 = 5
+pub const ON_ARMS: u8 = 6
+pub const ON_HANDS: u8 = 7
+pub const ON_TRIM: u8 = 8
+pub const ON_CAPE: u8 = 9
+pub const ON_HAIR: u8 = 10
+pub const ON_PROP: u8 = 11
+pub const ON_HEAD: u8 = 12

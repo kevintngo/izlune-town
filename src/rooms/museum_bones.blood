@@ -1,0 +1,175 @@
+namespace town
+
+const MS_SPINE: f32 = -1.90
+const MS_STAND: f32 = 0.57
+
+fn ms_spine() -> Vec<V3> {
+    curve([v3(-4.50, 2.06, 0.0), v3(-4.30, 1.80, 0.0), v3(-3.90, 1.72, 0.0), v3(-3.28, 1.94, 0.0), v3(-2.64, 2.48, 0.0), v3(-2.06, 3.10, 0.0), v3(-1.36, 3.64, 0.0), v3(-0.46, 3.92, 0.0), v3(0.44, 3.88, 0.0), v3(1.12, 3.68, 0.0), v3(1.60, 3.84, 0.0), v3(1.91, 4.42, 0.0), v3(2.08, 5.08, 0.0), v3(2.36, 5.68, 0.0), v3(2.90, 6.10, 0.0), v3(3.54, 6.24, 0.0), v3(4.06, 6.14, 0.0)], 16)
+}
+
+fn ms_along(line: [V3], s: f32) -> (V3, V3) {
+    let left = s
+    for i in 0..line.len() - 1 {
+        let d = line[i + 1].sub(line[i])
+        let l = d.len()
+        if left <= l || i + 2 == line.len() { return (line[i].go(d, left / l), d.norm()) }
+        left -= l
+    }
+    (line[0], v3(1.0, 0.0, 0.0))
+}
+fn ms_long(line: [V3]) -> f32 { let s: f32 = 0.0; for i in 0..line.len() - 1 { s += line[i + 1].sub(line[i]).len() }; s }
+
+fn Kit.ms_long_bone(mut k: Kit, a: V3, b: V3, r: f32, end: f32) {
+    let d = b.sub(a)
+    let e = end / r
+    k.tube([a, a.go(d, 0.012), a.go(d, 0.045), a.go(d, 0.10), a.go(d, 0.20), a.go(d, 0.50), a.go(d, 0.80), a.go(d, 0.90), a.go(d, 0.955), a.go(d, 0.988), b], [r * 0.30, r * e * 0.74, r * e * 0.98, r * e * 0.96, r * 1.10, r, r * 1.10, r * e * 0.96, r * e * 0.98, r * e * 0.74, r * 0.30], 12)
+}
+
+fn Kit.ms_joint(mut k: Kit, p: V3, d: V3, long: f32, r: f32, blade: f32, below: f32) {
+    let b = k.put(Xf { o: p, x: d, y: v3(-d.y, d.x, 0.0), z: v3(0.0, 0.0, 1.0) })
+    let h = long * 0.5
+    k.tube([v3(-h, 0.0, 0.0), v3(-h * 0.94, 0.0, 0.0), v3(-h * 0.74, 0.0, 0.0), v3(0.0, 0.0, 0.0), v3(h * 0.74, 0.0, 0.0), v3(h * 0.94, 0.0, 0.0), v3(h, 0.0, 0.0)], [r * 0.40, r * 0.92, r, r * 0.76, r, r * 0.92, r * 0.40], 12)
+    let t = r * 0.34
+    if blade > 0.015 { let q = -blade * 0.30; k.prism([v2(h * 0.62, r * 0.62), v2(h * 0.46 + q, r + blade * 0.72), v2(h * 0.26 + q, r + blade), v2(-h * 0.34 + q, r + blade), v2(-h * 0.56 + q, r + blade * 0.76), v2(-h * 0.60, r * 0.62)], -t, t) }
+    if below > 0.015 { let q = -below * 0.55; k.prism([v2(-h * 0.45, -r * 0.62), v2(-h * 0.45 + q, -r - below * 0.80), v2(-h * 0.25 + q, -r - below), v2(h * 0.05 + q, -r - below * 0.82), v2(h * 0.35, -r * 0.62)], -t * 0.8, t * 0.8) }
+    k.at = b
+}
+
+fn Kit.ms_strap(mut k: Kit, a: V2, b: V2, w0: f32, wm: f32, w1: f32, z0: f32, z1: f32) {
+    let d = v2(b.x - a.x, b.y - a.y)
+    let l = sqrt(d.x * d.x + d.y * d.y)
+    let e = v2(d.x / l, d.y / l)
+    let o = v2(e.y, -e.x)
+    let right: Vec<V2> = []
+    let left: Vec<V2> = []
+    let n: u64 = 12
+    for i in 0..n + 1 {
+        let t = f(i) / f(n)
+        let w = if t < 0.5 { mix(w0, wm, step(0.0, 0.5, t)) } else { mix(wm, w1, step(0.5, 1.0, t)) }
+        let c = min(t, 1.0 - t) / 0.12
+        let q = w * 0.5 * (if c < 1.0 { sqrt(max(1.0 - (1.0 - c) * (1.0 - c), 0.03)) } else { 1.0 })
+        let p = v2(a.x + d.x * t, a.y + d.y * t)
+        right.push(v2(p.x + o.x * q, p.y + o.y * q))
+        left.push(v2(p.x - o.x * q, p.y - o.y * q))
+    }
+    let line = right
+    for i in 0..n + 1 { line.push(left[n - i]) }
+    k.prism(line, z0, z1)
+}
+
+fn Kit.ms_foot(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    let toes: [V3; 4] = [v3(-0.150, 0.0, -0.03), v3(0.135, 0.0, -0.09), v3(-0.050, 0.0, 0.115), v3(0.140, 0.0, 0.070)]
+    let h = y - MS_STAND
+    for i in 0..4 {
+        let q = toes[i]
+        let a = v3(x + q.x * 0.62 * s, y - 0.02, z + q.z * 0.6 * s)
+        let b = v3(x + q.x * s + 0.01, MS_STAND + h * 0.40, z + q.z * s)
+        k.ms_long_bone(a, b, 0.043 * s, 0.062 * s)
+        let c = v3(b.x + 0.020, MS_STAND + h * 0.175, b.z)
+        k.ms_long_bone(v3(b.x + 0.004, b.y - 0.012, b.z), c, 0.050 * s, 0.060 * s)
+        k.tube([v3(c.x - 0.030, c.y - 0.010, c.z), v3(c.x - 0.022, c.y - 0.022, c.z + 0.002), v3(c.x + 0.020, c.y - 0.050, c.z + 0.008), v3(c.x + 0.075 * s, MS_STAND + 0.050, c.z + 0.016), v3(c.x + 0.125 * s, MS_STAND + 0.012, c.z + 0.02)], [0.016 * s, 0.056 * s, 0.060 * s, 0.042 * s, 0.008], 10)
+    }
+}
+
+fn Kit.ms_leg(mut k: Kit, a: V3, b: V3, c: V3, s: f32) {
+    k.ms_long_bone(a, b.go(a.sub(b).norm(), 0.055), 0.082 * s, 0.135 * s)
+    let d = c.sub(b).norm()
+    let o = v3(-d.y, d.x, 0.0)
+    let from = b.go(d, 0.050)
+    let to = c.go(d, -0.030)
+    k.ms_long_bone(from.go(o, 0.058 * s), to.go(o, 0.040 * s), 0.052 * s, 0.078 * s)
+    k.ms_long_bone(from.go(o, -0.066 * s).go(d, 0.02), to.go(o, -0.058 * s), 0.032 * s, 0.048 * s)
+    k.ms_foot(c.x + 0.01, c.y + 0.02, c.z, s)
+}
+fn ms_smile(x: f32) -> f32 { -0.070 + 0.075 * power(sat((0.30 - x) / 0.26), 1.4) }
+
+fn Kit.ms_skull(mut k: Kit) {
+    let c = Clay.new()
+    c.k = 0.09
+    c.egg(v3(0.120, 0.095, 0.0), v3(0.175, 0.165, 0.158))
+    c.egg(v3(0.335, 0.010, 0.0), v3(0.195, 0.100, 0.122))
+    c.k = 0.05
+    c.egg(v3(0.470, -0.002, 0.0), v3(0.082, 0.080, 0.102))
+    c.cut = true
+    c.k = 0.016
+    for m in [-1.0f32, 1.0] {
+        c.egg(v3(0.178, 0.096, 0.150 * m), v3(0.088, 0.090, 0.066))
+        c.egg(v3(0.405, 0.090, 0.052 * m), v3(0.036, 0.026, 0.034))
+        c.egg(v3(0.018, 0.080, 0.128 * m), v3(0.030, 0.046, 0.045))
+    }
+    k.look = MS_BONE
+    k.dye = 0
+    k.carve(v3(-0.12, -0.14, -0.19), v3(0.60, 0.29, 0.19), 0.0120, { p => max(depth_in(c.lumps, p), ms_smile(p.x) - p.y) })
+    k.look = PAINTED
+    k.dye = UMBER
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.178, 0.094, 0.082 * m), v3(0.076, 0.078, 0.046), 14); k.ball(v3(0.403, 0.078, 0.046 * m), v3(0.028, 0.019, 0.022), 8); k.ball(v3(0.026, 0.078, 0.086 * m), v3(0.022, 0.034, 0.030), 8) }
+    k.look = MS_BONE
+    k.dye = 0
+    let j = Clay.new()
+    j.k = 0.03
+    for m in [-1.0f32, 1.0] { j.rope(curve([v3(0.028, -0.006, 0.120 * m), v3(0.085, -0.095, 0.122 * m), v3(0.220, -0.152, 0.106 * m), v3(0.370, -0.150, 0.080 * m), v3(0.468, -0.128, 0.044 * m)], 4), [0.028, 0.034, 0.037, 0.036, 0.034]) }
+    j.egg(v3(0.476, -0.130, 0.0), v3(0.060, 0.036, 0.076))
+    k.carve(v3(-0.03, -0.22, -0.18), v3(0.58, 0.05, 0.18), 0.0120, { p => depth_in(j.lumps, p) })
+    for i in 0..7 {
+        let a = mix(-1.25, 1.25, f(i) / 6.0)
+        let x = 0.440 + 0.092 * cos(a)
+        let z = 0.094 * sin(a)
+        k.tube([v3(x, -0.056, z), v3(x + 0.002, -0.080, z * 1.02), v3(x + 0.001, -0.099, z)], [0.016, 0.016, 0.006], 7)
+    }
+}
+
+fn Kit.ms_bones(mut k: Kit) {
+    let far: u32 = SAND
+    let z = MS_SPINE
+    let line = ms_spine()
+    let all = ms_long(line)
+    k.look = MS_SMOKE
+    k.dye = 0
+    k.box(-2.50, MS_GROUND, -2.80, 2.16, MS_STAND, -1.02)
+    k.look = MS_BRASS
+    k.box(-2.51, MS_STAND - 0.030, -1.03, 2.17, MS_STAND + 0.002, -1.005)
+    k.look = MS_BONE
+    k.dye = far
+    k.ms_leg(v3(-1.26, 3.40, z - 0.50), v3(-0.80, 2.42, z - 0.50), v3(-0.92, 1.46, z - 0.50), 1.10)
+    k.ms_leg(v3(1.18, 3.16, z - 0.48), v3(1.52, 2.34, z - 0.48), v3(1.56, 1.42, z - 0.48), 1.04)
+    k.dye = 0
+    let s: f32 = 0.02
+    while s < all - 0.05 {
+        let t = s / all
+        let long = through([v2(0.0, 0.085), v2(0.10, 0.125), v2(0.30, 0.195), v2(0.42, 0.225), v2(0.60, 0.225), v2(0.72, 0.250), v2(0.90, 0.215), v2(1.0, 0.150)], t)
+        let r = through([v2(0.0, 0.018), v2(0.12, 0.040), v2(0.30, 0.082), v2(0.42, 0.108), v2(0.58, 0.112), v2(0.66, 0.104), v2(0.80, 0.082), v2(1.0, 0.060)], t)
+        let blade = through([v2(0.0, 0.0), v2(0.10, 0.030), v2(0.26, 0.150), v2(0.38, 0.250), v2(0.50, 0.260), v2(0.60, 0.190), v2(0.70, 0.095), v2(0.86, 0.060), v2(1.0, 0.030)], t)
+        let below = through([v2(0.0, 0.0), v2(0.10, 0.050), v2(0.24, 0.160), v2(0.33, 0.150), v2(0.37, 0.0), v2(0.60, 0.0), v2(0.68, 0.045), v2(0.85, 0.045), v2(1.0, 0.020)], t)
+        let q = ms_along(line, s + long * 0.5)
+        k.ms_joint(q.0.add(v3(0.0, 0.0, z)), q.1, long * 0.86, r, blade, below)
+        s += long
+    }
+    for i in 0..9 {
+        let q = f(i) / 8.0
+        let x = mix(-0.96, 1.00, q)
+        let y = 3.86 - 0.12 * abs(q - 0.55) * 2.0
+        let l = through([v2(0.0, 0.70), v2(0.15, 1.08), v2(0.40, 1.42), v2(0.65, 1.44), v2(0.85, 1.24), v2(1.0, 0.94)], q)
+        let w = mix(-0.05, 0.11, q)
+        let bow = curve([v3(x, y - 0.03, z + 0.07), v3(x - 0.02, y - l * 0.10, z + 0.28), v3(x - 0.04 + w * 0.2, y - l * 0.38, z + 0.47), v3(x - 0.02 + w, y - l * 0.72, z + 0.45), v3(x + 0.05 + w * 1.8, y - l, z + 0.28)], 5)
+        let n = bow.len()
+        k.tube(bow, [if j == 0 || j + 1 == n { 0.012 } else { mix(0.052, 0.033, f(j) / f(n - 1)) } for j in 0..n], 9)
+    }
+    let hip = v2(-1.58, 3.28)
+    let shape: Vec<V2> = []
+    for i in 0..15 { let a = mix(-0.35, PI + 0.30, f(i) / 14.0); shape.push(v2(hip.x + 0.07 + cos(a) * (0.50 + 0.05 * sin(a * 3.0)), hip.y + 0.12 + sin(a) * 0.44)) }
+    shape.push(v2(hip.x - 0.18, hip.y - 0.15))
+    shape.push(v2(hip.x + 0.05, hip.y - 0.19))
+    shape.push(v2(hip.x + 0.25, hip.y - 0.15))
+    k.prism(shape, z + 0.22, z + 0.30)
+    k.ms_strap(v2(hip.x + 0.12, hip.y - 0.06), v2(-0.96, 2.54), 0.19, 0.115, 0.21, z + 0.19, z + 0.26)
+    k.ms_strap(v2(hip.x - 0.09, hip.y - 0.06), v2(-2.20, 2.62), 0.19, 0.100, 0.17, z + 0.19, z + 0.26)
+    k.ms_strap(v2(1.18, 2.98), v2(0.68, 3.96), 0.38, 0.19, 0.30, z + 0.515, z + 0.580)
+    k.ms_leg(v3(hip.x, hip.y + 0.02, z + 0.48), v3(-1.44, 2.28, z + 0.54), v3(-1.84, 1.46, z + 0.52), 1.18)
+    k.ms_leg(v3(1.14, 3.08, z + 0.66), v3(0.96, 2.26, z + 0.58), v3(0.90, 1.44, z + 0.56), 1.14)
+    let b = k.put(ms_skull_at())
+    k.ms_skull()
+    k.at = b
+    let b = k.put(ms_nest_at())
+    k.ms_nest(0.118)
+    k.at = b
+}

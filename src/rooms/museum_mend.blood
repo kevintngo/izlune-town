@@ -1,0 +1,143 @@
+namespace town
+
+const MS_NOSE: u64 = 21
+const MS_PUZZLED: u64 = 22
+const MS_CLEANER: u64 = 23
+const MS_BUST_UP: f32 = 0.310
+const MS_BUST_BIG: f32 = 1.50
+fn ms_bust_at() -> Xf { shift(MS_BUST.x, MS_BUST.y + MS_BUST_UP, MS_BUST.z).then(turn_y(0.66)).then(scale(MS_BUST_BIG, MS_BUST_BIG, MS_BUST_BIG)) }
+const MS_NOSE_AT: V3 = V3 { x: 0.0, y: 0.512, z: 0.146 }
+
+fn Kit.ms_bust(mut k: Kit) {
+    let b = k.put(ms_bust_at())
+    k.look = MS_STATUE
+    k.dye = CLOUD
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.095, 0.0), v2(0.095, 0.016), v2(0.070, 0.026), v2(0.048, 0.050), v2(0.046, 0.075), v2(0.066, 0.095), v2(0.0, 0.100)], 22)
+    let c = Clay.new()
+    c.k = 0.030
+    c.egg(v3(0.0, 0.165, 0.004), v3(0.110, 0.085, 0.080))
+    c.rope([v3(-0.150, 0.222, -0.012), v3(-0.075, 0.262, 0.0), v3(0.075, 0.262, 0.0), v3(0.150, 0.222, -0.012)], [0.058, 0.070, 0.070, 0.058])
+    c.rope([v3(0.0, 0.280, -0.004), v3(0.0, 0.410, 0.010)], [0.060, 0.054])
+    c.egg(v3(0.0, 0.555, 0.010), v3(0.112, 0.138, 0.126))
+    c.egg(v3(0.0, 0.468, 0.056), v3(0.074, 0.062, 0.072))
+    c.k = 0.014
+    c.egg(v3(0.0, 0.430, 0.106), v3(0.028, 0.022, 0.022))
+    for m in [-1.0f32, 1.0] {
+        c.rope([v3(m * 0.018, 0.578, 0.134), v3(m * 0.052, 0.588, 0.124), v3(m * 0.086, 0.574, 0.098)], [0.013, 0.013, 0.009])
+        c.egg(v3(m * 0.048, 0.548, 0.112), v3(0.028, 0.017, 0.018))
+        c.egg(v3(m * 0.114, 0.530, 0.0), v3(0.016, 0.032, 0.022))
+    }
+    c.k = 0.006
+    c.egg(v3(0.0, 0.473, 0.124), v3(0.030, 0.0095, 0.014))
+    c.egg(v3(0.0, 0.458, 0.121), v3(0.024, 0.0100, 0.014))
+    k.carve(v3(-0.225, 0.070, -0.135), v3(0.225, 0.705, 0.165), 0.0085, { p => depth_in(c.lumps, p) })
+    for m in [-1.0f32, 1.0] { for i in 0..4 {
+        let q = f(i)
+        k.tube(curve([v3(m * 0.006, 0.690 - 0.022 * q, 0.060 - 0.046 * q), v3(m * (0.066 + 0.004 * q), 0.670 - 0.016 * q, 0.074 - 0.050 * q), v3(m * (0.112 + 0.004 * q), 0.606 - 0.010 * q, 0.054 - 0.044 * q), v3(m * 0.112, 0.545 - 0.006 * q, 0.012 - 0.030 * q), v3(m * 0.060, 0.510, -0.090 - 0.010 * q)], 5), [0.012, 0.024, 0.028, 0.024, 0.014], 8)
+    } }
+    k.ball(v3(0.0, 0.590, -0.145), v3(0.058, 0.055, 0.050), 14)
+    k.tube(curve([v3(-0.110, 0.622, 0.060), v3(-0.060, 0.684, 0.086), v3(0.0, 0.704, 0.090), v3(0.060, 0.684, 0.086), v3(0.110, 0.622, 0.060)], 5), [0.010], 7)
+    for m in [-1.0f32, 1.0] { k.touch([v3(m * 0.024, 0.541, 0.129), v3(m * 0.048, 0.535, 0.133), v3(m * 0.072, 0.541, 0.120)], 1.9, 7, 3, 1.0) }
+    k.touch([v3(-0.030, 0.467, 0.134), v3(0.0, 0.464, 0.140), v3(0.030, 0.467, 0.134)], 1.7, 7, 3, 0.9)
+    k.look = MS_FLAT
+    k.dye = NUT
+    k.ball(v3(0.0, 0.516, 0.126), v3(0.022, 0.038, 0.011), 14)
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.ms_nose(mut k: Kit) {
+    k.look = MS_STATUE
+    k.dye = WHITE
+    let c = Clay.new()
+    c.k = 0.012
+    c.rope([v3(0.0, 0.050, 0.004), v3(0.0, 0.010, 0.016), v3(0.0, -0.020, 0.030)], [0.009, 0.012, 0.016])
+    for m in [-1.0f32, 1.0] { c.egg(v3(m * 0.017, -0.028, 0.012), v3(0.013, 0.012, 0.014)) }
+    k.carve(v3(-0.045, -0.055, -0.006), v3(0.045, 0.075, 0.060), 0.0045, { p => max(depth_in(c.lumps, p), -p.z) })
+    k.dye = 0
+}
+
+fn Kit.ms_gluer(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let near = 0.5 - 0.5 * cos(t * TAU)
+    let who = stage.folk[MS_NOSE]
+    let big = who.body.tall / TALL
+    let place = ms_at(MS_BUST.x + 0.590, MS_UPPER, MS_BUST.z + 0.160, -1.28)
+    let own = place.then(scale(big, big, big))
+    let face = ms_bust_at()
+    let nose = face.point(MS_NOSE_AT.add(v3(0.0, 0.004 * s, mix(0.165, 0.007, near))))
+    let grip = ms_inside(own, nose.add(face.dir(v3(0.0, 0.0, 1.0)).norm().mul(0.092)).add(v3(0.0, -0.030, 0.0)))
+    let p = Pose { chest: v3(0.0, 0.02 + 0.20 * near, 0.0), head: v3(0.03, 0.05 - 0.10 * near, 0.05 + 0.02 * s), face: .Down, ..stand(t, -1.0).arms(
+        reach(v3(0.070, 0.790, 0.250), v3(0.7, -0.6, -0.4), v3(-0.1, 0.35, 0.9), v3(-0.7, 0.0, 0.2), 1),
+        reach(v3(-0.150, 0.640, 0.130), v3(0.9, -0.5, -0.3), v3(0.35, 0.35, 0.75), v3(0.6, 0.1, -0.5), 1)) }
+    let p = ms_grasp(who.body, p, 0, grip)
+    let o = k.ms_body(stage, MS_NOSE, p, place)
+    let b = k.put(Xf { o: nose, ..face }.then(scale(1.25, 1.25, 1.25)))
+    k.ms_nose()
+    k.at = b
+    let b = k.put(o.1)
+    let g = grip_at(o.0, 1)
+    let c = k.put(shift(g.x + 0.006, g.y - 0.034, g.z + 0.048))
+    k.look = PAINTED
+    k.dye = CORAL
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.036, 0.0), v2(0.044, 0.020), v2(0.040, 0.066), v2(0.046, 0.076), v2(0.036, 0.076), v2(0.0, 0.066)], 16)
+    k.wood(HONEY)
+    k.rod(v3(0.006, 0.060, 0.0), v3(0.052, 0.200, 0.010), 0.0065, 6)
+    k.at = c
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.ms_puzzled(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let scratch = 0.012 * sin(t * TAU * 4.0) * between_(t, 0.05, 0.60, 0.05)
+    let p = Pose { hips: v3(0.010, 0.0, 0.0), chest: v3(0.06, -0.02, -0.03), head: v3(0.10 + 0.04 * s, -0.06, -0.13), face: .Calm, beat: t * TAU, ..stand(t, 1.0).arms(
+        reach(v3(0.200, 1.180 + scratch, 0.020 + scratch), v3(0.9, 0.3, -0.2), v3(-0.60, 0.55, -0.15), v3(-0.8, -0.3, 0.0), 0),
+        reach(v3(-0.170, 0.700, 0.180), v3(0.9, -0.5, -0.2), v3(0.45, 0.25, 0.75), v3(0.6, 0.1, -0.4), 1)) }
+    let o = k.ms_body(stage, MS_PUZZLED, p, ms_at(-3.80, MS_UPPER, -0.66, -0.38))
+    let b = k.put(o.1)
+    let g = grip_at(o.0, 1)
+    let c = k.put(shift(g.x + 0.020, g.y - 0.036, g.z + 0.045))
+    k.cup(1.15, TEAL, true)
+    k.at = c
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.ms_cleaner(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[MS_CLEANER]
+    let big = who.body.tall / TALL
+    let dip = between_(t, 0.66, 0.94, 0.09)
+    let place = ms_at(-5.17, MS_UPPER, -2.36, 1.30)
+    let own = place.then(scale(big, big, big))
+    let tip = v3(MS_EASEL.x + 1.04 * MS_CLEANED + 0.010 * sin(t * TAU * 3.0), MS_UPPER + 1.255 + 0.035 * cos(t * TAU * 3.0), -2.30)
+    let grip = ms_inside(own, tip).add(v3(-0.030, -0.150, -0.105)).lerp(v3(-0.050, 0.760, 0.200), dip)
+    let p = Pose { chest: v3(0.0, mix(-0.02, 0.05, dip), 0.0), head: v3(mix(0.10, 0.0, dip), mix(-0.30, 0.14, dip), 0.04), face: if dip > 0.5 { .Down } else { .Calm }, ..stand(t, 1.0).arms(
+        reach(v3(0.105, 0.690, 0.175), v3(0.9, -0.6, -0.3), v3(-0.45, 0.10, 0.8), v3(0.0, 1.0, 0.0), 1),
+        reach(v3(-0.100, 1.000, 0.200), v3(0.9, -0.6, 0.1), v3(0.10, mix(0.80, 0.10, dip), mix(0.50, 0.90, dip)), v3(0.5, -0.8, 0.2), 1)) }
+    let p = ms_grasp(who.body, p, 1, grip)
+    let o = k.ms_body(stage, MS_CLEANER, p, place)
+    let b = k.put(o.1)
+    let g = grip_at(o.0, 1)
+    let e = v3(mix(0.16, 0.10, dip), mix(0.80, -0.55, dip), mix(0.56, 0.80, dip)).norm()
+    k.wood(HONEY)
+    k.rod(g.go(e, -0.090), g.go(e, 0.120), 0.0068, 6)
+    k.look = GOLD
+    k.dye = 0
+    k.rod(g.go(e, 0.118), g.go(e, 0.142), 0.0085, 6)
+    k.look = MS_FLAT
+    k.dye = WHITE
+    k.rod(g.go(e, 0.140), g.go(e, 0.182), 0.0120, 7)
+    let l = grip_at(o.0, 0)
+    let c = k.put(shift(l.x - 0.030, l.y + 0.016, l.z + 0.050))
+    k.look = CHINA
+    k.dye = WHITE
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.034, 0.0), v2(0.072, 0.020), v2(0.066, 0.022), v2(0.0, 0.010)], 20)
+    k.at = c
+    k.at = b
+    k.dye = 0
+}
+
+fn ms_workshop_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    s.stay(0, v3(MS_CHAIR.x, MS_UPPER + 0.342, MS_CHAIR.z), 0.62, Doing { act: .Cat, gait: 0.0, far: 1.0, high: 1.05, dye: ORANGE }, 10, 5)
+}

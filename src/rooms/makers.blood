@@ -1,0 +1,226 @@
+namespace town
+
+const MK_L: f32 = -4.6
+const MK_R: f32 = 4.6
+const MK_DEEP: f32 = 3.4
+const MK_CELLAR: f32 = -4.40
+const MK_SPRING: f32 = -1.84
+const MK_RISE: f32 = 0.22
+const MK_BAY: f32 = 1.84
+const MK_POT: f32 = 0.45
+const MK_POT_TOP: f32 = 3.25
+const MK_MID: f32 = 3.60
+const MK_MID_TOP: f32 = 6.30
+const MK_ART: f32 = 6.65
+const MK_ART_TOP: f32 = 9.50
+const MK_ROOF: f32 = 9.85
+const MK_SIDE: f32 = 4.98
+fn Kit.mk_brick(mut k: Kit, w: f32, h: f32) -> u32 { k.stuff(Look { lay: .Ashlar, w, h, pale: 1.0, bevel: 0.010, mixed: 0.07, motley: 0.30, rough: 0.02, wash: v3(0.985, 0.965, 0.925), pitch: 9.0, ink: 7, line: 0.9, most: 0.24 }) }
+
+fn Kit.mk_rivets(mut k: Kit, a: V3, b: V3, gap: f32, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = GOLD
+    k.dye = 0
+    let n = umax((b.sub(a).len() / gap + 0.5).to_u64(), 1)
+    for i in 0..n { k.ball(a.lerp(b, (f(i) + 0.5) / f(n)), v3(r, r, r * 0.7), 7) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_column(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, r: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    let h = y1 - y0
+    k.look = PAINTED
+    k.dye = paint
+    k.block(x, y0, z, r * 3.3, 0.055, r * 3.3)
+    k.turned(x, y0 + 0.055, z, [v2(r * 1.55, 0.0), v2(r * 1.60, 0.025), v2(r * 1.30, 0.050), v2(r * 1.18, 0.10), v2(r, 0.16), v2(r * 0.92, h - 0.30), v2(r * 0.92, h - 0.24), v2(r * 1.10, h - 0.17), v2(r * 1.62, h - 0.105)], 16)
+    k.block(x, y1 - 0.055, z, r * 3.6, 0.055, r * 3.6)
+    k.look = GOLD
+    k.dye = 0
+    for y in [y0 + 0.21, y1 - 0.27] { k.turned(x, y, z, [v2(r * 1.02, 0.0), v2(r * 1.26, 0.006), v2(r * 1.26, 0.026), v2(r * 1.02, 0.032)], 14) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_bracket(mut k: Kit, x: f32, y: f32, w: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    let s: f32 = if w > 0.0 { 1.0 } else { -1.0 }
+    let a = abs(w)
+    k.look = PAINTED
+    k.dye = paint
+    let shape: Vec<V2> = [v2(x, y), v2(x, y - a)]
+    for i in 0..13 { let q = f(i) / 12.0 * PI * 0.5; shape.push(v2(x + s * (0.035 + (a - 0.035) * (1.0 - cos(q))), y - 0.035 - (a - 0.035) * (1.0 - sin(q)))) }
+    shape.push(v2(x + w, y))
+    if s < 0.0 { shape.reverse() }
+    let holes: Vec<Vec<V2>> = [ring2(x + s * a * 0.175, y - a * 0.175, a * 0.115, 14), ring2(x + s * a * 0.415, y - a * 0.115, a * 0.062, 11), ring2(x + s * a * 0.115, y - a * 0.415, a * 0.062, 11)]
+    k.plate(shape, holes, 0.012, 0.052)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_girder(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, paint: u32, kind: u64, fill: u32, fill_dye: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = paint
+    k.box(x0, y1 - 0.050, 0.0, x1, y1, 0.150)
+    k.box(x0, y0, 0.0, x1, y0 + 0.050, 0.150)
+    let gap: Vec<f32> = if kind == 1 { [x0, MK_MOUSE_X - MK_MOUSE_W - 0.045, MK_MOUSE_X + MK_MOUSE_W + 0.045, x1] } else { [x0, x1] }
+    for i in 0..gap.len() / 2 { k.box(gap[i * 2] + if i == 0 { 0.01 } else { 0.0 }, y0 + 0.050, 0.0, gap[i * 2 + 1] - if i + 1 == gap.len() / 2 { 0.01 } else { 0.0 }, y1 - 0.050, 0.030) }
+    let lo = y0 + 0.050
+    let hi = y1 - 0.050
+    let mid = (lo + hi) * 0.5
+    let tall = hi - lo
+    let n = umax(((x1 - x0) / 1.17 + 0.5).to_u64(), 1)
+    let w = (x1 - x0) / f(n)
+    match kind {
+        1 => {
+            k.look = fill
+            k.dye = fill_dye
+            for i in 0..gap.len() / 2 { k.box(gap[i * 2] + if i == 0 { 0.03 } else { 0.0 }, lo + 0.012, 0.030, gap[i * 2 + 1] - if i + 1 == gap.len() / 2 { 0.03 } else { 0.0 }, hi - 0.012, 0.052) }
+        }
+        2 => {
+            k.look = PAINTED
+            k.dye = fill_dye
+            k.box(x0 + 0.03, lo + 0.004, 0.030, x1 - 0.03, hi - 0.004, 0.040)
+            for i in 0..n * 4 {
+                let a = x0 + w * 0.25 * f(i)
+                let b = a + w * 0.25
+                k.dye = paint
+                k.bar([v2(a + 0.02, lo), v2(b - 0.02, hi)], 0.052, 0.030, 0.018, false)
+                k.bar([v2(a + 0.02, hi), v2(b - 0.02, lo)], 0.068, 0.030, 0.018, false)
+                k.look = GOLD
+                k.dye = 0
+                k.ball(v3((a + b) * 0.5, mid, 0.080), v3(0.024, 0.024, 0.016), 9)
+                k.look = PAINTED
+            }
+        }
+        3 => {
+            for i in 0..n * 4 {
+                let x = x0 + w * 0.25 * (f(i) + 0.5)
+                k.look = PAINTED
+                k.dye = fill_dye
+                k.prism(ring2(x, mid, tall * 0.42, 18), 0.030, 0.046)
+                k.look = GOLD
+                k.dye = 0
+                k.ball(v3(x, mid, 0.046), v3(0.030, 0.030, 0.018), 9)
+            }
+        }
+        _ => {}
+    }
+    k.look = PAINTED
+    k.dye = paint
+    for i in 0..n + 1 { let x = clamp_(x0 + w * f(i), x0 + 0.03, x1 - 0.03); k.box(x - 0.026, lo, 0.0, x + 0.026, hi, 0.110) }
+    k.mk_rivets(v3(x0 + 0.05, y1 - 0.025, 0.151), v3(x1 - 0.05, y1 - 0.025, 0.151), 0.195, 0.0105)
+    k.mk_rivets(v3(x0 + 0.05, y0 + 0.025, 0.151), v3(x1 - 0.05, y0 + 0.025, 0.151), 0.195, 0.0105)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.mk_front(mut k: Kit) {
+    let brick = k.mk_brick(0.36, 0.125)
+    k.look = brick
+    k.dye = 0
+    k.box(-MK_SIDE, 0.0, -0.30, MK_SIDE, MK_POT - 0.10, 0.04)
+    for s in [-1.0f32, 1.0] { k.box(min(s * 4.615, s * MK_SIDE), MK_POT - 0.10, -0.30, max(s * 4.615, s * MK_SIDE), MK_ART_TOP + 0.02, 0.022) }
+    k.look = KERB
+    k.box(-MK_SIDE - 0.03, MK_POT - 0.10, -0.30, MK_SIDE + 0.03, MK_POT - 0.012, 0.0)
+    k.box(-MK_SIDE - 0.03, MK_POT - 0.10, 0.0, MK_SIDE + 0.03, MK_POT + 0.004, 0.12)
+    k.look = CHINA
+    for s in [-1.0f32, 1.0] {
+        for i in 0..11 {
+            let y = MK_POT + 0.38 + 0.80 * f(i)
+            if y > MK_ART_TOP - 0.2 || (y > MK_POT_TOP - 0.16 && y < MK_MID + 0.1) || (y > MK_MID_TOP - 0.16 && y < MK_ART + 0.1) { continue }
+            k.dye = TEAL
+            k.box(min(s * 4.68, s * (MK_SIDE + 0.006)), y, -0.02, max(s * 4.68, s * (MK_SIDE + 0.006)), y + 0.055, 0.032)
+            k.dye = AMBER
+            k.box(min(s * 4.68, s * (MK_SIDE + 0.006)), y + 0.085, -0.02, max(s * 4.68, s * (MK_SIDE + 0.006)), y + 0.110, 0.032)
+        }
+    }
+    k.dye = 0
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(-4.64, MK_POT_TOP + 0.01, -0.24, MK_MOUSE_X - MK_MOUSE_W - 0.03, MK_MID - 0.02, -0.006)
+    k.box(MK_MOUSE_X + MK_MOUSE_W + 0.03, MK_POT_TOP + 0.01, -0.24, 4.64, MK_MID - 0.02, -0.006)
+    k.box(-4.64, MK_MID_TOP + 0.01, -0.24, 4.64, MK_ART - 0.02, -0.006)
+    k.box(-4.64, MK_ART_TOP + 0.01, -0.24, 4.64, MK_ROOF - 0.02, -0.006)
+    k.box(-0.040, MK_MID, -MK_DEEP, 0.040, MK_MID_TOP, -0.006)
+    let tiles_ = k.tiling(.Flowered, 0.226, 0.226, IVORY, COBALT, ORANGE, AMBER)
+    k.mk_girder(-MK_SIDE - 0.02, MK_SIDE + 0.02, MK_POT_TOP - 0.01, MK_MID + 0.012, PETROL, 1, tiles_, 0)
+    k.mk_girder(-MK_SIDE - 0.02, MK_SIDE + 0.02, MK_MID_TOP - 0.01, MK_ART + 0.012, PETROL, 2, 0, IVORY)
+    k.mk_girder(-MK_SIDE - 0.02, MK_SIDE + 0.02, MK_ART_TOP - 0.01, MK_ROOF - 0.035, PETROL, 3, 0, IVORY)
+    for s in [-1.0f32, 1.0] {
+        k.mk_column(s * 4.665, MK_POT, MK_POT_TOP - 0.01, 0.055, 0.052, PETROL)
+        k.mk_column(s * 4.665, MK_MID + 0.012, MK_MID_TOP - 0.01, 0.055, 0.052, PETROL)
+        k.mk_column(s * 4.665, MK_ART + 0.012, MK_ART_TOP - 0.01, 0.055, 0.052, PETROL)
+        k.mk_bracket(s * 4.60, MK_POT_TOP - 0.01, -s * 0.52, PETROL)
+        k.mk_bracket(s * 4.60, MK_MID_TOP - 0.01, -s * 0.46, PETROL)
+        k.mk_bracket(s * 4.60, MK_ART_TOP - 0.01, -s * 0.52, PETROL)
+        k.mk_bracket(s * 0.055, MK_MID_TOP - 0.01, s * 0.46, PETROL)
+    }
+    k.mk_column(0.0, MK_MID + 0.012, MK_MID_TOP - 0.01, 0.055, 0.052, PETROL)
+    k.look = 0
+    k.dye = 0
+}
+
+pub fn makers() -> Room {
+    let k = Kit.new(117)
+    k.east = stands("makers")
+    k.mk_clockwork()
+    k.mk_potter()
+    k.mk_clockmaker()
+    k.mk_dressmaker()
+    k.mk_mouse_house()
+    k.mk_painter()
+    k.mk_glasshouse()
+    k.cut_ground(-5.4, 5.4, -5.0, SETTS, 0, [mk_cellar_mouth()], 24)
+    k.mk_cellar_front()
+    k.mk_front()
+    k.mk_roof()
+    k.mk_shaft()
+    k.mk_face()
+    k.mk_pavement()
+    k.mk_terraces()
+    k.mk_jib()
+    let fronts: Vec<Front> = [mk_mouse_front()]
+    for q in mk_glass_fronts() { fronts.push(q) }
+    let rooms: [Front] = [
+        Front { x0: MK_L, y0: MK_ART, x1: MK_R, y1: MK_ART_TOP, eye: v3(0.0, MK_ART + 2.0, 8.0), mood: v3(0.62, 0.64, 0.74) },
+        Front { x0: MK_L, y0: MK_MID, x1: -0.055, y1: MK_MID_TOP, eye: v3(-2.33, MK_MID + 2.0, 8.0), mood: v3(1.24, 0.80, 0.74) },
+        Front { x0: 0.055, y0: MK_MID, x1: MK_R, y1: MK_MID_TOP, eye: v3(2.33, MK_MID + 2.0, 8.0), mood: v3(0.66, 1.02, 0.50) },
+        Front { x0: MK_L, y0: MK_POT, x1: MK_R, y1: MK_POT_TOP, eye: v3(0.0, MK_POT + 2.05, 8.0), mood: v3(0.50, 0.60, 0.84) },
+        Front { x0: MK_L, y0: MK_CELLAR, x1: MK_R, y1: MK_SPRING + MK_RISE, eye: v3(0.0, MK_CELLAR + 1.9, 8.0), mood: v3(1.24, 0.84, 0.74) }]
+    for q in rooms { fronts.push(q) }
+    let r = k.as_room(morning(), 5.4, 5.4, 14.0, 5.6, fronts)
+    r.moves.push(Moving { name: "wheel", frames: 8, hold: 1, at: v3(MK_WHEEL.x, MK_POT, MK_WHEEL.z + 0.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "clockwork", frames: 24, hold: 2, at: v3(0.0, MK_CELLAR, MK_TRAIN + 0.10), ppm: 270.0 })
+    r.moves.push(Moving { name: "clocks", frames: 48, hold: 1, at: v3(-2.33, MK_MID, -MK_DEEP + 0.10), ppm: 270.0 })
+    r.moves.push(Moving { name: "seconds", frames: 30, hold: 24, at: v3(MK_FACE.x, MK_FACE.y - 0.5, 0.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "crate", frames: 22, hold: 2, at: v3(MK_HOIST.x, MK_HUNG - 0.3, 0.40), ppm: 270.0 })
+    r.moves.push(Moving { name: "mouse", frames: 12, hold: 2, at: v3(MK_MOUSE_X, MK_MOUSE_Y, -0.075), ppm: 270.0 })
+    r
+}
+
+pub fn makers_part(mut k: Kit, i: u64, t: f32) {
+    if i == 0 { k.at = shift(MK_WHEEL.x, MK_POT, MK_WHEEL.z); k.mk_wheel_turning(MK_WHEEL_HIGH, t) }
+    if i == 1 { k.at = shift(0.0, MK_CELLAR, 0.0); k.mk_train_turning(t) }
+    if i == 2 { k.at = shift(0.0, MK_MID, 0.0); k.mk_clocks_turning(t) }
+    if i == 3 { k.mk_face_turning(t) }
+    if i == 4 { k.mk_crate_turning(t) }
+    if i == 5 { k.at = shift(MK_MOUSE_X - 0.030, MK_MOUSE_Y, -0.075).then(turn_y(0.22)); k.mk_mouse(1.34, t) }
+}
+
+pub fn makers_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(117)
+    mk_potter_folk(mut s)
+    mk_cellar_folk(mut s)
+    mk_clockmaker_folk(mut s)
+    mk_dressmaker_folk(mut s)
+    mk_painter_folk(mut s)
+    mk_glasshouse_folk(mut s)
+    s.rest(Doing { act: .Dove, gait: 0.0 }, v3(5.04, MK_HOIST.y + 0.172, MK_HOIST.z), -1.15, 12, 4)
+    s
+}

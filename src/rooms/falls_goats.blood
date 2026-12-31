@@ -1,0 +1,273 @@
+namespace town
+
+fn wf_limb(p: V3, a: V3, b: V3, r0: f32, r1: f32) -> f32 {
+    let d = b.sub(a)
+    let h = sat(p.sub(a).dot(d) / d.dot(d))
+    p.sub(a.go(d, h)).len() - mix(r0, r1, h)
+}
+
+@derive(Copy)
+struct WfGoat { pub at: V3, pub turn: f32, pub size: f32 = 1.0, pub feet: f32 = 1.0, pub horn: f32 = 1.0, pub coat: u32 = 0, pub head: V2 = V2 {}, pub busy: f32 = 0.0, pub hop: f32 = 0.0, pub beard: f32 = 1.0, pub late: f32 = 0.0, pub skull: f32 = 1.16, pub kid: f32 = 0.0 }
+fn WfGoat.sock(g: WfGoat) -> u32 { if g.coat == 0 { SAND } else { 0 } }
+
+fn wf_goat_trunk(p: V3, kid: f32) -> f32 {
+    let q = v3(abs(p.x), p.y, p.z)
+    let barrel = egg(p, v3(0.0, 0.515, -0.05), v3(0.160, 0.175, 0.310))
+    let chest = egg(p, v3(0.0, 0.530, 0.185), v3(0.130, 0.185, 0.145))
+    let rump = egg(p, v3(0.0, 0.560, -0.260), v3(0.135, 0.150, 0.135))
+    let neck = wf_limb(p, v3(0.0, 0.600, 0.220), v3(0.0, 0.830 - 0.10 * kid, 0.330 + 0.01 * kid), 0.105, 0.078 - 0.012 * kid)
+    let thigh = egg(q, v3(0.090, 0.410, -0.275), v3(0.062, 0.135, 0.095))
+    let shoulder = egg(q, v3(0.088, 0.440, 0.185), v3(0.056, 0.130, 0.076))
+    let tail = wf_limb(p, v3(0.0, 0.640, -0.370), v3(0.0, 0.735, -0.440), 0.036, 0.016)
+    blend(min(blend(blend(barrel, chest, 0.08), rump, 0.08), tail), blend(neck, min(thigh, shoulder), 0.02), 0.06)
+}
+
+fn wf_goat_skull(p: V3) -> f32 {
+    let q = v3(abs(p.x), p.y, p.z)
+    let skull = egg(p, v3(0.0, 0.050, 0.010), v3(0.092, 0.096, 0.105))
+    let nose = wf_limb(p, v3(0.0, 0.036, 0.075), v3(0.0, -0.004, 0.185), 0.064, 0.047)
+    let lip = egg(p, v3(0.0, -0.022, 0.200), v3(0.044, 0.032, 0.034))
+    let cheek = egg(q, v3(0.045, 0.000, 0.055), v3(0.040, 0.055, 0.075))
+    blend(blend(skull, nose, 0.05), blend(lip, cheek, 0.02), 0.03)
+}
+
+fn wf_goat_cheek(m: f32, y: f32, z: f32) -> V3 {
+    let p = v3(m * 0.30, y, z)
+    let way = v3(-m, 0.0, 0.0)
+    for _ in 0..36 { let d = wf_goat_skull(p); if d < 0.0012 { break }; p = p.go(way, d * 0.9) }
+    p.go(way, -0.004)
+}
+
+fn Kit.wf_goat_head(mut k: Kit, g: WfGoat, t: f32) {
+    let w = (t + g.late) * TAU
+    k.look = WF_FUR
+    k.dye = g.coat
+    let _ = k.fresh()
+    k.carve(v3(-0.13, -0.10, -0.13), v3(0.13, 0.17, 0.27), 0.0150, { p => wf_goat_skull(p) })
+    if g.coat != 0 {
+        k.dye = 0
+        let _ = k.fresh()
+        k.ball(v3(0.0, -0.006, 0.178), v3(0.056, 0.047, 0.066), 14)
+    }
+    for m in [-1.0f32, 1.0] {
+        let g0 = wf_part_of(t + g.late + if m > 0.0 { 0.0 } else { 0.37 })
+        let flap = if g0 > 0.42 && g0 < 0.60 { 0.45 } else { 0.0 }
+        let e = k.put(shift(m * 0.078, 0.082, -0.020).then(turn_z(-m * (0.18 + flap))).then(turn_y(-m * 0.35)))
+        k.look = WF_FUR
+        k.dye = g.coat
+        let _ = k.fresh()
+        k.ball(v3(m * 0.055, 0.0, 0.0), v3(0.068, 0.030, 0.016), 12)
+        k.touch([v3(m * 0.020, 0.002, 0.017), v3(m * 0.055, 0.003, 0.019), v3(m * 0.095, 0.002, 0.014)], 5.0, 23, 3, 0.7)
+        k.at = e
+        if g.horn > 0.0 {
+            let l = g.horn
+            let line = curve([v3(m * 0.032, 0.125, 0.010), v3(m * (0.032 + 0.014 * l), 0.125 + 0.105 * l, -0.012), v3(m * (0.032 + 0.034 * l), 0.125 + 0.165 * l, -0.090 * l), v3(m * (0.032 + 0.062 * l), 0.125 + 0.140 * l, -0.200 * l), v3(m * (0.032 + 0.080 * l), 0.125 + 0.060 * l, -0.265 * l)], 4)
+            let n = line.len()
+            k.look = LEATHER
+            k.dye = UMBER
+            let _ = k.fresh()
+            k.tube(line, [max(0.0300 * (0.55 + 0.45 * l) * (1.0 - 0.80 * power(f(i) / f(n - 1), 1.3)), 0.0055) for i in 0..n], 8)
+            if l > 0.5 { for i in 2..n - 4 { let p = line[i]; let r = 0.030 * (1.0 - 0.80 * power(f(i) / f(n - 1), 1.3)); k.touch([p.add(v3(m * r * 0.75, r * 0.5, r * 0.5)), p.add(v3(m * r * 1.08, 0.0, 0.0)), p.add(v3(m * r * 0.75, -r * 0.5, -r * 0.5))], 1.6, 25, 0, 0.7) } }
+        }
+        let c = wf_goat_cheek(m, 0.062, 0.072)
+        let shut = wf_part_of(t + g.late) > 0.86 && wf_part_of(t + g.late) < 0.94
+        if shut { k.touch([wf_goat_cheek(m, 0.060, 0.050), wf_goat_cheek(m, 0.050, 0.072), wf_goat_cheek(m, 0.058, 0.094)], 3.4, 25, 2, 1.0) } else {
+            k.touch([c.add(v3(0.0, -0.010 - 0.004 * g.kid, 0.0)), c.add(v3(0.0, 0.008 + 0.004 * g.kid, 0.0))], 8.6 + 2.0 * g.kid, 25, 1, 1.0)
+            k.touch([c.add(v3(m * 0.004, 0.009, 0.007)), c.add(v3(m * 0.004, 0.011, 0.008))], 2.6, 1, 1, 1.0)
+            if g.kid < 0.5 { k.touch([wf_goat_cheek(m, 0.074, 0.044), wf_goat_cheek(m, 0.086, 0.070), wf_goat_cheek(m, 0.074, 0.098)], 3.0, 25, 3, 1.0) }
+        }
+        k.touch([wf_goat_cheek(m, 0.008, 0.074), wf_goat_cheek(m, 0.007, 0.086)], 13.0, 23, 1, 0.50)
+        k.touch([wf_goat_cheek(m, 0.010, 0.212), wf_goat_cheek(m, 0.003, 0.222)], 3.2, 25, 1, 0.9)
+        let chew = g.busy * 0.007 * sin(w * 4.0)
+        k.touch([wf_goat_cheek(m, -0.018 + chew, 0.222), wf_goat_cheek(m, -0.022 + chew, 0.190), wf_goat_cheek(m, -0.014 + chew, 0.160)], 2.4, 25, 2, 0.95)
+    }
+    k.look = WF_FUR
+    if g.beard > 0.0 {
+        k.dye = if g.coat == 0 { SILVER } else { CREAM }
+        let _ = k.fresh()
+        let s = 0.012 * sin(w + 0.8)
+        k.tube(curve([v3(0.0, -0.035, 0.150), v3(s * 0.4, -0.085 * g.beard, 0.155), v3(s, -0.150 * g.beard - 0.01, 0.135)], 3), [0.030, 0.031, 0.029, 0.026, 0.021, 0.014, 0.006], 7)
+    }
+    k.dye = g.coat
+    for i in 0..5 { let x = (f(i) - 2.0) * 0.016; if g.kid < 0.5 { k.touch([v3(x * 0.6, 0.150, 0.030), v3(x, 0.135, 0.078), v3(x * 1.3, 0.108, 0.098)], 6.5, 1, 3, 0.75) } }
+}
+
+fn Kit.wf_goat_leg(mut k: Kit, a: V3, b: V3, way: f32, coat: u32, sock: u32) {
+    let m = a.lerp(b, 0.52).add(v3(0.0, 0.0, way))
+    let q = b.add(v3(0.0, 0.085, -0.006))
+    k.look = WF_FUR
+    k.dye = coat
+    let _ = k.fresh()
+    let line = curve([a, m, q, b.add(v3(0.0, 0.035, 0.010))], 3)
+    let fat = [0.056f32, 0.048, 0.040, 0.034, 0.030, 0.027, 0.025, 0.025, 0.027, 0.030]
+    k.tube([line[i] for i in 0..6], [fat[i] for i in 0..6], 9)
+    k.dye = sock
+    k.tube([line[i] for i in 5..10], [fat[i] + 0.0008 for i in 5..10], 9)
+    k.look = LEATHER
+    k.dye = GRAPHITE
+    let _ = k.fresh()
+    k.ball(b.add(v3(0.0, 0.020, 0.012)), v3(0.032, 0.024, 0.038), 9)
+}
+
+fn Kit.wf_goat(mut k: Kit, g: WfGoat, t: f32) {
+    let was = k.look
+    let dye = k.dye
+    let folk = k.folk
+    k.folk = true
+    let w = (t + g.late) * TAU
+    let hop = g.hop * max(sin(w * 2.0), 0.0)
+    let at = k.put(shift(g.at.x, g.at.y + hop, g.at.z).then(turn_y(g.turn)).then(scale(g.size, g.size, g.size)).then(turn_x(-0.25 * g.hop * 4.0 * sin(w * 2.0 + 1.2) * if hop > 0.0 { 1.0 } else { 0.0 })))
+    let f0 = g.feet
+    let tuck = if hop > 0.0 { 0.5 * hop / g.size } else { 0.0 }
+    for m in [-1.0f32, 1.0] {
+        k.wf_goat_leg(v3(m * 0.080, 0.430, 0.190), v3(m * mix(0.045, 0.085, f0), tuck, mix(0.045, 0.200, f0) + 0.012 * m), 0.014, g.coat, g.sock())
+        k.wf_goat_leg(v3(m * 0.085, 0.400, -0.270), v3(m * mix(0.045, 0.090, f0), tuck, mix(-0.060, -0.290, f0) - 0.012 * m), -0.036, g.coat, g.sock())
+    }
+    k.look = WF_FUR
+    k.dye = g.coat
+    let _ = k.fresh()
+    k.carve(v3(-0.21, 0.24, -0.50), v3(0.21, 0.95, 0.45), 0.0300, { p => wf_goat_trunk(p, g.kid) })
+    let ink: u32 = if g.coat == 0 { 21 } else { 7 }
+    for m in [-1.0f32, 1.0] {
+        for i in 0..15 {
+            if g.kid > 0.5 && i % 2 == 1 { continue }
+            let z = 0.24 - 0.042 * f(i)
+            let y = 0.37 + 0.030 * f(i % 3)
+            let x = m * 0.142
+            k.touch([v3(x, y + 0.055, z), v3(x * 0.98, y, z - 0.010), v3(x * 0.86, y - 0.052, z - 0.028)], 2.2, ink, 0, 0.62)
+        }
+        for i in 0..6 { let y = 0.74 - 0.045 * f(i); let z = 0.345 - 0.018 * f(i); k.touch([v3(m * 0.050, y, z), v3(m * 0.052, y - 0.038, z - 0.002), v3(m * 0.044, y - 0.070, z - 0.018)], 2.2, ink, 0, 0.62) }
+    }
+    let b = k.put(shift(0.0, 0.865 - 0.085 * g.kid + 0.006 * sin(w), 0.360).then(turn_y(g.head.x)).then(turn_x(g.head.y + 0.03 * sin(w + 0.5))).then(scale(g.skull, g.skull, g.skull)))
+    k.wf_goat_head(g, t)
+    if g.busy > 1.5 { k.wf_hat_eaten(w) }
+    k.at = b
+    k.at = at
+    k.folk = folk
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.wf_hat_eaten(mut k: Kit, w: f32) {
+    let at = k.put(shift(0.0, -0.030, 0.215).then(turn_x(0.62 + 0.05 * sin(w * 4.0))).then(turn_z(0.22 + 0.05 * sin(w * 2.0))).then(shift(0.0, 0.0, 0.165)))
+    k.look = STRAW
+    k.dye = BUTTER
+    for side in 0..2 {
+        k.sheet(40, 3, { u, v =>
+            let a = (if side == 0 { u } else { 1.0 - u }) * TAU
+            let e = std.f32.atan2(sin(a + PI * 0.5), cos(a + PI * 0.5)) / 0.62
+            let bite = 0.085 * std.f32.exp(-e * e) + if abs(e) < 1.0 { 0.012 * sin(e * 14.0) } else { 0.0 }
+            let r = mix(0.100, 0.205 - bite, v)
+            v3(cos(a) * r, 0.012 * sin(a * 3.0) * v - 0.018 * v + if side == 0 { 0.0 } else { -0.006 }, sin(a) * r)
+        })
+    }
+    k.turned(0.0, -0.004, 0.0, [v2(0.108, 0.0), v2(0.106, 0.055), v2(0.088, 0.098), v2(0.045, 0.116), v2(0.0, 0.118)], 20)
+    k.look = FABRIC
+    k.dye = COBALT
+    k.turned(0.0, 0.0, 0.0, [v2(0.1125, 0.002), v2(0.1115, 0.036)], 20)
+    let s = 0.03 * sin(w)
+    k.sheet(3, 6, { u, v => v3(0.090 + 0.03 * u + s * v, 0.015 - 0.15 * v * v, 0.075 + 0.05 * v + 0.02 * u) })
+    k.at = at
+}
+
+fn Kit.wf_heron(mut k: Kit, p: V3, turn: f32, size: f32, t: f32) {
+    let was = k.look
+    let dye = k.dye
+    let folk = k.folk
+    k.folk = true
+    let w = t * TAU
+    let up = between_(t, 0.22, 0.72, 0.16)
+    let at = k.put(shift(p.x, p.y, p.z).then(turn_y(turn)).then(scale(size, size, size)))
+    k.look = LEATHER
+    k.dye = GRAPHITE
+    k.tube([v3(0.012, -0.06, 0.012), v3(0.012, 0.235, 0.004), v3(0.018, 0.47, -0.010)], [0.0140, 0.0185, 0.0165], 6)
+    k.tube(curve([v3(-0.030, 0.47, 0.0), v3(-0.034, 0.330, 0.085), v3(-0.034, 0.300, 0.070), v3(-0.030, 0.360, -0.02)], 3), [0.0165, 0.0165, 0.0170, 0.0180, 0.0165, 0.0150, 0.0145, 0.0145, 0.0145, 0.0140], 6)
+    k.look = WF_FUR
+    k.dye = CLOUD
+    let _ = k.fresh()
+    k.carve(v3(-0.13, 0.36, -0.42), v3(0.13, 0.80, 0.20), 0.022, { q =>
+        let e = v3(q.x, (q.y - 0.560) * 0.88 - (q.z + 0.03) * 0.47, (q.z + 0.03) * 0.88 + (q.y - 0.560) * 0.47)
+        blend(egg(e, V3 {}, v3(0.092, 0.120, 0.190)), wf_limb(e, v3(0.0, 0.02, -0.10), v3(0.0, -0.005, -0.32), 0.075, 0.016), 0.05)
+    })
+    for m in [-1.0f32, 1.0] {
+        k.dye = SKYBLUE
+        for i in 0..9 {
+            let r = f(i % 3)
+            let a = v3(m * (0.088 - 0.004 * r), 0.630 - 0.060 * r + 0.012 * f(i / 3), 0.075 - 0.075 * f(i / 3) - 0.02 * r)
+            let e = v3(m * 0.030, 0.500 - 0.045 * r - 0.018 * f(i / 3), -0.140 - 0.090 * f(i / 3) - 0.035 * r)
+            k.look = WF_FUR
+            k.dye = [HAZE, SKYBLUE, DUSK][i % 3]
+            let way = e.sub(a)
+            let _ = k.fresh()
+            k.leaf(a, way.norm(), v3(m, 0.15, 0.0).norm(), way.len() * 1.05, 0.064)
+        }
+    }
+    let n0 = v3(0.0, 0.660, 0.100)
+    let n1 = v3(0.0, 0.705, 0.185).lerp(v3(0.0, 0.790, 0.165), up)
+    let n2 = v3(0.0, 0.800, 0.120).lerp(v3(0.0, 0.950, 0.150), up)
+    let n3 = v3(0.0, 0.880, 0.075).lerp(v3(0.0, 1.080, 0.130), up)
+    let n4 = v3(0.0, 0.955, 0.115).lerp(v3(0.0, 1.165, 0.185), up)
+    k.look = WF_FUR
+    k.dye = 0
+    let _ = k.fresh()
+    let line = curve([n0, n1, n2, n3, n4], 4)
+    k.tube(line, [mix(0.062, 0.032, power(f(i) / 16.0, 0.7)) for i in 0..17], 10)
+    for i in 3..13 { if i % 2 == 1 { let q = line[i]; k.touch([q.add(v3(0.012, 0.0, 0.040)), q.add(v3(0.014, -0.028, 0.042))], 2.4, 25, 1, 0.8); k.touch([q.add(v3(-0.012, 0.010, 0.040)), q.add(v3(-0.014, -0.018, 0.042))], 2.4, 25, 1, 0.8) } }
+    for i in 0..5 { let x = (f(i) - 2.0) * 0.018; k.touch([n0.add(v3(x, 0.0, 0.062)), n0.add(v3(x * 1.2, -0.070, 0.066)), n0.add(v3(x * 1.3 + 0.004 * sin(w + f(i)), -0.150, 0.040))], 3.4, 1, 3, 0.95) }
+    let h = k.put(shift(n4.x, n4.y, n4.z).then(turn_y(0.25 * sin(w) * (1.0 - up))).then(turn_x(mix(0.05, 0.36, up))))
+    k.look = WF_FUR
+    k.dye = 0
+    let _ = k.fresh()
+    k.ball(v3(0.0, 0.006, 0.030), v3(0.043, 0.042, 0.068), 14)
+    k.look = PAINTED
+    k.dye = AMBER
+    let _ = k.fresh()
+    k.tube([v3(0.0, 0.002, 0.080), v3(0.0, -0.004, 0.170), v3(0.0, -0.012, 0.310)], [0.0230, 0.0160, 0.0050], 7)
+    for m in [-1.0f32, 1.0] {
+        k.touch([v3(m * 0.039, 0.014, 0.048), v3(m * 0.039, 0.013, 0.052)], 5.0, 25, 1, 1.0)
+        k.touch([v3(m * 0.038, 0.018, 0.053), v3(m * 0.038, 0.018, 0.054)], 1.8, 1, 1, 1.0)
+        k.touch([v3(m * 0.036, 0.034, 0.055), v3(m * 0.041, 0.030, 0.020), v3(m * 0.030, 0.026, -0.030), v3(m * 0.014, 0.004, -0.100), v3(m * 0.010, -0.034, -0.165 - 0.01 * sin(w))], 6.0, 25, 3, 1.0)
+    }
+    k.at = h
+    k.at = at
+    k.folk = folk
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.wf_leaper(mut k: Kit, t: f32) {
+    let g = (t - 0.22) / 0.30
+    let a = wf_at(0.86, 0.70, -1.34)
+    let b = wf_at(1.17, 0.70, -1.34)
+    let high: f32 = 0.60
+    if g > -0.14 && g < 1.14 {
+        let way = std.f32.atan2(high * 4.0 * (1.0 - 2.0 * g), (b.x - a.x) * 1.5)
+        let flick = 0.16 * sin(g * TAU * 1.5)
+        let at = k.put(shift(mix(a.x, b.x, g), WF_LEVEL - 0.02 + high * 4.0 * g * (1.0 - g), a.z).then(turn_z(way + flick)).then(turn_x(PI * 0.5 - 0.20)))
+        let l: f32 = 0.42
+        k.fish(l, ROSE, CREAM)
+        let side = [v2(0.0, 0.0), v2(0.05, 0.048), v2(0.20, 0.108), v2(0.42, 0.132), v2(0.68, 0.095), v2(0.90, 0.030), v2(1.0, 0.024)]
+        for m in [-1.0f32, 1.0] { k.touch([v3((0.5 - 0.84 * f(j) / 14.0) * l, 0.030, m * l * (through(side, f(j) / 14.0) + 0.006)) for j in 0..15], 3.0, 10, 2, 0.95) }
+        k.touch([v3(-0.33 * l, 0.012, -0.03 * l), v3(-0.51 * l, 0.012, -0.17 * l), v3(-0.44 * l, 0.012, 0.0), v3(-0.51 * l, 0.012, 0.17 * l), v3(-0.33 * l, 0.012, 0.03 * l)], 2.4, 10, 2, 0.95)
+        k.touch([v3(0.385 * l, 0.044 * l, -0.020 * l), v3(0.360 * l, 0.044 * l, -0.020 * l)], 5.6, 25, 1, 1.0)
+        k.at = at
+    }
+    let d = dice(93)
+    for i in 0..20 {
+        let back = i >= 8
+        let c = if back { b } else { a }
+        let q = (t - if back { 0.505 } else { 0.215 } - 0.03 * d.roll()) / d.span(0.13, 0.22)
+        let out = d.sway(if back { 0.32 } else { 0.20 })
+        let up = d.span(0.10, if back { 0.46 } else { 0.30 })
+        let wide = d.span(4.0, 11.0)
+        if q <= 0.0 || q >= 1.0 { continue }
+        let p = v3(c.x + out * q, WF_LEVEL + 0.02 + up * 4.0 * q * (1.0 - q), c.z + 0.05)
+        k.touch([p.add(v3(-out * 0.03, -0.006, 0.0)), p.add(v3(out * 0.03, 0.006, 0.0))], wide * (1.0 - 0.45 * q), 1, 1, 0.95)
+    }
+    for i in 0..3 {
+        let q = (t - 0.52 - 0.07 * f(i)) / 0.36
+        if q <= 0.0 || q >= 1.0 { continue }
+        let r = mix(0.05, 0.30, q)
+        k.touch([v3(b.x + cos(f(j) / 18.0 * TAU) * r, WF_LEVEL + 0.012, b.z + sin(f(j) / 18.0 * TAU) * r) for j in 0..19], 2.8, 1, 2, 0.9 * (1.0 - q))
+    }
+}

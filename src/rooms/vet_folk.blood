@@ -1,0 +1,150 @@
+namespace town
+
+fn Kit.vt_person(mut k: Kit, who: Who, p: Pose, place: Xf) -> Bones {
+    let was = k.folk
+    k.folk = true
+    let q = k.person(who, p, place)
+    k.folk = was
+    q
+}
+fn vt_frame(who: Who, place: Xf) -> Xf { let b = who.body.tall / TALL; place.then(scale(b, b, b)) }
+fn vt_nurse(n: u32) -> (Body, Wear) { let p = maid(n, TEAL, TEAL, WHITE); (p.0, Wear { hat: .Kerchief, hat_dye: WHITE, band: WHITE, vest: TEAL, under: WHITE, boots: false, hose: WHITE, shoes: UMBER, ..p.1 }) }
+
+fn vt_doctor() -> (Body, Wear) {
+    (Body { tall: 1.48, girth: 1.22 }, Wear { garb: .Coat, main: WHITE, vest: CHERRY, under: WHITE, legs: NAVY, hose: 0, shoes: UMBER, long: 3.0, flare: 0.08, band: CHERRY, collar: 1, buttons: COBALT, skin: PEACH, hair: SILVER, style: .Bald, beard: .Lip, glasses: true })
+}
+
+fn Kit.vt_look_in(mut k: Kit, t: f32) {
+    let w = sin(t * TAU)
+    let c = cos(t * TAU)
+    let who = gd_who(vt_doctor(), 3)
+    let place = shift(3.60, VT_U + 0.506, -0.50).then(turn_y(-1.02))
+    let tip = v3(-0.075 + 0.010 * w, 0.985 + 0.010 * c, 0.400 + 0.010 * w)
+    let glow = v3(0.075, 0.860 + 0.006 * w, 0.350)
+    let p = Pose {
+        hips: v3(0.0, 0.0, 0.05), hip_turn: v3(0.0, 0.05, 0.0), chest: v3(-0.06, 0.17 + 0.012 * w, 0.0), head: v3(-0.06 + 0.05 * w, -0.16 - 0.03 * c, 0.10 * c),
+        foot_l: v3(0.085, ANKLE, 0.010), foot_r: v3(-0.085, ANKLE + 0.250, 0.100), out_: v2(0.12, 0.12), knees: v3(0.10, 0.0, 1.0), face: .Talk, beat: t * TAU,
+        left: reach(glow, v3(0.70, -0.75, -0.1), v3(-0.2, 0.55, 0.8), v3(-1.0, 0.0, 0.0), 1),
+        right: reach(tip, v3(0.55, -0.80, -0.1), v3(0.1, 0.45, 0.9), v3(1.0, 0.0, 0.0), 1) }
+    let q = k.vt_person(who, p, place)
+    let b = k.put(vt_frame(who, place))
+    k.folk = true
+    let h = grip_at(q, 1)
+    let way = v3(-0.13, -0.17, 0.95).norm()
+    k.look = GOLD
+    k.dye = 0
+    k.rod(h.go(way, -0.09), h.go(way, 0.27), 0.0085, 6)
+    let m = k.put(shift(h.x, h.y, h.z).then(shift(way.x * 0.305, way.y * 0.305 + 0.012, way.z * 0.305)).then(turn_y(1.15)).then(turn_x(-0.35)))
+    k.prism_ring(0.040, 0.052, -0.006, 0.006, 20)
+    k.look = VT_SHINY
+    k.dye = SKYBLUE
+    k.ball(V3 {}, v3(0.041, 0.041, 0.004), 14)
+    k.touch([v3(-0.016, -0.012, 0.006), v3(0.012, 0.020, 0.006)], 2.2, 1, 3, 1.0)
+    k.at = m
+    let g = grip_at(q, 0)
+    let l = k.put(shift(g.x - 0.010, g.y + 0.070, g.z + 0.050).then(turn_y(-0.30)).then(turn_x(-0.30)))
+    k.look = GOLD
+    k.dye = 0
+    k.rod(v3(0.0, -0.090, -0.055), v3(0.0, -0.01, -0.030), 0.012, 7)
+    k.look = COPPER
+    k.tube([v3(0.0, 0.0, -0.065), v3(0.0, 0.0, -0.055), v3(0.0, 0.0, 0.020), v3(0.0, 0.0, 0.060)], [0.020, 0.038, 0.040, 0.064], 16)
+    k.look = FLAME
+    k.ball(v3(0.0, 0.0, 0.058), v3(0.058, 0.058, 0.018), 16)
+    for i in 0..5 { let a = (f(i) - 2.0) * 0.26; k.touch([v3(sin(a) * 0.09, cos(a * 1.3) * 0.02 + 0.02 * (f(i) - 2.0), 0.105), v3(sin(a) * 0.16, 0.036 * (f(i) - 2.0), 0.165 + 0.012 * w)], 2.0, 3, 3, 0.9) }
+    k.at = l
+    let hs = who.body.head_size()
+    let f0 = k.put(q.head)
+    k.look = LEATHER
+    k.dye = UMBER
+    k.tube([v3(cos(f(i) / 24.0 * TAU) * 0.475 * hs, 0.215 * hs + 0.05 * hs * sin(f(i) / 24.0 * TAU), sin(f(i) / 24.0 * TAU) * 0.490 * hs - 0.02 * hs) for i in 0..25], [0.0105], 6)
+    let d = k.put(shift(0.060 * hs, 0.330 * hs, 0.500 * hs).then(turn_x(-0.45)))
+    k.look = VT_SHINY
+    k.dye = WHITE
+    k.ball(V3 {}, v3(0.118 * hs, 0.118 * hs, 0.022 * hs), 16)
+    k.look = GOLD
+    k.dye = 0
+    k.prism_ring(0.108 * hs, 0.132 * hs, -0.010, 0.012, 20)
+    k.ball(v3(0.0, 0.0, 0.022 * hs), v3(0.024 * hs, 0.024 * hs, 0.01 * hs), 8)
+    k.at = d
+    k.at = f0
+    k.at = b
+    k.folk = false
+}
+
+fn Kit.vt_listen(mut k: Kit, t: f32) {
+    let w = sin(t * TAU)
+    let who = gd_who((Body { woman: true, tall: 1.02, grown: 0.25 }, Wear { main: CORAL, band: WHITE, apron: WHITE, long: 3.3, flare: 0.12, hose: WHITE, shoes: CHERRY, arms: 3, collar: 3, hair: RUST, style: .Bob, skin: PEACH, eyes: 18 }), 21)
+    let place = shift(1.80, VT_G, -0.560).then(turn_y(0.75))
+    let hand = v3(0.235, 0.900 + 0.004 * w, 0.290)
+    let nod = between_(t, 0.35, 0.80, 0.12)
+    let p = Pose {
+        hip_turn: v3(0.05, 0.10, 0.0), chest: v3(0.12, 0.16 + 0.012 * w, 0.0), head: v3(0.10, 0.02 + 0.05 * nod, 0.16 + 0.05 * nod), face: if nod > 0.5 { .Sleep } else { .Glad }, beat: t * TAU,
+        foot_l: v3(0.075, ANKLE, 0.050), foot_r: v3(-0.070, ANKLE, -0.060),
+        left: reach(hand, v3(0.80, -0.70, -0.2), v3(0.2, 0.2, 0.95), v3(-1.0, 0.0, 0.2), 1),
+        right: reach(v3(-0.052, 0.700, 0.170), v3(0.90, -0.60, -0.1), v3(0.7, 0.3, 0.5), v3(0.2, 0.0, -1.0), 1) }
+    let q = k.vt_person(who, p, place)
+    let b = k.put(vt_frame(who, place))
+    k.folk = true
+    let hs = who.body.head_size()
+    let ear = [q.head.point(v3(0.485 * hs, -0.06 * hs, 0.02 * hs)), q.head.point(v3(-0.485 * hs, -0.06 * hs, 0.02 * hs))]
+    let mid = q.chest.point(v3(0.0, 0.250, 0.150))
+    let end = grip_at(q, 0).add(v3(0.020, 0.012, 0.055))
+    k.look = VT_SHINY
+    k.dye = NAVY
+    for i in 0..2 { let s: f32 = if i == 0 { 1.0 } else { -1.0 }; k.tube(curve([ear[i], q.chest.point(v3(0.115 * s, 0.375, 0.120)), mid], 5), [0.0085], 6); k.look = GOLD; k.ball(ear[i], v3(0.017, 0.017, 0.017), 8); k.look = VT_SHINY }
+    k.tube(curve([mid, mid.lerp(end, 0.4).add(v3(0.0, -0.085, 0.030)), grip_at(q, 0), end], 5), [0.0085], 6)
+    k.look = GOLD
+    k.dye = 0
+    let d = k.put(shift(end.x, end.y, end.z).then(turn_y(0.35)))
+    k.tube([v3(0.0, 0.0, -0.014), v3(0.0, 0.0, 0.004), v3(0.0, 0.0, 0.020)], [0.014, 0.024, 0.036], 12)
+    k.at = d
+    k.at = b
+    k.folk = false
+}
+
+fn Kit.vt_honey(mut k: Kit, t: f32) {
+    let own = vt_nurse(4)
+    let who = gd_who((Body { tall: 1.43, ..own.0 }, Wear { hair: AUBURN, style: .Bun, skin: PEACH, eyes: 18, ..own.1 }), 83)
+    let place = shift(1.415, VT_U, -1.46).then(turn_y(0.16))
+    let big = 1.43 / TALL
+    let taste = between_(t, 0.60, 0.96, 0.10)
+    let a = TAU * min(t / 0.60, 1.0) * 2.0
+    let round_ = (1.0 - taste) * step(0.0, 0.05, t) * step(1.0, 0.97, t)
+    let pot = v3(0.022, 0.560, 0.640)
+    let low = pot.add(v3(0.120 * sin(a), 0.0, 0.085 * cos(a)).mul(max(round_, 0.25)))
+    let sip = v3(0.020, 0.985, 0.292)
+    let bowl = low.lerp(sip, taste).add(v3(0.0, 0.10 * sin(PI * taste) * 0.6, 0.0))
+    let hand_low = v3(-0.050 + 0.026 * sin(a), 0.740 + 0.008 * cos(a), 0.262 + 0.022 * cos(a))
+    let hand_up = v3(-0.178, 0.868, 0.262)
+    let to = hand_low.lerp(hand_up, taste)
+    let p = Pose { face: if taste > 0.55 { .Glad } else { .Calm }, beat: t * TAU, chest: v3(0.05 * sin(a) * (1.0 - taste), 0.10 - 0.06 * taste, 0.0), head: v3(mix(0.16 + 0.05 * sin(a), -0.02, taste), mix(0.10, 0.02, taste), mix(0.02, 0.10, taste)), ..stand(t, 1.0).arms(
+        reach(v3(mix(0.112, 0.088, taste), mix(0.655, 0.850, taste), mix(0.250, 0.235, taste)), v3(0.9, -0.5, -0.2), v3(-0.5, 0.1, 0.8), v3(0.0, mix(-1.0, 0.9, taste), 0.3), 0),
+        reach(to, v3(0.9, -0.3, -0.2), v3(0.35, 0.25, 0.85), v3(0.5, -0.6, 0.0), 1)) }
+    let q = k.vt_person(who, p, place)
+    k.folk = true
+    let b = k.put(vt_frame(who, place))
+    let g = grip_at(q, 1)
+    let way = bowl.sub(g).norm()
+    let end = g.go(way, -mix(0.180, 0.200, taste))
+    k.look = VT_SOFT
+    k.dye = WALNUT
+    k.rod(end, bowl.go(way, -0.020), 0.0140, 7)
+    k.ball(end, v3(0.021, 0.021, 0.021), 8)
+    if taste > 0.05 {
+        k.ball(bowl, v3(0.050, 0.036, 0.046), 12)
+        k.dye = AMBER
+        k.ball(bowl.add(v3(0.0, 0.014, 0.0)), v3(0.042, 0.029, 0.039), 12)
+        let long = min(bowl.y - 0.560 / big * 0.96, mix(0.460, 0.050, step(0.66, 0.84, t)))
+        if long > 0.02 { let o = bowl.add(v3(0.0, -0.028, 0.012)); k.tube([o, o.add(v3(0.004, -long * 0.5, 0.0)), o.add(v3(0.0, -long, 0.0))], [0.0125, 0.0070, 0.0110], 7) }
+    }
+    k.dye = 0
+    k.at = b
+    k.folk = false
+}
+
+fn Stage.vt_consulting(mut s: Stage) needs { std.tasks.Tasks } {
+    let feet = s.dress(haired(vt_nurse(7), .Bun, RAVEN))
+    s.stay(feet, v3(0.44, VT_G, -0.88), 1.40, Doing { act: .Water, dye: WHITE, side: 1.0, far: 0.170, glance: -0.70 }, 14, 2)
+    let gran = s.dress(granny(4, PLUM, WHITE))
+    s.stay(gran, v3(4.06, VT_G, -1.02), -0.62, Doing { act: .Knit, high: 0.300, dye: SCARLET }, 16, 2)
+}

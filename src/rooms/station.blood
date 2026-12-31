@@ -1,0 +1,186 @@
+namespace town
+
+const ST_L: f32 = -3.92
+const ST_R: f32 = 2.58
+const ST_MID: f32 = -0.67
+const ST_RAD: f32 = 3.25
+const ST_SPRING: f32 = 3.60
+const ST_FLOOR: f32 = 0.45
+const ST_TOP: f32 = 3.42
+const ST_UP: f32 = 3.80
+const ST_UP_TOP: f32 = 6.50
+const ST_EAVE: f32 = 6.92
+const ST_DECK: f32 = 7.06
+const ST_DEEP: f32 = 3.40
+const ST_IN: f32 = 6.94
+const ST_OUT: f32 = 7.18
+const ST_SIG: f32 = -4.10
+const ST_CAFE: f32 = 2.82
+const ST_HALF: f32 = 5.15
+const ST_LOW: f32 = -4.88
+const ST_RAIL: f32 = -4.74
+const ST_PLAT: f32 = -4.14
+const ST_VAULT: f32 = -1.64
+const ST_STONE: u32 = 108
+const ST_TRIM: u32 = 109
+const ST_IRON: u32 = 110
+const ST_GLASS: u32 = 111
+const ST_PISTA: u32 = 112
+const ST_WHITE: u32 = 113
+const ST_GREEN: u32 = 114
+const ST_BRASS: u32 = 115
+const ST_PAINT: u32 = 116
+const ST_OAK: u32 = 117
+const ST_PLAIN: u32 = 118
+const ST_DARK: u32 = 119
+const ST_SILK: u32 = 120
+const ST_LOCO: u32 = 121
+const ST_STARS: u32 = 122
+const ST_BED: u32 = 123
+const ST_SHINGLE: u32 = 124
+const ST_STEAM: u32 = 126
+const ST_COPPER: u32 = 127
+const ST_LEAFY: u32 = 128
+const ST_OCTA: u32 = 129
+const ST_BLOCKS: u32 = 130
+const ST_BOARDS: u32 = 131
+const ST_PLANKS: u32 = 132
+const ST_STEEL: u32 = 133
+const ST_RUG: u32 = 134
+const ST_CALM: u32 = 135
+const ST_SAGE_TILE: u32 = 136
+
+fn Kit.st_stuffs(mut k: Kit) {
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.56, h: 0.27, pale: 0.96, bevel: 0.014, mixed: 0.10, motley: 0.55, rough: 0.04, wash: v3(0.965, 0.905, 0.785), pitch: 11.0, ink: 7, line: 0.85, most: 0.36 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.02, motley: 0.2, wash: v3(0.985, 0.945, 0.855), pitch: 11.0, ink: 7, line: 0.9, most: 0.34 })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.0, motley: 0.2, wash: v3(0.50, 0.125, 0.115), pitch: 11.0, ink: 10, line: 0.9, crease: 0.4, most: 0.40 })
+    let _ = k.stuff(Look { lay: .Tiles, w: 0.44, h: 0.44, bevel: 0.010, pale: 1.0, rough: 0.0, glow: 0.95, mixed: 0.05, wash: v3(0.83, 0.945, 0.875), pair: MINT, lined: false, ink: 10, edge: 10, line: 0.6, most: 0.12 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.80, 0.885, 0.655), pitch: 13.0, ink: 6, line: 0.85, most: 0.085 })
+    let _ = k.stuff(Look { lay: .Subway, w: 0.26, h: 0.125, bevel: 0.007, pale: 1.0, rough: 0.0, mixed: 0.04, motley: 0.30, wash: v3(0.975, 0.975, 0.935), pitch: 15.0, ink: 8, line: 0.6, most: 0.16, lined: false })
+    let _ = k.stuff(Look { lay: .Subway, w: 0.26, h: 0.125, bevel: 0.007, pale: 0.95, rough: 0.0, mixed: 0.22, motley: 0.55, wash: v3(0.115, 0.36, 0.26), pitch: 13.0, ink: 6, line: 0.7, most: 0.26, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.95, 0.72, 0.27), pitch: 10.0, ink: 7, edge: 7, line: 0.8, crease: 0.4, most: 0.36 })
+    let _ = k.stuff(Look { pale: 0.97, rough: 0.0, wash: v3(0.95, 0.90, 0.80), pitch: 11.0, line: 0.85, crease: 0.4, tinted: true, most: 0.28 })
+    let _ = k.stuff(Look { pale: 0.94, rough: 0.04, motley: 0.25, wash: v3(0.68, 0.45, 0.27), pitch: 12.0, ink: 7, line: 0.85, most: 0.17 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.975, 0.935, 0.86), pitch: 13.0, ink: 16, line: 0.9, tinted: true, most: 0.12 })
+    let _ = k.stuff(Look { pale: 0.16, rough: 0.0, wash: v3(0.30, 0.27, 0.36), pitch: 11.0, ink: 8, most: 0.50, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.94, 0.83), pitch: 11.0, line: 0.9, crease: 0.35, tinted: true, thin: 0.25, most: 0.24 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.0, wash: v3(0.10, 0.375, 0.265), pitch: 11.0, ink: 6, line: 1.0, crease: 0.5, most: 0.32 })
+    let _ = k.stuff(Look { lay: .Tiles, w: 0.33, h: 0.475, pair: IVORY, bevel: 0.006, pale: 1.0, rough: 0.0, mixed: 0.05, motley: 0.3, wash: v3(0.985, 0.945, 0.845), pitch: 13.0, ink: 7, line: 0.6, most: 0.10, lined: false })
+    let _ = k.stuff(Look { lay: .Cobble, w: 0.12, h: 0.09, pale: 0.86, bevel: 0.016, mixed: 0.22, motley: 0.9, rough: 0.05, wash: v3(0.80, 0.735, 0.68), pitch: 11.0, ink: 7, line: 0.55, most: 0.15 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.22, h: 0.21, pale: 0.92, bevel: 0.012, mixed: 0.20, motley: 0.7, wash: v3(0.66, 0.235, 0.19), pitch: 10.0, ink: 10, edge: 10, line: 0.9, most: 0.50, lined: false })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.0, wash: v3(0.50, 0.125, 0.115), pitch: 11.0, ink: 10, line: 0.8, most: 0.50, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.95, wash: v3(0.965, 0.970, 0.985), pitch: 14.0, ink: 8, edge: 21, line: 0.7, most: 0.05, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.94, 0.53, 0.33), pitch: 9.0, ink: 16, edge: 7, line: 0.85, crease: 0.4, most: 0.17 })
+    let _ = k.print(.Sprigs, 0.34, 0.34, APRICOT, SALMON, CREAM, CORAL)
+    let _ = k.tiling(.Octagons, 0.34, 0.62, CREAM, BRICKRED, CREAM, BRICKRED)
+    let _ = k.tiling(.Herring, 0.30, 0.15, NUT, WALNUT, NUT, CHESTNUT)
+    let _ = k.stuff(Look { lay: .Plank, w: 0.15, h: 2.4, pale: 1.0, bevel: 0.008, mixed: 0.08, motley: 0.30, wash: v3(0.80, 0.765, 0.865), pitch: 13.0, ink: 8, line: 0.8, most: 0.14, lined: false, upright: true })
+    let _ = k.stuff(Look { lay: .Plank, w: 1.6, h: 0.17, pale: 1.0, bevel: 0.008, mixed: 0.10, motley: 0.40, wash: v3(0.945, 0.835, 0.655), pitch: 12.0, ink: 7, line: 0.8, most: 0.22, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.80, 0.83, 0.87), pitch: 11.0, ink: 8, line: 0.85, crease: 0.4, most: 0.26 })
+    let _ = k.print(.Bands, 0.42, 0.42, TEAL, CREAM, CORAL, MUSTARD)
+    for q in [(ST_LEAFY, 0.075f32), (ST_OCTA, 0.10), (ST_BLOCKS, 0.12), (ST_RUG, 0.14)] { let i = q.0.to_u64() - 108; k.own[i] = Look { most: q.1, ..k.own[i] } }
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, motley: 0.15, wash: v3(0.975, 0.935, 0.86), pitch: 13.0, ink: 16, line: 0.8, tinted: true, most: 0.075 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.22, h: 0.21, pale: 0.98, bevel: 0.012, mixed: 0.12, motley: 0.6, wash: v3(0.73, 0.85, 0.72), pitch: 10.0, ink: 10, edge: 10, line: 0.9, most: 0.34, lined: false })
+}
+
+fn Kit.st_band(mut k: Kit, x: f32, y: f32, r0: f32, r1: f32, a0: f32, a1: f32, z0: f32, z1: f32, n: u64) {
+    let line: Vec<V2> = []
+    for i in 0..n + 1 { let a = mix(a0, a1, f(i) / f(n)); line.push(v2(x + cos(a) * r1, y + sin(a) * r1)) }
+    for i in 0..n + 1 { let a = mix(a1, a0, f(i) / f(n)); line.push(v2(x + cos(a) * r0, y + sin(a) * r0)) }
+    k.prism(line, z0, z1)
+}
+
+fn Kit.st_barrel(mut k: Kit, r: f32, z0: f32, z1: f32) {
+    k.skin(48, 8, { _, _ => (ST_GLASS, 0) }, { u, v => v2(u * PI * r, (z1 - z0) * v) }, { u, v => let a = PI * (1.0 - u); v3(ST_MID + cos(a) * r, ST_SPRING + sin(a) * r, mix(z1, z0, v)) })
+}
+fn st_half(y: f32) -> f32 { let q = y - ST_SPRING; sqrt(max(ST_RAD * ST_RAD - q * q, 0.0)) }
+
+fn Kit.st_bones(mut k: Kit) {
+    let back = -ST_DEEP - 0.08
+    k.dye = 0
+    k.look = ST_STONE
+    k.box(-ST_OUT, 0.0, back, ST_WELL_L - 0.05, ST_FLOOR - 0.06, 0.05)
+    k.box(ST_WELL_R + 0.05, 0.0, back, ST_OUT, ST_FLOOR - 0.06, 0.05)
+    k.box(ST_WELL_L - 0.05, -0.2, back, ST_WELL_R + 0.05, ST_FLOOR - 0.06, ST_WELL_Z - 0.05)
+    k.look = ST_TRIM
+    k.box(-ST_OUT - 0.03, ST_FLOOR - 0.07, 0.0, ST_WELL_L, ST_FLOOR + 0.004, 0.115)
+    k.box(ST_WELL_R, ST_FLOOR - 0.07, 0.0, ST_OUT + 0.03, ST_FLOOR + 0.004, 0.115)
+    k.look = ST_STONE
+    k.box(-ST_OUT, ST_FLOOR - 0.06, back, -ST_IN - 0.05, ST_EAVE, -0.02)
+    k.box(ST_IN + 0.05, ST_FLOOR - 0.06, back, ST_OUT, ST_DECK - 0.02, -0.02)
+    k.box(-ST_OUT, ST_FLOOR - 0.06, -0.02, -ST_IN + 0.01, ST_EAVE, 0.05)
+    k.box(ST_IN - 0.01, ST_FLOOR - 0.06, -0.02, ST_OUT, ST_DECK - 0.02, 0.05)
+    k.box(ST_SIG + 0.05, ST_TOP, back, ST_L - 0.01, ST_EAVE, -0.02)
+    k.box(ST_R + 0.02, ST_FLOOR - 0.06, back, ST_CAFE - 0.05, ST_DECK - 0.02, -0.02)
+    k.box(ST_SIG - 0.01, ST_TOP, -0.02, ST_L - 0.01, ST_EAVE, 0.05)
+    k.box(ST_R + 0.01, ST_FLOOR - 0.06, -0.02, ST_CAFE + 0.01, ST_DECK - 0.02, 0.05)
+    k.look = ST_TRIM
+    k.box(-ST_OUT - 0.02, ST_TOP, back, ST_L + 0.02, ST_UP - 0.012, 0.0)
+    k.box(ST_R + 0.02, ST_TOP, back, ST_OUT + 0.02, ST_UP - 0.012, 0.0)
+    k.box(-ST_OUT - 0.02, ST_UP_TOP, back, ST_L + 0.02, ST_EAVE, 0.0)
+    k.box(ST_R + 0.02, ST_UP_TOP, back, ST_OUT + 0.02, ST_DECK, 0.0)
+    for q in [(-ST_OUT - 0.02, ST_L + 0.02, ST_TOP, ST_UP), (ST_R + 0.02, ST_OUT + 0.02, ST_TOP, ST_UP), (-ST_OUT - 0.02, ST_L + 0.02, ST_UP_TOP, ST_EAVE), (ST_R + 0.02, ST_OUT + 0.02, ST_UP_TOP, ST_DECK)] {
+        k.look = ST_TRIM
+        k.box(q.0, q.2 - 0.02, 0.0, q.1, q.3 + 0.004, 0.08)
+        k.look = ST_IRON
+        k.box(q.0 - 0.02, q.3 - 0.06, 0.0, q.1 + 0.02, q.3 + 0.008, 0.15)
+        k.box(q.0 - 0.02, q.2 - 0.03, 0.0, q.1 + 0.02, q.2 + 0.03, 0.13)
+    }
+}
+
+pub fn station() -> Room {
+    let k = Kit.new(136)
+    k.east = stands("station")
+    k.st_stuffs()
+    k.st_bones()
+    k.st_arch()
+    k.st_hall()
+    k.st_cafe()
+    k.st_lost()
+    k.st_signal()
+    k.st_under()
+    k.st_tower_roof()
+    k.st_landing()
+    k.st_cargo()
+    k.st_front()
+    k.st_worm_line()
+    k.cut_ground(-7.4, 7.4, -5.0, FLAGS, 0, [st_hole(0.10), st_burrow()], 46)
+    let hall = v3(-1.10, ST_FLOOR + 2.10, 8.0)
+    let mood = v3(0.80, 0.62, 0.84)
+    let y1: f32 = 5.30
+    let y2: f32 = 6.36
+    let side = v3(4.88, ST_FLOOR + 1.98, 8.0)
+    let fronts: Vec<Front> = [
+        Front { x0: -ST_IN, y0: ST_UP, x1: ST_SIG, y1: ST_UP_TOP, eye: v3((ST_SIG - ST_IN) * 0.5, ST_UP + 1.95, 8.0), mood: v3(0.74, 0.86, 0.50) },
+        Front { x0: ST_CAFE, y0: ST_UP, x1: ST_IN, y1: ST_UP_TOP, eye: v3(side.x, ST_UP + 1.95, 8.0), mood: v3(0.42, 0.56, 0.95) },
+        Front { x0: ST_CAFE, y0: ST_FLOOR, x1: ST_IN, y1: ST_TOP, eye: side, mood: v3(0.56, 0.70, 0.80) },
+        Front { x0: -ST_IN, y0: ST_FLOOR, x1: ST_L, y1: ST_TOP, eye: hall, mood },
+        Front { x0: ST_L, y0: ST_FLOOR, x1: ST_R, y1: ST_SPRING, eye: hall, mood },
+        Front { x0: ST_L, y0: ST_SPRING, x1: ST_R, y1, eye: hall, mood, eave: ST_SPRING, top: st_half(y1) + 0.02 },
+        Front { x0: ST_MID - st_half(y1) - 0.02, y0: y1, x1: ST_MID + st_half(y1) + 0.02, y1: y2, eye: hall, mood, eave: y1, top: st_half(y2) + 0.02 },
+        Front { x0: ST_MID - st_half(y2) - 0.02, y0: y2, x1: ST_MID + st_half(y2) + 0.02, y1: ST_SPRING + ST_RAD + 0.02, eye: hall, mood, eave: y2, top: 0.35 },
+        Front { x0: ST_WELL_L, y0: 0.0, x1: ST_WELL_R, y1: ST_FLOOR, eye: hall, mood },
+        Front { x0: -ST_HALF, y0: ST_LOW, x1: ST_HALF, y1: ST_VAULT, eye: v3(0.0, -2.05, 8.0), mood: v3(0.80, 0.62, 0.52) }]
+    let r = k.as_room(morning(), 7.4, 7.4, 13.9, 5.6, fronts)
+    r
+}
+
+pub fn station_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i >= 20 && i < 30 { k.st_rolling(i, t) }
+    if i >= 30 && i < 50 { k.st_riding(i, t, stage) }
+    if i >= 50 && i < 60 { k.st_flying(i, t, stage) }
+    if i >= 60 && i < 70 { k.st_crowd(i, t, stage) }
+    if i >= 70 && i < 90 { k.st_upstairs(i, t, stage) }
+}
+
+pub fn station_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(136)
+    s.st_dress_all()
+    s.st_train()
+    s.st_riders()
+    s.st_platform()
+    s.st_airship()
+    s.st_hall_folk()
+    s.st_room_folk()
+    s
+}

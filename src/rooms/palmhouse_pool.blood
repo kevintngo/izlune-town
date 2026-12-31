@@ -1,0 +1,241 @@
+namespace town
+
+const PH_RAFT: V3 = V3 { x: 0.42, y: 0.468, z: -1.60 }
+const PH_RAFT_WIDE: f32 = 0.57
+const PH_JET: V3 = V3 { x: 1.50, y: 0.46, z: -2.20 }
+const PH_BRINK: V3 = V3 { x: -0.27, y: 0.545, z: -2.34 }
+
+fn Kit.ph_tray(mut k: Kit, r: f32, turn: f32, look: u32) {
+    let was = k.look
+    let dye = k.dye
+    let n: u64 = 40
+    let up = 0.045 + 0.055 * r
+    k.look = look
+    k.dye = 0
+    let floor_: Vec<V3> = [V3 {}]
+    for i in 0..n + 1 { let a = turn + mix(0.085, TAU - 0.085, f(i) / f(n)); let q = r * (1.0 + 0.010 * sin(a * 7.0)); floor_.push(v3(cos(a) * q, 0.0, sin(a) * q)) }
+    let _ = k.fresh()
+    for i in 1..n + 1 { k.flat3(floor_[0], floor_[i + 1], floor_[i]) }
+    let rosy = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(0.90, 0.42, 0.50), lined: false, ink: 10, edge: 10, line: 0.80 })
+    let pale = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(0.66, 0.84, 0.52), lined: false, ink: 6, edge: 6, line: 0.80 })
+    k.look = pale
+    k.sheet(n, 1, { u, v => let q = floor_[umin((u * f(n) + 0.5).to_u64(), n) + 1]; v3(q.x * (1.0 + 0.030 * v), up * v, q.z * (1.0 + 0.030 * v)) })
+    k.look = rosy
+    k.sheet(n, 1, { u, v => let q = floor_[n + 1 - umin((u * f(n) + 0.5).to_u64(), n)]; v3(q.x * (1.012 + 0.030 * v), up * v - 0.006, q.z * (1.012 + 0.030 * v)) })
+    for i in 0..11 {
+        let a = turn + mix(0.26, TAU - 0.26, f(i) / 10.0)
+        let e = v3(cos(a) * r * 0.52, 0.008, sin(a) * r * 0.52)
+        k.touch([v3(cos(a) * r * 0.06, 0.008, sin(a) * r * 0.06), e], 1.7, 14, 1, 0.60)
+        for s in [1.0f32, -1.0] { let b = a + s * 0.125; k.touch([e, v3(cos(a + s * 0.07) * r * 0.76, 0.008, sin(a + s * 0.07) * r * 0.76), v3(cos(b) * r * 0.95, 0.008, sin(b) * r * 0.95)], 1.3, 14, 1, 0.50) }
+    }
+    k.look = was
+    k.dye = dye
+}
+
+fn Kit.ph_lilies(mut k: Kit, g: PhGreens) {
+    let y = PH_RAFT.y
+    for q in [(1.48f32, -1.16f32, 0.31f32, 2.2f32, 1u64), (1.02, -2.45, 0.17, 4.0, 1)] {
+        let b = k.put(shift(q.0, y - 0.004, q.1))
+        k.ph_tray(q.2, q.3, g.near[q.4])
+        k.at = b
+    }
+    k.lotus(-0.06, y, -0.87, 0.25, ROSE, PINK, 0.3)
+    k.lotus(1.86, y, -1.50, 0.22, PINK, WHITE, 0.9)
+    let j = PH_JET
+    k.look = WHITE_CHINA
+    k.dye = 0
+    k.turned(j.x, 0.42, j.z, [v2(0.155, 0.0), v2(0.165, 0.06), v2(0.145, 0.09), v2(0.075, 0.13), v2(0.050, 0.20), v2(0.046, 0.34), v2(0.070, 0.41), v2(0.120, 0.46), v2(0.235, 0.515), v2(0.300, 0.575), v2(0.300, 0.600), v2(0.275, 0.600), v2(0.262, 0.575), v2(0.0, 0.560)], 24)
+    for i in 0..9 { let a = 0.10 + f(i) / 8.0 * (PI - 0.20); k.touch([v3(j.x + cos(a) * 0.125, 0.885, j.z + sin(a) * 0.125), v3(j.x + cos(a) * 0.245, 0.938, j.z + sin(a) * 0.245), v3(j.x + cos(a) * 0.304, 0.990, j.z + sin(a) * 0.304)], 1.4, 9, 1, 0.55) }
+    let bright = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.45, wash: v3(0.72, 0.90, 0.90), lined: false, ink: 9, edge: 9, line: 0.4 })
+    k.look = bright
+    k.turned(j.x, 1.0, j.z, [v2(0.268, 0.0), v2(0.0, 0.0)], 22)
+    k.look = GOLD
+    k.turned(j.x, 0.99, j.z, [v2(0.030, 0.0), v2(0.024, 0.06), v2(0.048, 0.10), v2(0.052, 0.14), v2(0.030, 0.19), v2(0.0, 0.215)], 12)
+    for q in [(0.30f32, 0.90f32), (0.46, 0.60)] { k.touch([v3(j.x + cos(mix(0.2, 3.0, f(i) / 12.0)) * q.0, y - 0.004, j.z + sin(mix(0.2, 3.0, f(i) / 12.0)) * q.0 * 0.95) for i in 0..13], 1.6, 14, 1, q.1) }
+    for q in [(1.22f32, -0.72f32, 0.10f32), (0.55, -0.72, 0.14), (0.30, -2.48, 0.12), (1.10, -1.86, 0.09)] {
+        k.touch([v3(q.0 - q.2, y - 0.004, q.1), v3(q.0, y - 0.004, q.1 + 0.012), v3(q.0 + q.2, y - 0.004, q.1)], 2.0, 14, 3, 0.75)
+        if q.0 > 0.4 && q.0 < 1.2 { k.glint(v3(q.0 + 0.05, y, q.1 + 0.07), 0.05, 1.6, 1) }
+    }
+    let b = k.put(shift(-0.545, 0.545, -1.86).then(turn_y(1.25)))
+    for m in [1.0f32, -1.0] {
+        k.look = LEATHER
+        k.dye = UMBER
+        k.soft_limb([v3(0.052 * m, 0.026, -0.060), v3(0.054 * m, 0.030, 0.010), v3(0.058 * m, 0.024, 0.075)], [0.030, 0.034, 0.024], 3, 9)
+        k.tube([v3(0.052 * m, 0.034, -0.046), v3(0.052 * m, 0.078, -0.048)], [0.030, 0.026], 9)
+        k.look = FABRIC
+        k.dye = ROSE
+        k.tube([v3(0.052 * m, 0.070, -0.048), v3(0.056 * m, 0.098, -0.040), v3(0.066 * m, 0.090, -0.006), v3(0.068 * m, 0.060, 0.004)], [0.020, 0.022, 0.018, 0.012], 7)
+    }
+    k.at = b
+    k.look = CREAM_IRON
+    k.dye = 0
+}
+const PH_HOOD: V3 = V3 { x: 0.43, y: 1.130, z: -1.540 }
+
+fn Kit.ph_raft(mut k: Kit, stage: Stage, who: u32, t: f32) {
+    let w = sin(t * TAU)
+    let c = cos(t * TAU)
+    let look = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.10, wash: v3(0.300, 0.650, 0.420), lined: false, ink: 6, edge: 6, line: 0.90, thin: 0.30 })
+    let back = k.put(shift(PH_RAFT.x, PH_RAFT.y + 0.004 * w, PH_RAFT.z).then(turn_y(0.012 * c)).then(turn_z(0.011 * w)).then(turn_x(0.007 * c)))
+    k.ph_tray(PH_RAFT_WIDE, -1.95, look)
+    k.somebody(stage, who, Doing { act: .Read, high: 0.012, dye: COBALT }, t, shift(0.0, 0.010, 0.0).then(turn_y(0.16)))
+    k.folk = false
+    k.at = back
+    for i in 0..2 {
+        let u = ph_fract(t * 1.0 + 0.5 * f(i))
+        let r = PH_RAFT_WIDE * (1.055 + 0.13 * u)
+        k.touch([v3(PH_RAFT.x + cos(mix(0.35, 2.55, f(j) / 14.0)) * r, PH_RAFT.y - 0.006, PH_RAFT.z + sin(mix(0.35, 2.55, f(j) / 14.0)) * r) for j in 0..15], 1.5, 14, 1, 0.75 * sin(PI * u))
+    }
+    k.ph_burst(PH_HOOD, t * 4.0, 0.150)
+}
+
+fn Kit.ph_burst(mut k: Kit, p: V3, t: f32, s: f32) {
+    for i in 0..8 {
+        let u = ph_fract(t + f(i) * 0.375)
+        let a = 0.22 + f(i) / 7.0 * (PI - 0.44)
+        let out = v3(cos(a), 0.0, 0.35 * sin(f(i) * 2.0))
+        let q = p.go(out, s * (0.25 + 0.85 * u)).add(v3(0.0, s * (1.15 * u * sin(a) * 1.0 - 1.35 * u * u), 0.0))
+        let e = q.go(out, 0.014).add(v3(0.0, 0.012 - 0.026 * u, 0.0))
+        k.touch([q, e], 4.2, 17, 2, 0.85 * (1.0 - 0.5 * u))
+        k.touch([q.go(EYE, -0.004), e.go(EYE, -0.004)], 1.9, 1, 1, 1.0)
+    }
+}
+
+fn Kit.ph_father(mut k: Kit, who: Who, t: f32) {
+    let w = sin(t * TAU)
+    let c = cos(t * TAU)
+    let place = shift(PH_BRINK.x, PH_BRINK.y + 0.010, PH_BRINK.z).then(turn_y(0.80))
+    let p = Pose { hips: v3(0.0, 0.066 - HIPS, 0.0), hip_turn: v3(0.0, 0.05, 0.0), chest: v3(-0.05, 0.15 + 0.012 * w, 0.0), head: v3(0.02 + 0.03 * c, 0.04 + 0.01 * w, 0.03), face: .Wow, foot_l: v3(0.075, -0.170, 0.255 + 0.010 * c), foot_r: v3(-0.075, -0.170, 0.245 - 0.010 * c), knees: v3(0.14, 0.9, 0.6), ..seated(t, 0.0).arms(
+        reach(v3(0.075, 0.300 + 0.006 * w, 0.285), v3(0.9, -0.5, -0.2), v3(-0.35, 0.10, 0.93), v3(-0.9, 0.0, 0.2), 1),
+        reach(v3(-0.075, 0.470 + 0.008 * w, 0.195), v3(1.0, -0.6, 0.1), v3(0.62, 0.70, 0.10), v3(0.3, 0.2, -1.0), 0)) }
+    let (q, back) = k.ph_posed(who, p, place)
+    let g = k.at.point(grip_at(q, 0))
+    k.at = back
+    k.folk = false
+    let e = PH_RAFT.add(v3(-0.30, 0.074 + 0.004 * w, -0.500))
+    let rope = [g.lerp(e, f(i) / 12.0).add(v3(0.0, -0.085 * sin(PI * f(i) / 12.0), 0.0)) for i in 0..13]
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.20, wash: v3(0.96, 0.83, 0.58), lined: false, ink: 7, edge: 7, line: 0.9 })
+    k.dye = 0
+    k.tube(rope, [0.0135], 6)
+    k.tube([e.add(v3(0.0, 0.012, 0.028)), e.add(v3(0.028, 0.0, 0.040)), e.add(v3(0.0, -0.040, 0.046)), e.add(v3(-0.028, 0.0, 0.040)), e.add(v3(0.0, 0.012, 0.028))], [0.0135], 6)
+    k.tube([g, g.add(v3(-0.012, -0.080, 0.020)), g.add(v3(0.006, -0.150, 0.026))], [0.0135], 6)
+    let y = PH_POOL.y - 0.022
+    for m in [1.0f32, -1.0] {
+        let s = place.point(v3(0.075 * m, 0.0, 0.235))
+        for i in 0..2 { let u = ph_fract(t + 0.5 * f(i) + 0.25 * m); let r = 0.055 + 0.075 * u; k.touch([v3(s.x + cos(f(j) / 12.0 * TAU) * r, y, s.z + sin(f(j) / 12.0 * TAU) * r * 0.9) for j in 0..13], 1.4, 14, 1, 0.8 * sin(PI * u)) }
+    }
+}
+
+fn Kit.ph_fountain(mut k: Kit, t: f32) {
+    let j = PH_JET
+    let top = v3(j.x, 1.205, j.z)
+    for i in 0..7 {
+        let a = f(i) / 6.0 * PI
+        let o = v3(cos(a), 0.0, 0.8 * sin(a))
+        k.ph_water([top, top.go(o, 0.050).add(v3(0.0, 0.130, 0.0)), top.go(o, 0.140).add(v3(0.0, 0.090, 0.0)), top.go(o, 0.215).add(v3(0.0, -0.190, 0.0))], t + f(i) * 0.31, 2, 0.022, 2.0)
+    }
+    for i in 0..11 {
+        let a = f(i) / 10.0 * PI
+        let o = v3(cos(a), 0.0, sin(a))
+        let p = v3(j.x, 1.020, j.z).go(o, 0.300)
+        k.ph_water([p, p.go(o, 0.030).add(v3(0.0, -0.045, 0.0)), p.go(o, 0.052).add(v3(0.0, -0.220, 0.0)), p.go(o, 0.062).add(v3(0.0, -0.545, 0.0))], t + f(i) * 0.43, 2, 0.020, 2.0)
+        let u = ph_fract(t * 2.0 + f(i) * 0.37)
+        let e = v3(j.x, PH_POOL.y - 0.020, j.z).go(o, 0.365)
+        k.touch([e.add(v3(-0.030 - 0.02 * u, 0.0, 0.0)), e.add(v3(0.0, 0.0, 0.012)), e.add(v3(0.030 + 0.02 * u, 0.0, 0.0))], 1.5, 14, 1, 0.8 * (1.0 - u))
+    }
+}
+
+fn Kit.ph_carp(mut k: Kit, gold: u32, pale: u32, bend: f32) {
+    k.look = gold
+    k.dye = 0
+    k.soft_limb([v3(0.115, 0.0, -bend * 0.6), v3(0.070, 0.006, 0.0), v3(0.0, 0.010, bend * 0.5), v3(-0.070, 0.004, 0.0), v3(-0.110, 0.0, -bend)], [0.016, 0.044, 0.056, 0.032, 0.012], 4, 12)
+    k.look = pale
+    for m in [1.0f32, -1.0] { k.leaf(v3(-0.100, 0.0, -bend), v3(-0.75, 0.62 * m, -bend * 7.0).norm(), v3(-bend * 7.0, 0.0, 1.0).norm(), 0.135, 0.066) }
+    k.leaf(v3(0.030, 0.050, 0.0), v3(-0.72, 0.70, 0.0).norm(), v3(0.0, 0.0, 1.0), 0.100, 0.056)
+    for m in [1.0f32, -1.0] {
+        k.touch([v3(0.078, 0.022, 0.040 * m), v3(0.079, 0.018, 0.040 * m)], 5.4, 25, 1, 1.0)
+        k.touch([v3(0.048, 0.040, 0.040 * m), v3(0.040, 0.014, 0.056 * m)], 1.6, 10, 2, 0.7)
+    }
+}
+
+fn Kit.ph_carp_coat(mut k: Kit) -> (u32, u32) {
+    (k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(1.0, 0.56, 0.20), lined: false, ink: 10, edge: 10, line: 1.0 }), k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(1.0, 0.80, 0.52), lined: false, ink: 10, edge: 10, line: 0.8 }))
+}
+
+fn Kit.ph_goldfish(mut k: Kit, dir: u64, t: f32) {
+    let look = k.look
+    let was = k.dye
+    let (gold, pale) = k.ph_carp_coat()
+    let milk = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.15, wash: v3(1.0, 0.955, 0.870), lined: false, ink: 10, edge: 10, line: 0.9 })
+    let back = k.put(turn_y(f(dir) / 12.0 * TAU - PI * 0.5))
+    for q in [(0.215f32, 0.020f32, 0.92f32, 0.0f32), (-0.060, 0.022, 0.80, 0.4), (-0.290, 0.050, 0.74, 0.8)] {
+        let b = k.put(shift(q.0, 0.0, q.1).then(scale(q.2, q.2, q.2)))
+        k.ph_carp(if q.3 == 0.4 { milk } else { gold }, if q.3 == 0.4 { gold } else { pale }, 0.020 * sin((t + q.3) * TAU))
+        for m in [1.0f32, -1.0] { k.touch([v3(0.120, -0.014, 0.020 * m), v3(0.040, -0.014, 0.078 * m), v3(-0.080, -0.014, 0.105 * m), v3(-0.190, -0.014, 0.120 * m)], 1.5, 14, 2, 0.75) }
+        k.at = b
+    }
+    k.at = back
+    k.look = look
+    k.dye = was
+}
+
+fn ph_shoal() -> Vec<V3> {
+    let out: Vec<V3> = []
+    for i in 0..16 {
+        let a = f(i) / 16.0 * TAU
+        let r = 0.745 + 0.055 * cos(a * 2.0 + 0.6) - 0.062 * step(0.6, 1.0, cos(a - 3.93)) - 0.075 * step(0.6, 1.0, cos(a - 2.13))
+        out.push(v3(PH_RAFT.x + cos(a) * r, PH_POOL.y - 0.004, PH_RAFT.z + sin(a) * r))
+    }
+    out
+}
+
+fn Kit.ph_leaper(mut k: Kit, i: u64) {
+    if i == 8 { k.touch([V3 {}, v3(0.004, 0.0, 0.0)], 0.6, 14, 0, 0.05); return }
+    if i >= 5 {
+        let u = (f(i) - 4.0) / 3.5
+        for j in 0..7 {
+            let a = 0.35 + f(j) / 6.0 * (PI - 0.70)
+            let q = v3(cos(a) * (0.05 + 0.13 * u), sin(a) * (0.06 + 0.20 * u) - 0.10 * u * u, 0.0)
+            k.touch([q, q.add(v3(cos(a) * 0.018, sin(a) * 0.018, 0.0))], 4.0 * (1.0 - 0.35 * u), 17, 2, 0.85)
+            k.touch([q.go(EYE, -0.006), q.add(v3(cos(a) * 0.012, sin(a) * 0.012, 0.006))], 1.8, 1, 1, 1.0)
+        }
+        k.touch([v3(cos(f(j) / 14.0 * TAU) * (0.06 + 0.12 * u), 0.0, sin(f(j) / 14.0 * TAU) * (0.06 + 0.12 * u)) for j in 0..15], 1.8, 14, 1, 0.9)
+        return
+    }
+    let a = [1.05f32, 0.55, 0.0, -0.55, -1.05][i]
+    let look = k.look
+    let back = k.put(turn_z(a))
+    let (gold, pale) = k.ph_carp_coat()
+    k.ph_carp(gold, pale, 0.024 * (f(i) - 2.0) / 2.0)
+    k.at = back
+    k.look = look
+}
+
+fn Stage.ph_pool_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let small = s.dress((Body { woman: true, tall: 0.96, grown: 0.28 }, Wear { main: YELLOW, band: YELLOW, hat: .Hood, hat_dye: YELLOW, skin: FAIR, hair: CHESTNUT, style: .Bob, long: 3.4, flare: 0.10, hose: WHITE, boots: true, shoes: SCARLET, arms: 0, buttons: GOLD }))
+    let papa = s.dress((Body { tall: 1.52, girth: 1.02 }, Wear { garb: .Shirt, under: WHITE, vest: COBALT, legs: CREAM, hose: PEACH, shoes: PEACH, skin: PEACH, hair: UMBER, style: .Swept, arms: 1, collar: 1, band: ORANGE }))
+    s.part(10, v3(PH_RAFT.x, PH_RAFT.y + 0.35, PH_RAFT.z), 24, 3, FINER)
+    s.part(11, PH_BRINK.add(v3(0.1, 0.5, 0.0)), 20, 3, FINER)
+    s.part(12, PH_JET.add(v3(0.0, 0.4, 0.0)), 8, 2, FINER)
+    let way = ph_shoal()
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    let n: u64 = 144
+    for i in 0..n {
+        let u = f(i) / f(n)
+        let d = on_ring(way, u + 0.01).sub(on_ring(way, u - 0.01))
+        let dir = (std.f32.floor(std.f32.atan2(d.x, d.z) / TAU * 12.0 + 24.5)).to_u64() % 12
+        track.push(Beat { cel: plan(mut shots, Shot { who: 50 + dir.to_u32(), part: 1, t: f(i / 5 % 2) / 2.0 }), at: on_ring(way, u) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: FINER, airy: true })
+    let from = v3(0.96, PH_POOL.y - 0.020, -0.74)
+    let to = v3(1.50, PH_POOL.y - 0.020, -0.72)
+    let leap: Vec<Shot> = [Shot { who: 44, part: 1, t: f(i) / 9.0 } for i in 0..9]
+    let run: Vec<Beat> = []
+    for i in 0..3 { run.push(Beat { cel: 5 + i.to_u32(), at: from }) }
+    for i in 0..9 { let u = (f(i) + 0.5) / 9.0; run.push(Beat { cel: umin((u * 5.0).to_u64(), 4).to_u32(), at: from.lerp(to, u).add(v3(0.0, 0.56 * 4.0 * u * (1.0 - u), 0.0)) }) }
+    for i in 0..6 { run.push(Beat { cel: 5 + (i / 2).to_u32(), at: to }) }
+    for i in 0..96 { run.push(Beat { cel: 8, at: from }) }
+    s.actors.push(Actor { shots: leap, track: run, fixed: false, ppm: FINER, airy: true })
+    let _ = small + papa
+}

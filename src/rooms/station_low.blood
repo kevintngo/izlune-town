@@ -1,0 +1,275 @@
+namespace town
+
+fn st_bend(v: f32) -> V3 {
+    let bend: f32 = -2.66
+    if v < 0.36 { return v3(0.0, mix(ST_PLAT, bend, v / 0.36), -ST_DEEP) }
+    let q = (v - 0.36) / 0.64 * PI * 0.5
+    v3(0.0, bend + (ST_VAULT + 0.03 - bend) * sin(q), -ST_DEEP * cos(q))
+}
+fn st_facing(v: f32) -> V3 { let d = st_bend(min(v + 0.01, 1.0)).sub(st_bend(max(v - 0.01, 0.0))); v3(0.0, -d.z, d.y).norm() }
+
+fn st_hole(more: f32) -> Vec<V2> {
+    let r: f32 = 0.62 + more
+    let a = ST_HALF + more
+    let top = ST_VAULT + more
+    let out: Vec<V2> = [v2(-a, ST_LOW), v2(a, ST_LOW)]
+    for i in 0..11 { let t = PI * 0.5 * f(i) / 10.0; out.push(v2(a - r + cos(t) * r, top - r + sin(t) * r)) }
+    for i in 0..11 { let t = PI * 0.5 + PI * 0.5 * f(i) / 10.0; out.push(v2(-a + r + cos(t) * r, top - r + sin(t) * r)) }
+    out
+}
+
+fn Kit.st_rib(mut k: Kit, x: f32, w: f32) {
+    let a = w * 0.5
+    let out: f32 = 0.055
+    let n: u64 = 26
+    k.skin(3, n, { u, _ => if u > 0.34 && u < 0.67 { (ST_GREEN, 0) } else { (ST_TRIM, 0) } }, { u, v => v2(x + w * u, 4.4 * v) }, { u, v => let p = st_bend(v); let e = st_facing(v); v3(mix(x - a, x + a, u), p.y, p.z).go(e, out) })
+    k.look = ST_TRIM
+    k.dye = 0
+    for s in [-1.0f32, 1.0] { k.skin(1, n, { _, _ => (ST_TRIM, 0) }, { u, v => v2(u * out, 4.4 * v) }, { u, v => let p = st_bend(v); let e = st_facing(v); v3(x + s * a, p.y, p.z).go(e, if s > 0.0 { out * (1.0 - u) } else { out * u }) }) }
+    k.box(x - a - 0.03, ST_PLAT, -ST_DEEP, x + a + 0.03, ST_PLAT + 0.16, -ST_DEEP + out + 0.035)
+    k.box(x - a - 0.035, -2.80, -ST_DEEP, x + a + 0.035, -2.70, -ST_DEEP + out + 0.045)
+}
+
+fn Kit.st_end(mut k: Kit, side: f32) {
+    let b = k.put(shift(side * ST_HALF, 0.0, 0.0).then(turn_y(-side * PI * 0.5)))
+    let at = -side
+    let mouth = bay_hole(at * 0.98, ST_LOW + 0.02, 1.10, 1.14, 0.60)
+    let door = bay_hole(at * 2.10, ST_PLAT, 0.84, 1.36, 0.42)
+    let edge: Vec<V2> = if at > 0.0 { [v2(0.33, ST_LOW), v2(3.44, ST_LOW), v2(3.44, ST_VAULT + 0.06), v2(0.33, ST_VAULT + 0.06)] } else { [v2(-3.44, ST_LOW), v2(-0.33, ST_LOW), v2(-0.33, ST_VAULT + 0.06), v2(-3.44, ST_VAULT + 0.06)] }
+    k.look = ST_WHITE
+    k.dye = 0
+    k.plate(edge, [mouth.clone(), door.clone()], -0.06, 0.0)
+    k.look = ST_TRIM
+    for q in [(at * 0.98, ST_LOW + 1.16, 1.10f32, 0.60f32), (at * 2.10, ST_PLAT + 1.36, 0.84, 0.42)] {
+        let line: Vec<V2> = []
+        for i in 0..21 { let a = PI * f(i) / 20.0; line.push(v2(q.0 + cos(a) * (q.2 * 0.5 + 0.13), q.1 + sin(a) * (q.3 + 0.13))) }
+        for i in 0..21 { let a = PI * f(20 - i) / 20.0; line.push(v2(q.0 + cos(a) * q.2 * 0.5, q.1 + sin(a) * q.3)) }
+        k.prism(line, -0.02, 0.05)
+    }
+    k.look = ST_GREEN
+    for q in [(at * 2.64, at * 3.40)] { k.box(min(q.0, q.1), -3.60, 0.0, max(q.0, q.1), -3.44, 0.012) }
+    k.at = b
+    let x0 = side * (ST_HALF + 0.05)
+    let x1 = side * 7.36
+    k.look = ST_DARK
+    k.dye = 0
+    k.box(min(x0, x1), ST_LOW, -1.56, max(x0, x1), -2.4, -1.50)
+    k.box(min(x0, x1), -3.02, -1.56, max(x0, x1), -2.96, -0.03)
+    k.box(min(x1, x1 + side * 0.04), ST_LOW, -1.56, max(x1, x1 + side * 0.04), -2.9, -0.03)
+    k.look = ST_PLAIN
+    k.dye = MUSTARD
+    k.box(min(x0, side * 5.9), ST_PLAT, -2.60, max(x0, side * 5.9), -2.2, -2.54)
+    k.box(min(side * 5.9, side * 5.94), ST_PLAT, -2.60, max(side * 5.9, side * 5.94), -2.2, -1.60)
+    k.look = FLAGS
+    k.dye = 0
+    k.box(min(side * ST_HALF, side * 5.94), ST_PLAT - 0.10, -2.60, max(side * ST_HALF, side * 5.94), ST_PLAT - 0.004, -1.60)
+}
+
+fn Kit.st_poster(mut k: Kit, x: f32, y: f32, w: f32, h: f32, kind: u64) {
+    k.look = ST_BRASS
+    k.dye = 0
+    let z = -ST_DEEP + 0.02
+    k.box(x - w * 0.5 - 0.035, y - h * 0.5 - 0.035, z - 0.02, x + w * 0.5 + 0.035, y + h * 0.5 + 0.035, z)
+    k.picture(x, y, z, w, h, kind, 0)
+}
+
+fn Kit.st_track(mut k: Kit) {
+    let a: f32 = 7.36
+    k.look = ST_BED
+    k.dye = 0
+    k.box(-a, ST_LOW - 0.10, -1.44, a, ST_RAIL - 0.105, -0.02)
+    k.look = ST_OAK
+    k.dye = WALNUT
+    for i in 0..40 { let x = -7.2 + 14.4 * f(i) / 39.0; k.box(x - 0.055, ST_RAIL - 0.12, ST_WAY - 0.42, x + 0.055, ST_RAIL - 0.055, ST_WAY + 0.42) }
+    k.look = CHINA
+    k.dye = SILVER
+    for s in [-1.0f32, 1.0] { let z = ST_WAY + s * ST_GAUGE; k.box(-a, ST_RAIL - 0.060, z - 0.030, a, ST_RAIL - 0.045, z + 0.030); k.box(-a, ST_RAIL - 0.045, z - 0.014, a, ST_RAIL, z + 0.014) }
+    k.dye = 0
+}
+
+fn Kit.st_stall(mut k: Kit) {
+    let w: f32 = 1.56
+    let a = w * 0.5
+    k.look = ST_OAK
+    k.dye = CHERRY
+    k.box(-a, 0.0, 0.70, a, 0.60, 0.98)
+    k.box(-a - 0.04, 0.60, 0.66, a + 0.04, 0.645, 1.02)
+    for i in 0..3 { let x = mix(-a, a, (f(i) + 0.5) / 3.0); k.raised(x - 0.22, 0.08, x + 0.22, 0.53, 0.98, 0.016, 0.025) }
+    k.box(-a, 0.0, 0.0, a, 1.58, 0.03)
+    for s in [-1.0f32, 1.0] { k.box(min(s * a, s * (a - 0.045)), 0.0, 0.0, max(s * a, s * (a - 0.045)), 1.58, 0.24) }
+    for y in [0.60f32, 0.90, 1.20, 1.50] { k.box(-a + 0.04, y, 0.03, a - 0.04, y + 0.022, 0.22) }
+    k.look = ST_BRASS
+    k.dye = 0
+    for s in [-1.0f32, 1.0] { k.rod(v3(s * (a - 0.02), 0.64, 0.96), v3(s * (a - 0.02), 1.74, 0.96), 0.018, 7) }
+    k.awning(v3(-a - 0.10, 1.98, 0.36), v3(a + 0.10, 1.98, 0.36), v3(0.0, -0.26, 0.74), 9, CORAL, CREAM)
+    let d = dice(12)
+    k.look = ST_PAINT
+    for y in [0.622f32, 0.922, 1.222] {
+        let x = -a + 0.075
+        while x < a - 0.09 {
+            let b = d.span(0.030, 0.052)
+            let h = d.span(0.150, 0.225)
+            k.dye = [TEAL, CRIMSON, MUSTARD, COBALT, CREAM, CORAL, DEEP_GREEN, LILAC][(d.roll() * 7.99).to_u64()]
+            k.box(x, y, 0.05, x + b, y + h, 0.18)
+            x += b + 0.007
+        }
+    }
+    for i in 0..4 {
+        let x = -0.57 + 0.29 * f(i) + if i > 1 { 0.28 } else { 0.0 }
+        let y = 0.70 + 0.022 * f(i % 3)
+        k.look = ST_PAINT
+        k.dye = [BUTTER, SKYBLUE, CORAL, WHITE][i]
+        k.box(x - 0.105, 0.645, 0.72, x + 0.105, y, 0.97)
+        k.dye = [CORAL, WHITE, CREAM, TEAL][i]
+        k.flat([v3(x + 0.055 * cos(f(q) * TAU / 10.0), y + 0.004, 0.85 - 0.055 * sin(f(q) * TAU / 10.0)) for q in 0..10])
+    }
+    k.dye = 0
+}
+
+fn Kit.st_bench_iron(mut k: Kit, w: f32) {
+    let a = w * 0.5
+    k.look = ST_IRON
+    k.dye = 0
+    for s in [-1.0f32, 1.0] {
+        let e = k.put(shift(s * (a - 0.10), 0.0, 0.0).then(turn_y(PI * 0.5)))
+        k.bar([v2(-0.17, 0.0), v2(-0.13, 0.26), v2(0.14, 0.26), v2(0.18, 0.55), v2(0.21, 0.66)], -0.014, 0.030, 0.028, false)
+        k.bar([v2(0.17, 0.0), v2(0.13, 0.26)], -0.014, 0.030, 0.028, false)
+        k.bar([v2(-0.17, 0.27), v2(-0.19, 0.42), v2(-0.10, 0.46), v2(0.15, 0.45)], -0.014, 0.026, 0.028, false)
+        k.at = e
+    }
+    k.look = ST_OAK
+    k.dye = SAND
+    for i in 0..4 { let z = -0.13 + 0.080 * f(i); k.box(-a, 0.265, z, a, 0.290, z + 0.064) }
+    for i in 0..3 { let y = 0.36 + 0.105 * f(i); let z = -0.155 - 0.020 * f(i); k.box(-a, y, z - 0.012, a, y + 0.082, z + 0.012) }
+    k.dye = 0
+}
+
+fn Kit.st_case(mut k: Kit, w: f32, h: f32, d: f32, dye: u32, strap: u32) {
+    let a = w * 0.5
+    k.look = ST_PAINT
+    k.dye = dye
+    k.prism([v2(a, 0.03), v2(a, h - 0.03), v2(a - 0.03, h), v2(-a + 0.03, h), v2(-a, h - 0.03), v2(-a, 0.03), v2(-a + 0.03, 0.0), v2(a - 0.03, 0.0)], -d * 0.5, d * 0.5)
+    k.look = LEATHER
+    k.dye = strap
+    for s in [-1.0f32, 1.0] { k.box(s * a * 0.55 - 0.018, -0.004, -d * 0.5 - 0.006, s * a * 0.55 + 0.018, h + 0.006, d * 0.5 + 0.008) }
+    k.tube(curve([v3(-0.055, h, 0.0), v3(-0.045, h + 0.040, 0.0), v3(0.045, h + 0.040, 0.0), v3(0.055, h, 0.0)], 4), [0.0135], 6)
+    k.look = ST_BRASS
+    k.dye = 0
+    for s in [-1.0f32, 1.0] { for y in [0.0f32, h - 0.045] { k.box(min(s * (a + 0.006), s * (a - 0.045)), y - 0.004, d * 0.5 - 0.02, max(s * (a + 0.006), s * (a - 0.045)), y + 0.049, d * 0.5 + 0.007) } }
+    k.dye = 0
+}
+
+fn Kit.st_way_up(mut k: Kit) {
+    let front = -ST_DEEP + 0.36
+    let hole_ = bay_hole(0.0, ST_PLAT, 1.30, 1.16, 0.46)
+    let edge: Vec<V2> = [v2(-0.93, ST_PLAT), v2(0.93, ST_PLAT), v2(0.93, -2.62)]
+    for i in 0..13 { let a = PI * f(i) / 12.0; edge.push(v2(cos(a) * 0.93, -2.62 + 0.40 * sin(a))) }
+    edge.push(v2(-0.93, -2.62))
+    k.look = ST_WHITE
+    k.dye = 0
+    k.plate(edge, [hole_.clone()], -ST_DEEP - 0.02, front)
+    k.look = ST_GREEN
+    let ring: Vec<V2> = [v2(0.80, ST_PLAT)]
+    for i in 0..21 { let a = PI * f(i) / 20.0; ring.push(v2(cos(a) * 0.80, ST_PLAT + 1.16 + 0.61 * sin(a))) }
+    ring.push(v2(-0.80, ST_PLAT))
+    ring.push(v2(-0.65, ST_PLAT))
+    for i in 0..21 { let a = PI * f(20 - i) / 20.0; ring.push(v2(cos(a) * 0.65, ST_PLAT + 1.16 + 0.46 * sin(a))) }
+    ring.push(v2(0.65, ST_PLAT))
+    k.prism(ring, front, front + 0.035)
+    k.look = ST_TRIM
+    k.prism([v2(0.10, -2.60), v2(0.13, -2.30), v2(-0.13, -2.30), v2(-0.10, -2.60)], front, front + 0.07)
+    for i in 0..8 {
+        let y = ST_PLAT + 0.165 * f(i)
+        let z = front - 0.02 - 0.23 * f(i)
+        k.look = ST_TRIM
+        k.box(-0.66, y, z - 0.25, 0.66, y + 0.165, z)
+        k.box(-0.66, y + 0.135, z - 0.02, 0.66, y + 0.168, z + 0.022)
+    }
+    k.look = ST_PLAIN
+    k.dye = BUTTER
+    for s in [-1.0f32, 1.0] { k.box(min(s * 0.65, s * 0.70), ST_PLAT, -5.6, max(s * 0.65, s * 0.70), -1.6, front - 0.01) }
+    k.box(-0.7, ST_PLAT, -5.65, 0.7, -1.6, -5.60)
+    k.box(-0.7, -1.95, -5.6, 0.7, -1.90, -ST_DEEP - 0.03)
+    k.look = ST_BRASS
+    k.dye = 0
+    for s in [-1.0f32, 1.0] { k.rod(v3(s * 0.55, ST_PLAT + 0.52, front - 0.10), v3(s * 0.55, ST_PLAT + 0.52 + 1.30, front - 1.92), 0.018, 7) }
+    k.lamp(v3(0.0, -2.35, front - 0.75), 1.6, 0.2, 2.2, v3(1.0, 0.82, 0.50))
+}
+
+fn Kit.st_under(mut k: Kit) {
+    let a = ST_HALF
+    let deep = ST_DEEP
+    k.st_track()
+    k.dye = 0
+    k.look = ST_GREEN
+    k.box(-a - 0.02, ST_LOW - 0.05, -deep - 0.05, a + 0.02, ST_PLAT - 0.10, -1.40)
+    k.look = ST_TRIM
+    k.box(-a - 0.02, ST_PLAT - 0.10, -1.70, a + 0.02, ST_PLAT + 0.002, -1.34)
+    k.look = FLAGS
+    k.box(-a - 0.02, ST_PLAT - 0.10, -deep - 0.05, a + 0.02, ST_PLAT, -1.70)
+    for q in [(-a - 0.05, -0.90f32, 0.0f32), (-0.90, 0.90, 0.40), (0.90, a + 0.05, 0.0)] {
+        k.skin(8, 40, { _, _ => (ST_WHITE, 0) }, { u, v => v2(q.0 + (q.1 - q.0) * u, 4.4 * mix(q.2, 1.0, v)) }, { u, v => let p = st_bend(mix(q.2, 1.0, v)); v3(mix(q.0, q.1, u), p.y, p.z) })
+    }
+    k.look = ST_GREEN
+    for q in [(-a, -0.92f32), (0.92, a)] { k.box(q.0, -3.60, -deep, q.1, -3.44, -deep + 0.014); k.box(q.0, ST_PLAT, -deep, q.1, ST_PLAT + 0.20, -deep + 0.016) }
+    for x in [-3.22f32, -1.10, 1.10, 3.22] { k.st_rib(x, 0.22) }
+    k.st_way_up()
+    k.st_end(-1.0)
+    k.st_end(1.0)
+    for x in [-4.20f32, -2.16, 2.16, 4.20] { k.pendant(x, ST_VAULT - 0.12, -1.75, 0.42, 1, WHITE, 1.5) }
+    for i in 0..4 { k.lamp(v3(-3.9 + 2.6 * f(i), ST_VAULT - 0.10, 0.75), 2.6, 0.35, 7.5, v3(1.0, 0.97, 0.88)) }
+    k.lamp(v3(0.0, ST_VAULT - 0.35, -1.30), 1.7, 0.30, 4.0, v3(1.0, 0.95, 0.84))
+    k.st_poster(-4.20, -3.05, 0.62, 0.66, 1)
+    k.st_poster(1.72, -3.05, 0.54, 0.66, 3)
+    k.st_poster(2.60, -3.05, 0.54, 0.66, 4)
+    k.st_poster(4.16, -3.05, 0.90, 0.66, 2)
+    for x in [-4.22f32, 2.16] { let b = k.put(shift(x, ST_PLAT, -3.10)); k.st_bench_iron(1.34); k.at = b }
+    let b = k.put(shift(-2.16, ST_PLAT, -deep))
+    k.st_stall()
+    k.at = b
+    let e = k.put(shift(0.94, ST_PLAT, -2.14).then(turn_y(0.10)))
+    k.trunk(0.62, 0.36, 0.36, COBALT)
+    k.at = e
+    for q in [(1.36f32, -2.02f32, 0.36f32, 0.25f32, CORAL, UMBER, 0.2f32), (4.62, -2.52, 0.46, 0.32, CHERRY, SAND, -0.2), (4.30, -2.30, 0.34, 0.24, DUCK, UMBER, 0.25)] {
+        let b = k.put(shift(q.0, ST_PLAT, q.1).then(turn_y(q.6)))
+        k.st_case(q.2, q.3, 0.13, q.4, q.5)
+        k.at = b
+    }
+    k.hat_boxes(4.60, ST_PLAT + 0.33, -2.52, 0.10, [CREAM, CORAL])
+    k.st_mouth()
+}
+
+fn Kit.st_mouth(mut k: Kit) {
+    let inner = st_hole(0.0)
+    let outer = st_hole(0.20)
+    let low = ST_LOW
+    let top = ST_VAULT - 0.62
+    let n: u64 = 9
+    for s in [-1.0f32, 1.0] { for i in 0..n {
+        k.look = if i % 3 == 1 { ST_GREEN } else { ST_TRIM }
+        k.dye = 0
+        let y0 = mix(low, top, f(i) / f(n)) + 0.004
+        let y1 = mix(low, top, f(i + 1) / f(n)) - 0.004
+        k.box(min(s * ST_HALF, s * (ST_HALF + 0.20)), y0, -0.32, max(s * ST_HALF, s * (ST_HALF + 0.20)), y1, 0.05)
+    } }
+    for s in [-1.0f32, 1.0] { for i in 0..4 {
+        k.look = if i % 3 == 1 { ST_GREEN } else { ST_TRIM }
+        let line: Vec<V2> = []
+        let c = v2(s * (ST_HALF - 0.62), ST_VAULT - 0.62)
+        for q in 0..5 { let t = PI * 0.5 * (f(i) + 0.02 + 0.96 * f(q) / 4.0) / 4.0; line.push(v2(c.x + s * cos(t) * 0.82, c.y + sin(t) * 0.82)) }
+        for q in 0..5 { let t = PI * 0.5 * (f(i) + 0.98 - 0.96 * f(q) / 4.0) / 4.0; line.push(v2(c.x + s * cos(t) * 0.62, c.y + sin(t) * 0.62)) }
+        if s < 0.0 { line.reverse() }
+        k.prism(line, -0.32, 0.05)
+    } }
+    let m: u64 = 34
+    let w = 2.0 * (ST_HALF - 0.62)
+    for i in 0..m {
+        k.look = if i % 3 == 1 { ST_GREEN } else { ST_TRIM }
+        let x = -w * 0.5 + w * f(i) / f(m)
+        k.box(x + 0.004, ST_VAULT, -0.32, x + w / f(m) - 0.004, ST_VAULT + 0.20, 0.05)
+    }
+    k.look = ST_TRIM
+    k.box(-ST_HALF - 0.28, ST_LOW - 0.13, -0.32, ST_HALF + 0.28, ST_LOW, 0.07)
+    let _ = inner.len() + outer.len()
+    k.look = 0
+}

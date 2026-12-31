@@ -1,0 +1,135 @@
+namespace town
+
+fn Kit.fl_steps(mut k: Kit, w: f32, white: u32) {
+    let look = k.look
+    let dye = k.dye
+    let a = w * 0.5
+    let run: f32 = 0.30
+    for i in 0..3 {
+        let y = [0.26f32, 0.60, 0.94][i]
+        let z = -run * f(i)
+        k.wood(SAGE)
+        k.box(-a, y - 0.030, z - run, a, y, z)
+        k.look = white
+        k.dye = 0
+        k.box(-a + 0.03, y - 0.34 * step(0.0, 1.0, f(i)) - if i == 0 { 0.23 } else { 0.0 }, z - 0.040, a - 0.03, y - 0.030, z - 0.022)
+        for q in [-a, a - 0.036] { k.box(q, 0.0, z - run, q + 0.036, y - 0.030, z) }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_ribbons(mut k: Kit, x: f32, y: f32, z: f32, colors: [u32]) {
+    let look = k.look
+    let dye = k.dye
+    let n = colors.len()
+    let w = 0.118 * f(n) + 0.05
+    k.wood(WALNUT)
+    for m in [-1.0f32, 1.0] { k.turned(x + m * w * 0.5, y, z, [v2(0.046, 0.0), v2(0.046, 0.012), v2(0.016, 0.030), v2(0.013, 0.12), v2(0.019, 0.19), v2(0.012, 0.25), v2(0.016, 0.275), v2(0.022, 0.300), v2(0.0, 0.320)], 10) }
+    k.rod(v3(x - w * 0.5, y + 0.235, z), v3(x + w * 0.5, y + 0.235, z), 0.010, 7)
+    for i in 0..n {
+        let c = v3(x - 0.059 * f(n - 1) + 0.118 * f(i), y + 0.235, z)
+        let r = [0.058f32, 0.046, 0.054, 0.042, 0.056][i % 5]
+        k.look = PAINTED
+        k.dye = CREAM
+        for m in [-1.0f32, 1.0] { k.rod(c.add(v3(m * 0.044, 0.0, 0.0)), c.add(v3(m * 0.049, 0.0, 0.0)), r + 0.010, 16) }
+        k.look = FABRIC
+        k.dye = colors[i]
+        k.rod(c.add(v3(-0.043, 0.0, 0.0)), c.add(v3(0.043, 0.0, 0.0)), r, 16)
+        let l = [0.17f32, 0.10, 0.20, 0.13, 0.18][i % 5]
+        k.sheet(3, 9, { u, v0 => let v = 1.0 - v0; c.add(v3((u - 0.5) * 0.072 + 0.010 * sin(v * 5.0 + f(i)) * v, -l * v, r + 0.004 + 0.018 * sin(v * 7.0 + f(i) * 2.0) * v)) })
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_joists(mut k: Kit, l: f32, r: f32, y: f32, deep: f32, n: u64, w: f32, h: f32, wash: V3) {
+    let look = k.look
+    let dye = k.dye
+    k.look = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.40, bevel: 0.004, pale: 1.0, rough: 0.05, mixed: 0.05, wash, pitch: 9.0, line: 0.7, most: 0.26 })
+    k.dye = 0
+    for i in 0..n { let x = mix(l, r, (f(i) + 0.5) / f(n)); k.box(x - w * 0.5, y - h, -deep, x + w * 0.5, y, -0.005) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_shop(mut k: Kit) {
+    let base = k.put(shift(0.0, FL_SHOP, 0.0))
+    let tall = FL_SHOP_TOP - FL_SHOP
+    let l = -FL_HALF
+    let r = FL_HALF
+    let back = -3.4f32
+    let plaster = k.fl_calm(v3(0.895, 0.960, 0.890))
+    k.look = plaster
+    k.dye = 0
+    k.shell(l, r, 0.0, tall, 3.4, false)
+    let win = hole(-0.10, 0.34, 2.20, 2.02, .Round)
+    k.wall(l - 0.06, 0.0, r + 0.06, tall, back, 0.16, [win])
+    k.look = k.tiling(.Harlequin, 0.36, 0.36, WHITE, SAGE, 0, 0)
+    k.dye = 0
+    k.box(l - 0.06, -0.10, back - 0.1, r + 0.06, 0.0, 0.0)
+    k.ceiling(l, r, tall, 3.4, k.stuff(Look { lay: .Plank, w: 3.4, h: 0.24, bevel: 0.010, pale: 1.0, rough: 0.05, mixed: 0.05, wash: v3(0.95, 0.93, 0.86), pitch: 9.0, line: 0.7, most: 0.30 }), 0)
+    k.fl_joists(l, r, tall, 3.4, 7, 0.11, 0.13, v3(0.86, 0.92, 0.78))
+    k.sash(-0.10, 0.34, 2.20, 2.02, back, .Round, 6, 4, SAGE, 5, 21)
+
+    k.fl_trellis(-3.42, -1.44, 0.10, 2.18, back + 0.005, 0.34, SAGE)
+    k.fl_trellis(1.24, 3.42, 0.10, 2.18, back + 0.005, 0.34, SAGE)
+    k.fl_rambler([v3(-1.52, 0.0, back + 0.06), v3(-1.66, 0.50, back + 0.06), v3(-1.50, 1.05, back + 0.06), v3(-1.72, 1.60, back + 0.06), v3(-1.60, 2.10, back + 0.06), v3(-1.20, 2.34, back + 0.06), v3(-0.66, 2.50, back + 0.06)], [GREEN, SAGE, DEEP_GREEN], ROSE, YELLOW, 0.14, 0.34, 5)
+    k.fl_rambler([v3(-1.66, 1.62, back + 0.06), v3(-2.10, 1.90, back + 0.06), v3(-2.66, 1.96, back + 0.06), v3(-3.10, 2.16, back + 0.06)], [GREEN, SAGE], ROSE, YELLOW, 0.14, 0.38, 6)
+    k.fl_rambler([v3(1.34, 0.9, back + 0.06), v3(1.46, 1.50, back + 0.06), v3(1.34, 2.06, back + 0.06), v3(0.98, 2.36, back + 0.06), v3(0.50, 2.52, back + 0.06)], [GREEN, SAGE, DEEP_GREEN], ROSE, YELLOW, 0.14, 0.34, 7)
+
+    let st = k.put(shift(2.42, 0.0, -2.30))
+    k.fl_steps(2.10, k.fl_calm(v3(0.985, 0.975, 0.94)))
+    let zinc = CLOUD
+    let rows: [(u64, u32)] = [(5u64, SKYBLUE), (4u64, YELLOW), (0u64, ORANGE), (4u64, CRIMSON), (8u64, WHITE), (2u64, YELLOW), (6u64, CORAL), (5u64, ROSE), (3u64, PINK), (7u64, 0u32), (3u64, VIOLET), (3u64, COBALT)]
+    for i in 0..12 {
+        let row = i / 4
+        let col = i % 4
+        k.fl_full(-0.78 + 0.52 * f(col) + 0.02 * f(row % 2), [0.26f32, 0.60, 0.94][row], -0.15 - 0.30 * f(row), 1.12, rows[i].0, rows[i].1, zinc, 40 + i.to_u32())
+    }
+    k.at = st
+
+    let t = k.put(shift(-1.00, 0.0, -1.44))
+    k.farm_table(1.90, 0.62, 0.60, HONEY)
+    k.fl_ribbons(-0.58, 0.60, -0.02, [ROSE, YELLOW, TEAL, CORAL, LILAC])
+    let vase = k.put(shift(0.74, 0.60, -0.06)); k.look = CHINA; k.dye = SKYBLUE; k.lathe([v2(0.0, 0.0), v2(0.050, 0.0), v2(0.074, 0.050), v2(0.076, 0.100), v2(0.050, 0.150), v2(0.056, 0.172), v2(0.048, 0.168)], 18); k.at = vase
+    k.fl_bunch(0.74, 0.76, -0.06, 1.05, 4, ROSE, 71)
+    for i in 0..5 { let x = -0.08 + 0.075 * f(i); let c = [CORAL, WHITE, YELLOW, CORAL, WHITE][i]; let p = v3(x - 0.10, 0.622, 0.20); k.touch([p, v3(x + 0.10, 0.618, 0.02)], 2.2, 6, 2, 1.0); k.look = LEAF; k.dye = GREEN; k.leaf(v3(x, 0.622, 0.11), v3(0.9, 0.1, 0.3).norm(), v3(0.0, 1.0, 0.4).norm(), 0.075, 0.032); k.bloom(p.add(v3(-0.010, 0.012, 0.016)), v3(-0.4, 0.55, 0.8).norm(), 0.095, c, if c == YELLOW { ORANGE } else { YELLOW }, 8) }
+    k.at = t
+
+    k.parlor_table(0.98, -1.10, 0.35, 0.46, WHITE, 0.0, 0, 0)
+    k.fl_single(0.74, 0.46, -1.10, 1.25, 0, CRIMSON, EMERALD)
+    k.fl_single(0.95, 0.46, -0.98, 1.25, 1, WHITE, COBALT)
+    k.fl_single(1.15, 0.46, -1.14, 1.25, 2, YELLOW, EMERALD)
+    let seat = k.put(spot(1.62, -1.26, -0.86)); k.spindle_chair(SAGE, ROSE); k.at = seat
+
+    k.wood(SAGE)
+    k.box(l + 0.05, 0.335, -2.55, -2.72, 0.365, -0.95)
+    for z in [-2.45f32, -1.05] { k.box(l + 0.08, 0.0, z - 0.03, l + 0.13, 0.335, z + 0.03); k.box(-2.80, 0.0, z - 0.03, -2.75, 0.335, z + 0.03) }
+    k.potted(-3.18, 0.365, -2.26, 0.40, 7, TERRACOTTA, 0)
+    k.potted(-3.00, 0.365, -1.72, 0.30, 0, WHITE, ROSE)
+    k.potted(-3.22, 0.365, -1.40, 0.28, 1, TERRACOTTA, 0)
+    k.potted(-2.98, 0.365, -1.14, 0.25, 0, TERRACOTTA, YELLOW)
+    k.potted(-2.32, 0.0, -2.98, 0.62, 5, TERRACOTTA, 0)
+
+    for q in [(-2.45f32, -1.05f32, 0.66f32, CORAL, WHITE), (0.18, -0.80, 0.52, YELLOW, WHITE), (2.75, -1.05, 0.62, LILAC, WHITE)] { let b = k.put(shift(q.0, tall - 0.12, q.1)); k.fl_basket(q.2, 0.21, q.3, q.4, 80 + (q.0 * 10.0 + 60.0).to_u32()); k.at = b }
+
+    let can = k.put(spot(-3.10, -0.46, 0.5).then(scale(0.62, 0.62, 0.62))); k.watering_can(1.0, TEAL); k.at = can
+    k.fl_full(3.08, 0.0, -0.66, 1.35, 2, YELLOW, SAGE, 91)
+    k.fl_full(2.78, 0.0, -0.46, 1.05, 0, ROSE, zinc, 92)
+    k.lamp(v3(0.3, 2.20, -0.70), 1.3, 0.30, 5.0, v3(1.0, 0.93, 0.80))
+    k.at = base
+}
+
+fn fl_shop_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = FL_SHOP
+    let florist_ = s.dress(aproned(haired(lady(7, GREEN, CREAM), .Bun, AUBURN), WHITE))
+    s.stay(florist_, v3(-0.98, y, -1.96), 0.10, Doing { act: .Sell, hold: .Bloom, dye: CORAL }, 24, 2)
+    let shy = s.dress(skinned(collared(haired(hatted(workman(2, SKYBLUE, UMBER, 0), .No, 0, 0), .Swept, CHESTNUT), 1, MUSTARD), PEACH))
+    s.stay(shy, v3(1.62, y, -1.26), -0.86, Doing { act: .Ponder, high: 0.29, far: 0.46, dye: ROSE }, 24, 3)
+    let girl_ = s.dress(aproned(haired(girl(3, CORAL, WHITE), .Bun, BLOND), WHITE))
+    s.stay(girl_, v3(-2.46, y, -1.38), -0.80, Doing { act: .Water, far: 0.46, dye: TEAL }, 24, 2)
+    let aunt = s.dress(hatted(granny(9, LILAC, CREAM), .Bonnet, WHITE, LILAC))
+    s.stay(aunt, v3(0.30, y, -1.74), -0.72, Doing { act: .Point }, 24, 3)
+    s.stay(0, v3(2.16, y, -0.56), -0.45, Doing { act: .Dog, high: 0.70, dye: OCHRE }, 16, 3)
+}

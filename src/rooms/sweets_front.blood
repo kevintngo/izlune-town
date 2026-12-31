@@ -1,0 +1,171 @@
+namespace town
+
+fn Kit.sw_board(mut k: Kit, x0: f32, x1: f32, z: f32, thick: f32, dark: bool, low: f32 -> f32, high: f32 -> f32) {
+    k.look = PAINTED
+    k.dye = if dark { WALNUT } else { CREAM }
+    k.prism([v2(x0, low(x0)), v2(x1, low(x1)), v2(x1, high(x1)), v2(x0, high(x0))], z - thick, z)
+    k.dye = 0
+}
+
+fn Kit.sw_stripes(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, n: u64, first: bool) {
+    for i in 0..n { k.sw_board(mix(x0, x1, f(i) / f(n)), mix(x0, x1, f(i + 1) / f(n)), z, 0.12, (i % 2 == 0) == first, { _ => y0 }, { _ => y1 }) }
+}
+
+fn Kit.sw_icing(mut k: Kit, top: [V2], z: f32, thick: f32, drip: f32, seed: u32) {
+    let d = dice(seed)
+    let long: f32 = 0.0
+    for i in 1..top.len() { long += top[i].sub(top[i - 1]).len() }
+    let line: Vec<V2> = []
+    let n = umax((long / 0.21 + 0.5).to_u64(), 2)
+    let start: f32 = 0.0
+    let w = long / f(n)
+    for i in 0..n {
+        let deep = drip * if i % 3 == 1 { d.span(0.80, 1.15) } else { d.span(0.40, 0.66) }
+        for q in 0..9 {
+            let u = f(q) / 9.0
+            let p = along2(top, (start + w * u) / long)
+            line.push(v2(p.x, p.y - drip * 0.34 - deep * power(max(sin(u * PI), 0.0), 0.55)))
+        }
+        start += w
+    }
+    let e = top[top.len() - 1]
+    line.push(v2(e.x, e.y - drip * 0.34))
+    for i in 0..top.len() { line.push(top[top.len() - 1 - i]) }
+    let look = k.look
+    let dye = k.dye
+    k.look = CHINA
+    k.dye = WHITE
+    k.plate(line, [], z, z + thick)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.sw_bonbon(mut k: Kit, r: f32, stuff: u32, color: u32, band: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = stuff
+    k.dye = color
+    k.ball(V3 {}, v3(r * 1.22, r, r), 26)
+    for s in [1.0f32, -1.0] {
+        k.look = stuff
+        k.dye = color
+        k.sheet(36, 6, { u, v =>
+            let a = u * TAU * s
+            let far = mix(1.12, 2.10, v)
+            let wide = r * mix(0.24, 0.80, power(v, 0.72)) * (1.0 + 0.15 * v * cos(a * 7.0))
+            v3(s * r * (far + 0.05 * v * sin(a * 7.0)), wide * cos(a), wide * sin(a) * mix(1.0, 0.45, v))
+        })
+        k.look = PAINTED
+        k.dye = band
+        k.tube([v3(s * r * 1.16, 0.0, 0.0).add(v3(0.0, cos(f(i) / 14.0 * TAU), sin(f(i) / 14.0 * TAU)).mul(r * 0.27)) for i in 0..15], [r * 0.055], 6)
+        for i in 0..7 {
+            let a = (f(i) - 3.0) / 3.0 * 1.35
+            k.touch([v3(s * r * mix(1.20, 2.02, f(q) / 4.0), 0.0, 0.0).add(v3(0.0, sin(a), cos(a) * mix(1.0, 0.45, f(q) / 4.0)).mul(r * mix(0.27, 0.74, f(q) / 4.0) + 0.006)) for q in 0..5], 1.7, 7, 2, 0.75)
+        }
+    }
+    k.look = PAINTED
+    k.dye = band
+    for s in [1.0f32, -1.0] {
+        k.sheet(40, 2, { u, v =>
+            let x = s * mix(0.30, 0.52, if s > 0.0 { v } else { 1.0 - v }) * r * 1.22
+            let q = sqrt(max(1.0 - x * x / (r * r * 1.4884), 0.0)) * r + 0.006
+            v3(x, q * cos(u * TAU), q * sin(u * TAU))
+        })
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.sw_front(mut k: Kit) {
+    let l = -SW_HALF
+    let r = SW_HALF
+    k.look = PAINTED
+    k.dye = WALNUT
+    k.box(l - 0.46, 0.0, -0.30, r + 0.46, SW_SHOP - 0.07, 0.02)
+    let n: u64 = 24
+    for i in 0..n {
+        let a = mix(l - 0.44, r + 0.44, f(i) / f(n))
+        let b = mix(l - 0.44, r + 0.44, f(i + 1) / f(n))
+        k.raised(a + 0.018, 0.035, b - 0.018, SW_SHOP - 0.10, 0.021, 0.045, 0.055)
+    }
+    k.look = PAINTED
+    k.dye = SW_GREEN
+    k.box(l - 0.48, SW_SHOP - 0.075, -0.30, r + 0.48, SW_SHOP - 0.012, 0.0)
+    k.box(l - 0.48, SW_SHOP - 0.075, 0.0, r + 0.48, SW_SHOP + 0.004, 0.12)
+    for s in [-1.0f32, 1.0] {
+        let a = s * SW_HALF
+        let b = s * (SW_HALF + 0.42)
+        for q in [(SW_SHOP, SW_SHOP_TOP), (SW_UP, SW_UP_TOP), (SW_TOYS, SW_EAVE - 0.05)] { k.sw_stripes(min(a, b), max(a, b), q.0, q.1, 0.06, 3, true) }
+    }
+    k.sw_stripes(-0.15, 0.15, SW_UP, SW_UP_TOP, 0.06, 3, false)
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(l - 0.30, SW_SHOP_TOP, -0.24, r + 0.30, SW_UP - 0.02, -0.07)
+    k.box(l - 0.30, SW_UP_TOP, -0.24, r + 0.30, SW_TOYS - 0.02, -0.07)
+    k.oak_beam(l - 0.46, r + 0.46, SW_SHOP_TOP - 0.01, SW_UP + 0.005, SW_GREEN, 4, WALNUT, CREAM)
+    k.oak_beam(l - 0.46, r + 0.46, SW_UP_TOP - 0.01, SW_TOYS + 0.005, SW_GREEN, 3, 0, 0)
+    k.look = CASK
+    k.dye = WHITE
+    k.rod(v3(l + 0.02, SW_SHOP_TOP - 0.045, 0.09), v3(r - 0.02, SW_SHOP_TOP - 0.045, 0.09), 0.034, 10)
+    k.scallops(l + 0.02, r - 0.02, SW_SHOP_TOP - 0.36, SW_SHOP_TOP - 0.05, 0.11, SW_GREEN, WHITE)
+    k.scallops(l + 0.02, -0.17, SW_UP_TOP - 0.24, SW_UP_TOP - 0.02, 0.10, WALNUT, CREAM)
+    k.scallops(0.17, r - 0.02, SW_UP_TOP - 0.24, SW_UP_TOP - 0.02, 0.10, LEMON, WHITE)
+    k.dye = 0
+}
+
+fn Kit.sw_top(mut k: Kit) {
+    let foot = SW_TOYS_TOP + 0.24
+    let steep = (SW_PEAK - SW_EAVE) / SW_HALF
+    let l = sqrt(1.0 + steep * steep)
+    k.look = PAINTED
+    k.dye = CREAM
+    let w0 = sw_half_at(SW_TOYS_TOP) + 0.10
+    k.prism([v2(-w0, SW_TOYS_TOP), v2(w0, SW_TOYS_TOP), v2(w0 - 0.24 / steep, foot), v2(-w0 + 0.24 / steep, foot)], -0.24, -0.07)
+    k.oak_beam(-w0 + 0.235, w0 - 0.235, SW_TOYS_TOP - 0.01, foot + 0.02, SW_GREEN, 4, WALNUT, CREAM)
+    let wide: f32 = 0.165
+    for i in 0..45 {
+        let a = (f(i) - 22.5) * wide
+        let b = a + wide
+        if max(abs(a), abs(b)) > sw_half_at(foot) + wide { continue }
+        let dark = i % 2 == 0
+        if max(abs(a), abs(b)) < 0.58 {
+            k.sw_board(a, b, 0.0, 0.10, dark, { _ => foot }, { _ => SW_DOOR + 0.03 })
+            k.sw_board(a, b, 0.0, 0.10, dark, { x => SW_DOOR + 1.02 + brow_at(1.0, 0.44, .Round, x) }, { x => max(sw_roof_at(x) + 0.04, foot + 0.001) })
+        } else { k.sw_board(a, b, 0.0, 0.10, dark, { _ => foot }, { x => max(sw_roof_at(x) + 0.04, foot + 0.001) }) }
+    }
+    let board: f32 = 0.07 * l
+    let tile: f32 = 0.09 * l
+    let over: f32 = 0.50
+    let end = v2(SW_HALF + over, SW_EAVE - over * steep * 0.66)
+    let back = -SW_DEEP - 0.1
+    for s in [-1.0f32, 1.0] {
+        k.look = BOARDS
+        k.dye = HONEY
+        k.prism([v2(0.0, SW_PEAK), v2(s * SW_HALF, SW_EAVE), v2(s * end.x, end.y), v2(s * end.x, end.y + board), v2(s * SW_HALF, SW_EAVE + board), v2(0.0, SW_PEAK + board)], back, 0.26)
+        k.look = SHINGLE
+        k.dye = UMBER
+        k.prism([v2(0.0, SW_PEAK + board), v2(s * SW_HALF, SW_EAVE + board), v2(s * (end.x + 0.05), end.y + board), v2(s * (end.x + 0.05), end.y + board + tile * 0.8), v2(s * SW_HALF, SW_EAVE + board + tile), v2(0.0, SW_PEAK + board + tile)], back - 0.05, 0.30)
+    }
+    k.look = SHINGLE
+    k.dye = UMBER
+    let y = SW_PEAK + board + tile
+    for i in 0..11 { let z = 0.32 - 0.335 * f(i); k.rod(v3(0.0, y + 0.005, z), v3(0.0, y + 0.018, z - 0.355), 0.075, 10) }
+    let out_ = board + tile * 0.6
+    k.sw_icing([v2(-end.x - 0.05, end.y + out_ - 0.02), v2(-SW_HALF, SW_EAVE + out_), v2(0.0, SW_PEAK + out_ + 0.03), v2(SW_HALF, SW_EAVE + out_), v2(end.x + 0.05, end.y + out_ - 0.02)], 0.30, 0.075, 0.30, 11)
+    let sweets_: [u32; 6] = [ROSE, LEMON, SW_GREEN, SKYBLUE, CORAL, LILAC]
+    for i in 0..8 { for s in [-1.0f32, 1.0] {
+        let u = (f(i) + 0.55) / 8.2
+        let x = s * mix(end.x - 0.10, 0.0, u)
+        k.look = CHINA
+        k.dye = sweets_[(i * 2 + if s > 0.0 { 0 } else { 3 }) % 6]
+        k.ball(v3(x, sw_roof_at(x) + out_ - 0.105, 0.385), v3(0.058, 0.058, 0.040), 12)
+    } }
+    k.look = PAINTED
+    k.dye = SW_GREEN
+    k.rod(v3(0.0, SW_PEAK, 0.18), v3(0.0, SW_PEAK + 0.60, 0.18), 0.045, 10)
+    let was = k.put(shift(0.0, SW_PEAK + 0.84, 0.18).then(turn_z(0.10)))
+    k.sw_bonbon(0.40, GILT, 0, ROSE)
+    k.at = was
+    k.dye = 0
+}
+const SW_DOOR: f32 = 9.72

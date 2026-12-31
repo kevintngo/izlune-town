@@ -1,0 +1,64 @@
+namespace town
+
+fn curl_at(s: f32) -> f32 { max(1.0 / (s + 0.05) - 1.0 / 0.55, 0.0) }
+
+pub fn curl_line(a: V2, b: V2, t0: f32, t1: f32, bow: f32) -> Vec<V2> {
+    let n: u64 = 90
+    let sum: f32 = 0.0
+    for i in 0..n { sum += curl_at((f(i) + 0.5) / f(n)) }
+    let p: Vec<V2> = [v2(0.0, 0.0)]
+    let h: f32 = 0.0
+    for i in 0..n {
+        let s = (f(i) + 0.5) / f(n)
+        h += (t0 * curl_at(s) + t1 * curl_at(1.0 - s)) * TAU / sum + bow / f(n)
+        p.push(p[i].add(v2(cos(h), sin(h))))
+    }
+    let d = p[n]
+    let to = b.sub(a)
+    let l = d.dot(d)
+    let c = to.dot(d) / l
+    let s = (to.y * d.x - to.x * d.y) / l
+    [v2(a.x + q.x * c - q.y * s, a.y + q.x * s + q.y * c) for q in p]
+}
+
+pub fn Kit.gilt_swirl(mut k: Kit, a: V2, b: V2, t0: f32, t1: f32, bow: f32, z: f32, r: f32) {
+    let line = curl_line(a, b, t0, t1, bow)
+    let last = line.len() - 1
+    k.tube([v3(q.x, q.y, z) for q in line], [r * (0.42 + 0.58 * power(sin(PI * f(i) / f(last)), 0.6)) for i in 0..last + 1], 7)
+    k.ball(v3(a.x, a.y, z), v3(r * 0.95, r * 0.95, r * 0.8), 8)
+    k.ball(v3(b.x, b.y, z), v3(r * 0.95, r * 0.95, r * 0.8), 8)
+}
+
+fn Kit.gilt_lyre(mut k: Kit, r: f32) {
+    for s in [1.0f32, -1.0] {
+        k.tube(curve([v3(0.10 * s * r, -0.78 * r, 0.0), v3(0.56 * s * r, -0.42 * r, 0.0), v3(0.38 * s * r, 0.25 * r, 0.0), v3(0.60 * s * r, 0.80 * r, 0.0), v3(0.82 * s * r, 0.72 * r, 0.0), v3(0.74 * s * r, 0.56 * r, 0.0)], 6), [0.085 * r], 7)
+    }
+    k.rod(v3(-0.60 * r, 0.52 * r, 0.03 * r), v3(0.60 * r, 0.52 * r, 0.03 * r), 0.055 * r, 7)
+    k.ball(v3(0.0, -0.70 * r, 0.02 * r), v3(0.42 * r, 0.22 * r, 0.12 * r), 12)
+    for i in 0..5 { let x = (f(i) - 2.0) * 0.13 * r; k.rod(v3(x, -0.62 * r, 0.05 * r), v3(x * 1.1, 0.52 * r, 0.05 * r), 0.016 * r, 4) }
+    k.ball(v3(0.0, 0.64 * r, 0.03 * r), v3(0.11 * r, 0.11 * r, 0.08 * r), 9)
+}
+
+fn Kit.laurel_branch(mut k: Kit, a: V3, b: V3, c: V3, n: u64, long: f32, wide: f32) {
+    let line = curve([a, b, c], 12)
+    let last = line.len() - 1
+    k.tube(line, [0.022, 0.018, 0.012], 5)
+    for i in 0..n {
+        let j = 2 + i * (last - 3) / n
+        let d = line[j + 1].sub(line[j - 1]).norm()
+        let w = v3(-d.y, d.x, 0.0)
+        let l = long * (1.0 - 0.35 * f(i) / f(n))
+        for s in [1.0f32, -1.0] { k.leaf(line[j].add(v3(0.0, 0.0, 0.015 + 0.012 * s)), d.go(w, 0.75 * s).go(v3(0.0, 0.0, 1.0), 0.25).norm(), v3(0.0, 0.0, 1.0).go(w, 0.35 * s).norm(), l, l * wide) }
+    }
+    let d = line[last].sub(line[last - 1]).norm()
+    k.leaf(line[last], d, v3(0.0, 0.0, 1.0), long * 0.7, long * 0.7 * wide)
+}
+
+pub fn Kit.gilt_vase(mut k: Kit, s: f32, flower: u32, heart: u32) {
+    k.look = GILT
+    k.dye = 0
+    k.block(0.0, 0.0, 0.0, 0.34 * s, 0.07 * s, 0.34 * s)
+    k.lathe([v2(0.13 * s, 0.07 * s), v2(0.05 * s, 0.14 * s), v2(0.05 * s, 0.18 * s), v2(0.17 * s, 0.28 * s), v2(0.24 * s, 0.44 * s), v2(0.22 * s, 0.56 * s), v2(0.13 * s, 0.66 * s), v2(0.12 * s, 0.74 * s), v2(0.19 * s, 0.82 * s)], 20)
+    for w in [1.0f32, -1.0] { k.tube(curve([v3(0.21 * w * s, 0.42 * s, 0.0), v3(0.36 * w * s, 0.52 * s, 0.0), v3(0.34 * w * s, 0.74 * s, 0.0), v3(0.15 * w * s, 0.74 * s, 0.0)], 5), [0.026 * s], 6) }
+    k.posy(0.0, 0.80 * s, 0.0, 0.34 * s, flower, heart)
+}

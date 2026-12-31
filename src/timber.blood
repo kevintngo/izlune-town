@@ -1,0 +1,22 @@
+namespace town
+
+fn Kit.timber(mut k: Kit, a: V2, b: V2, w: f32, z: f32, t: f32) {
+    let d = b.sub(a)
+    let l = sqrt(d.x * d.x + d.y * d.y)
+    let n = v2(-d.y / l * w * 0.5, d.x / l * w * 0.5)
+    k.prism([v2(a.x - n.x, a.y - n.y), v2(b.x - n.x, b.y - n.y), v2(b.x + n.x, b.y + n.y), v2(a.x + n.x, a.y + n.y)], z, z + t)
+}
+
+fn Kit.crook(mut k: Kit, a: V2, m: V2, b: V2, w: f32, z: f32, t: f32) {
+    let p = curve([v3(a.x, a.y, 0.0), v3(m.x, m.y, 0.0), v3(b.x, b.y, 0.0)], 4)
+    let out: Vec<V2> = []
+    let back: Vec<V2> = []
+    for i in 0..p.len() {
+        let q = if i + 1 < p.len() { p[i + 1].sub(p[i]) } else { p[i].sub(p[i - 1]) }
+        let n = v3(-q.y, q.x, 0.0).norm().mul(w * 0.5)
+        out.push(v2(p[i].x - n.x, p[i].y - n.y))
+        back.push(v2(p[i].x + n.x, p[i].y + n.y))
+    }
+    for i in 0..back.len() { out.push(back[back.len() - 1 - i]) }
+    k.prism(out, z, z + t)
+}

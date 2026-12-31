@@ -1,0 +1,187 @@
+namespace town
+
+const TH_ROW_Y: [f32; 3] = [0.30, 0.60, 0.92]
+const TH_SEAT_Z: [f32; 3] = [-0.44, -1.10, -1.76]
+const TH_TIER: [f32; 2] = [2.30, 3.58]
+const TH_BREAST: f32 = 0.56
+fn th_curve_of() -> Vec<V3> { curve([v3(1.46, 0.0, -2.74), v3(2.10, 0.0, -2.72), v3(2.72, 0.0, -2.56), v3(3.18, 0.0, -2.14), v3(3.40, 0.0, -1.52), v3(3.46, 0.0, -0.80), v3(3.47, 0.0, -0.03)], 5) }
+
+fn Kit.th_hall(mut k: Kit) {
+    let d = TH_DEEP
+    k.look = TH_BACK
+    k.dye = 0
+    k.box(TH_L - 0.06, TH_PIT, -d - 0.06, TH_L, TH_HALL_TOP + 0.1, 0.0)
+    k.box(TH_L - 0.06, TH_PIT, -d - 0.06, 1.3, TH_HALL_TOP + 0.1, -d)
+    k.look = TH_SILK
+    k.box(1.3, TH_PIT, -d - 0.06, TH_R + 0.06, TH_HALL_TOP + 0.1, -d)
+    k.box(TH_R, TH_PIT, -d - 0.06, TH_R + 0.06, TH_HALL_TOP + 0.1, 0.0)
+    k.look = TH_BACK
+    k.box(TH_L - 0.06, TH_HALL_TOP, -d - 0.06, 1.27, TH_HALL_TOP + 0.08, 0.0)
+    k.th_cream()
+    k.box(1.27, TH_HALL_TOP, -d - 0.06, TH_R + 0.06, TH_HALL_TOP + 0.08, 0.0)
+    let z: [f32; 4] = [0.0, -0.80, -1.44, -d]
+    for i in 0..3 {
+        k.look = TH_CARPET
+        k.dye = 0
+        k.box(1.30, TH_PIT - 0.09, z[i + 1], TH_R, TH_ROW_Y[i], z[i])
+        if i > 0 { k.th_gilt(); k.box(1.30, TH_ROW_Y[i] - 0.045, z[i], TH_R, TH_ROW_Y[i] + 0.004, z[i] + 0.022) }
+    }
+    k.th_cream()
+    k.box(1.27, TH_PIT - 0.02, TH_FZ, 1.34, 0.86, 0.0)
+    k.look = TH_VELVET
+    k.tube([v3(1.305, 0.885, TH_FZ + 0.02), v3(1.305, 0.885, -0.02)], [0.050], 9)
+    k.th_gilt()
+    k.box(1.255, 0.80, TH_FZ, 1.355, 0.84, 0.0)
+    for i in 0..2 { k.th_tier(TH_TIER[i], i) }
+    k.th_portiere(-1.05)
+    k.th_seats()
+    let e = k.put(shift(1.62, TH_HALL_TOP, -1.45))
+    k.th_luster()
+    k.at = e
+    k.lamp(v3(1.62, 4.25, -1.45), 3.2, 0.16, 5.0, v3(1.0, 0.88, 0.66))
+    k.lamp(v3(2.6, 1.85, -0.10), 1.6, 0.12, 3.2, v3(1.0, 0.86, 0.66))
+}
+
+fn Kit.th_tier(mut k: Kit, y: f32, i: u64) {
+    let line = th_curve_of()
+    let n = line.len()
+    let plan: Vec<V2> = [v2(p.x, p.z) for p in line]
+    plan.push(v2(TH_R, -0.03))
+    plan.push(v2(TH_R, -TH_DEEP))
+    plan.push(v2(1.46, -TH_DEEP))
+    k.th_cream()
+    k.solid(plan, y - 0.10, y)
+    let h = TH_BREAST
+    let prof = [v2(-0.02, -0.12), v2(-0.055, -0.10), v2(-0.055, -0.045), v2(-0.030, -0.02), v2(-0.070, 0.08), v2(-0.088, 0.20), v2(-0.072, 0.33), v2(-0.030, 0.44), v2(-0.030, 0.46), v2(-0.065, 0.48), v2(-0.065, 0.525), v2(0.045, 0.525), v2(0.045, -0.12)]
+    let path = [v3(p.x, y, p.z) for p in line]
+    k.sweep(path, prof, v3(0.0, 1.0, 0.0), false)
+    let last = path[n - 1]
+    k.prism([v2(last.x + prof[prof.len() - 1 - q].x, y + prof[prof.len() - 1 - q].y) for q in 0..prof.len()], last.z - 0.01, last.z + 0.004)
+    k.box(1.40, y - 0.12, -2.80, 1.48, y + 0.55, -2.66)
+    k.look = TH_VELVET
+    k.tube([v3(p.x - 0.005, y + h, p.z) for p in line], [0.052], 9)
+    k.th_gilt()
+    k.tube([th_aside(path, q, -0.062).add(v3(0.0, -0.072, 0.0)) for q in 0..n], [0.020], 6)
+    k.tube([th_aside(path, q, -0.072).add(v3(0.0, 0.500, 0.0)) for q in 0..n], [0.018], 6)
+    let m: u64 = 8
+    for g in 0..m {
+        let a = th_on_line(path, f(g) / f(m), -0.082).add(v3(0.0, 0.345, 0.0))
+        let b = th_on_line(path, f(g + 1) / f(m), -0.082).add(v3(0.0, 0.345, 0.0))
+        k.th_hanging(a.lerp(b, 0.08), b.lerp(a, 0.08), 0.17, 0.040, 8)
+        if g > 0 { k.look = TH_OLD; k.dye = 0; let e = k.put(th_facing(path, f(g) / f(m), a.add(v3(0.0, 0.012, 0.0)))); k.gilt_flower(0.0, 0.0, 0.0, 0.064, 5); k.at = e }
+    }
+    for u in [0.30f32, 0.62, 0.90] {
+        let a = th_on_line(path, u, -0.10).add(v3(0.0, 0.42, 0.0))
+        let b = th_on_line(path, u, -0.21).add(v3(0.0, 0.40, 0.0))
+        k.th_gilt()
+        k.tube(curve([a, a.lerp(b, 0.6).add(v3(0.0, -0.05, 0.0)), b], 4), [0.0145], 6)
+        k.look = LAMP_GLASS
+        k.dye = BUTTER
+        k.ball(b.add(v3(0.0, 0.060, 0.0)), v3(0.052, 0.056, 0.052), 11)
+        k.dye = 0
+    }
+    k.lamp(v3(2.55, y + 0.62, -2.15), 1.0, 0.07, 2.4, v3(1.0, 0.84, 0.58))
+    k.lamp(v3(3.05, y + 0.75, -0.70), 1.2, 0.07, 2.4, v3(1.0, 0.84, 0.58))
+    for u in [0.40f32, 0.66] {
+        let p = th_on_line(path, u, 0.02)
+        let foot: f32 = if i == 0 { TH_ROW_Y[2] } else { TH_TIER[0] + TH_BREAST }
+        k.th_gilt()
+        k.turned(p.x, foot, p.z, [v2(0.050, 0.0), v2(0.050, 0.05), v2(0.028, 0.10), v2(0.024, y - foot - 0.28), v2(0.050, y - foot - 0.17), v2(0.060, y - foot - 0.11)], 10)
+    }
+}
+
+fn th_on_line(path: [V3], u: f32, d: f32) -> V3 {
+    let r = u * f(path.len() - 1)
+    let i = umin(r.to_u64(), path.len() - 2)
+    let a = path[i]
+    let b = path[i + 1]
+    let t = b.sub(a).norm()
+    a.lerp(b, r - f(i)).add(v3(0.0, 1.0, 0.0).cross(t).mul(d))
+}
+
+fn th_aside(path: [V3], i: u64, d: f32) -> V3 {
+    let a = path[i - umin(i, 1)]
+    let b = path[umin(i + 1, path.len() - 1)]
+    path[i].add(v3(0.0, 1.0, 0.0).cross(b.sub(a).norm()).mul(d))
+}
+
+fn th_facing(path: [V3], u: f32, at: V3) -> Xf {
+    let r = u * f(path.len() - 1)
+    let i = umin(r.to_u64(), path.len() - 2)
+    let t = path[i + 1].sub(path[i]).norm()
+    let o = v3(0.0, 1.0, 0.0).cross(t).mul(-1.0)
+    shift(at.x, at.y, at.z).then(turn_y(std.f32.atan2(o.x, o.z)))
+}
+
+fn Kit.th_hanging(mut k: Kit, a: V3, b: V3, sag: f32, r: f32, n: u64) {
+    let d = b.sub(a)
+    let e = k.put(shift(a.x, a.y, a.z).then(turn_y(-std.f32.atan2(d.z, d.x))))
+    k.th_garland_in(TH_OLD, V3 {}, v3(sqrt(d.x * d.x + d.z * d.z), d.y, 0.0), sag, r, n)
+    k.at = e
+}
+
+fn Kit.th_portiere(mut k: Kit, z: f32) {
+    let y = TH_ROW_Y[1]
+    let b = k.put(shift(TH_R, y, z).then(turn_y(PI * -0.5)))
+    k.th_gilt()
+    k.box(-0.40, 0.0, 0.0, -0.34, 1.50, 0.035)
+    k.box(0.34, 0.0, 0.0, 0.40, 1.50, 0.035)
+    k.box(-0.42, 1.48, 0.0, 0.42, 1.55, 0.045)
+    k.look = VOID
+    k.box(-0.34, 0.0, 0.0, 0.34, 1.48, 0.006)
+    for s in [1.0f32, -1.0] {
+        k.cloth(12, 14, 0.0, 0, { _, v => if v > 0.94 { (TH_GOLD, 0) } else { (TH_VELVET, 0) } }, { u, v => let w = mix(0.34, 0.17, power(sin(min(v / 0.62, 1.0) * PI * 0.5), 2.0)); v3(s * (0.34 - w * u), 1.47 - 1.45 * v, 0.035 + 0.022 * sin(u * TAU * 3.0)) })
+    }
+    k.at = b
+}
+
+fn Kit.th_luster(mut k: Kit) {
+    k.th_gilt()
+    k.turned(0.0, -0.03, 0.0, [v2(0.0, 0.0), v2(0.13, 0.0), v2(0.10, 0.03)], 14)
+    k.rod(v3(0.0, 0.0, 0.0), v3(0.0, -0.62, 0.0), 0.0145, 7)
+    k.turned(0.0, -0.66, 0.0, [v2(0.0, -0.05), v2(0.05, -0.02), v2(0.03, 0.05), v2(0.055, 0.12), v2(0.020, 0.20)], 10)
+    for q in [(-0.22f32, 0.16f32), (-0.52, 0.42)] {
+        k.sweep([v3(cos(f(i) / 32.0 * TAU) * q.1, q.0, sin(f(i) / 32.0 * TAU) * q.1) for i in 0..32], [v2(-0.014, -0.024), v2(-0.014, 0.024), v2(0.014, 0.024), v2(0.014, -0.024)], v3(0.0, 1.0, 0.0), true)
+    }
+    for i in 0..4 { let a = f(i) / 4.0 * TAU + 0.4; k.rod(v3(0.0, -0.54, 0.0), v3(cos(a) * 0.42, -0.52, sin(a) * 0.42), 0.0135, 5) }
+    for i in 0..10 {
+        let a = (f(i) + 0.5) / 10.0 * TAU
+        let c = cos(a)
+        let s = sin(a)
+        k.look = TH_MOONSHINE
+        k.dye = WHITE
+        for q in 0..6 { let u = (f(q) + 0.5) / 6.0; let r = mix(0.165, 0.415, u); k.ball(v3(c * r, -0.24 - 0.27 * power(u, 0.55) - 0.02, s * r), v3(0.017, 0.021, 0.017), 6) }
+        for q in 0..5 { let u = (f(q) + 0.5) / 5.0; let r = mix(0.40, 0.05, u); k.ball(v3(c * r, -0.56 - 0.24 * sin(u * PI * 0.5), s * r), v3(0.016, 0.020, 0.016), 6) }
+        k.th_gilt()
+        k.rod(v3(c * 0.42, -0.50, s * 0.42), v3(c * 0.44, -0.44, s * 0.44), 0.0145, 5)
+        k.look = LAMP_GLASS
+        k.dye = BUTTER
+        k.ball(v3(c * 0.44, -0.385, s * 0.44), v3(0.046, 0.055, 0.046), 10)
+    }
+    k.dye = 0
+    k.th_gilt()
+    k.ball(v3(0.0, -0.84, 0.0), v3(0.045, 0.055, 0.045), 10)
+}
+const TH_STALLS: [(f32, u64, f32); 9] = [(1.80, 0, -0.95), (2.40, 0, -1.15), (3.04, 0, -0.95), (3.66, 0, -0.80), (2.86, 1, -1.10), (3.58, 1, -1.00), (1.74, 2, -0.95), (2.20, 2, -1.00), (2.92, 2, -1.00)]
+const TH_BOXES: [(f32, f32, u64, f32); 6] = [(3.83, -0.50, 0, -0.98), (3.87, -1.40, 0, -1.25), (2.46, -3.02, 0, -0.72), (3.80, -0.55, 1, -0.75), (3.87, -1.42, 1, -1.20), (2.74, -2.94, 1, -0.70)]
+
+fn Kit.th_seats(mut k: Kit) {
+    for q in TH_BOXES { if q.0 > 3.0 { let b = k.put(shift(q.0, TH_TIER[q.2], q.1).then(turn_y(q.3))); k.th_fauteuil(); k.at = b } }
+    for q in TH_STALLS { let b = k.put(shift(q.0, TH_ROW_Y[q.1], TH_SEAT_Z[q.1]).then(turn_y(q.2))); k.th_fauteuil(); k.at = b }
+}
+
+fn Kit.th_fauteuil(mut k: Kit) {
+    k.th_gilt()
+    for sx in [1.0f32, -1.0] {
+        for sz in [0.145f32, -0.150] { k.tube([v3(0.175 * sx, 0.21, sz), v3(0.180 * sx, 0.0, sz * 1.08)], [0.020, 0.013], 6) }
+        k.tube(curve([v3(0.205 * sx, 0.46, -0.185), v3(0.222 * sx, 0.44, -0.02), v3(0.222 * sx, 0.41, 0.125), v3(0.205 * sx, 0.22, 0.145)], 4), [0.017], 6)
+    }
+    k.block(0.0, 0.195, 0.0, 0.41, 0.045, 0.36)
+    k.look = TH_VELVET
+    k.ball(v3(0.0, 0.250, 0.005), v3(0.190, 0.034, 0.170), 14)
+    let back: Vec<V2> = [v2(0.185, 0.24), v2(0.205, 0.60), v2(0.170, 0.72), v2(0.090, 0.785), v2(0.0, 0.800), v2(-0.090, 0.785), v2(-0.170, 0.72), v2(-0.205, 0.60), v2(-0.185, 0.24)]
+    k.prism(back, -0.215, -0.165)
+    k.th_gilt()
+    k.roll(back, -0.165, 0.018, false)
+    k.roll(back, -0.215, 0.018, false)
+}

@@ -1,0 +1,453 @@
+namespace town
+
+const FL_FOOT: f32 = 4.24
+const FL_BACK: f32 = -3.55
+
+fn fl_tiles(x: f32, s: f32) -> f32 {
+    let flare = max(x - 2.75, 0.0) / 1.55
+    let wave = if s > 0.0 { 0.045 * sin(x * 1.9 + 0.4) } else { 0.050 * sin(x * 1.6 + 2.2) }
+    FL_PEAK + 0.38 - FL_STEEP * x + 0.40 * flare * flare + wave * sat(x * 1.4)
+}
+
+fn fl_tiles_at(x: f32, s: f32, z: f32) -> f32 {
+    let g = sat(-z / 3.55)
+    fl_tiles(x, s) - (0.09 * sin(g * PI) + 0.19 * g * g) * (1.0 - 0.72 * x / FL_FOOT)
+}
+
+fn fl_moss(u: f32, v: f32) -> u32 {
+    let q = noise2(u * 1.3, v * 1.1, 41) + 0.5 * noise2(u * 3.0, v * 2.5, 42)
+    if q > 0.34 { SAGE } else if q > -0.10 { MOSS } else if q > -0.46 { OLIVE } else { SAND }
+}
+fn Kit.fl_shingle(mut k: Kit) -> u32 { k.stuff(Look { lay: .Slate, w: 0.26, h: 0.23, pale: 0.98, bevel: 0.012, mixed: 0.12, motley: 0.35, wash: v3(0.74, 0.76, 0.52), pitch: 8.5, line: 0.85, ink: 7, most: 0.46 }) }
+
+fn fl_tulip(x: f32, y: f32, h: f32, turn: f32) -> Vec<V2> {
+    let half: Vec<V2> = [v2(0.0, -0.50), v2(0.20, -0.42), v2(0.34, -0.20), v2(0.37, 0.08), v2(0.33, 0.46), v2(0.16, 0.16)]
+    let raw: Vec<V2> = []
+    for p in half { raw.push(p) }
+    raw.push(v2(0.0, 0.50))
+    for i in 1..half.len() { let p = half[half.len() - i]; raw.push(v2(-p.x, p.y)) }
+    [v2(x + h * (p.x * cos(turn) - p.y * sin(turn)), y + h * (p.x * sin(turn) + p.y * cos(turn))) for p in raw]
+}
+
+fn Kit.fl_verge(mut k: Kit, s: f32, z: f32, paint: u32, cap: u32) {
+    let look = k.look
+    let dye = k.dye
+    let n: u64 = 11
+    let top: Vec<V2> = []
+    let low: Vec<V2> = []
+    let holes: Vec<Vec<V2>> = []
+    for i in 0..31 { let x = mix(FL_FOOT - 0.02, 0.0, f(i) / 30.0); top.push(v2(s * x, fl_tiles(x, s) - 0.085)) }
+    for i in 0..n {
+        for q in 0..8 {
+            let u = f(q) / 8.0
+            let x = mix(0.0, FL_FOOT - 0.02, (f(i) + u) / f(n))
+            low.push(v2(s * x, fl_tiles(x, s) - 0.36 - 0.115 * power(sin(u * PI), 0.75)))
+        }
+        let x = mix(0.0, FL_FOOT - 0.02, (f(i) + 0.5) / f(n))
+        if i > 0 { let e = fl_tulip(s * x, fl_tiles(x, s) - 0.315, 0.155, s * 0.10); holes.push(e) }
+    }
+    low.push(v2(s * (FL_FOOT - 0.02), fl_tiles(FL_FOOT, s) - 0.36))
+    let ring: Vec<V2> = []
+    for p in top { ring.push(p) }
+    for p in low { ring.push(p) }
+    if s < 0.0 { ring.reverse() }
+    k.look = PAINTED
+    k.dye = paint
+    k.plate(ring, holes, z, z + 0.045)
+    k.dye = cap
+    for q in [(0.110f32, 0.026f32, 0.075f32), (0.165, 0.014, 0.062)] {
+        let e: Vec<V2> = []
+        for i in 0..31 { let x = mix(FL_FOOT + 0.02, 0.0, f(i) / 30.0); e.push(v2(s * x, fl_tiles(x, s) - q.0 + q.1)) }
+        for i in 0..31 { let x = mix(0.0, FL_FOOT + 0.02, f(i) / 30.0); e.push(v2(s * x, fl_tiles(x, s) - q.0 - q.1)) }
+        if s < 0.0 { e.reverse() }
+        k.prism(e, z - 0.01, z + q.2)
+    }
+    let c = v2(s * (FL_FOOT - 0.12), fl_tiles(FL_FOOT - 0.12, s) - 0.30)
+    k.dye = paint
+    k.prism(ring2(c.x, c.y, 0.150, 24), z - 0.01, z + 0.065)
+    k.dye = cap
+    k.sweep([v3(q.x, q.y, z + 0.065) for q in ring2(c.x, c.y, 0.128, 24)], [v2(-0.014, 0.0), v2(-0.008, 0.012), v2(0.008, 0.012), v2(0.014, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.bloom(v3(c.x, c.y, z + 0.075), v3(0.0, 0.0, 1.0), 0.17, ROSE, YELLOW, 5)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_stack(mut k: Kit, tall: f32) {
+    let look = k.look
+    let dye = k.dye
+    let stones = k.stuff(Look { lay: .Cobble, w: 0.24, h: 0.17, pale: 0.98, bevel: 0.02, mixed: 0.16, motley: 0.7, rough: 0.08, wash: v3(0.80, 0.71, 0.65), pitch: 8.5, ink: 7, most: 0.55 })
+    let back = k.at
+    k.look = stones
+    k.dye = 0
+    let lean: Vec<f32> = [-0.050, 0.034, 0.066]
+    let h = tall / 3.0
+    for i in 0..3 {
+        let w = [0.62f32, 0.55, 0.50][i]
+        let b = k.put(turn_z(lean[i]))
+        if i == 0 { k.prism([v2(-w * 0.5, -0.02), v2(w * 0.5, w * FL_STEEP - 0.02), v2(w * 0.5, h + 0.01), v2(-w * 0.5, h + 0.01)], -w * 0.525, w * 0.525) } else { k.block(0.0, -0.02, 0.0, w, h + 0.03, w * 1.05) }
+        k.at = b.then(turn_z(lean[i])).then(shift(0.0, h, 0.0))
+    }
+    k.look = CARVED
+    k.block(0.0, -0.03, 0.0, 0.64, 0.085, 0.66)
+    k.block(0.0, 0.055, 0.0, 0.52, 0.055, 0.54)
+    k.look = PLASTER
+    k.dye = TERRACOTTA
+    k.turned(0.0, 0.10, 0.0, [v2(0.155, 0.0), v2(0.120, 0.22), v2(0.150, 0.25), v2(0.150, 0.32), v2(0.118, 0.32), v2(0.110, 0.24), v2(0.0, 0.22)], 16)
+    k.smoke(0.0, 0.44, 0.0, 0.62, 9)
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_dormer(mut k: Kit, w: f32, h: f32, deep: f32, tile: u32, inner: f32, outer: f32) {
+    let look = k.look
+    let dye = k.dye
+    let a = w * 0.5
+    let rise = a * 1.10
+    k.look = k.stuff(Look { pale: 1.0, rough: 0.08, wash: v3(0.98, 0.93, 0.83), lined: false, ink: 7, most: 0.42 })
+    k.dye = 0
+    let c = h + 0.03
+    k.plate([v2(-a, inner), v2(a, outer), v2(a, h), v2(0.0, h + rise), v2(-a, h)], [ring2(0.0, c, 0.205, 28)], -0.10, 0.0)
+    k.box(-a, inner, -deep, -a + 0.05, h, -0.10)
+    k.box(a - 0.05, outer, -deep, a, h, -0.10)
+    k.look = BEAMS
+    k.dye = SAGE
+    for m in [-1.0f32, 1.0] {
+        k.box(m * a - 0.050, if m < 0.0 { inner } else { outer }, -0.06, m * a + 0.050, h + 0.02, 0.035)
+        let r: Vec<V2> = [v2(0.0, h + rise + 0.015), v2(0.0, h + rise - 0.115), v2(m * (a - 0.02), h - 0.055), v2(m * (a + 0.13), h - 0.115), v2(m * (a + 0.13), h - 0.012)]
+        if m < 0.0 { k.prism(r, 0.0, 0.050) } else { r.reverse(); k.prism(r, 0.0, 0.050) }
+    }
+    k.look = PAINTED
+    k.dye = WHITE
+    k.sweep([v3(q.x, q.y, 0.0) for q in ring2(0.0, c, 0.200, 30)], [v2(-0.050, 0.0), v2(-0.050, 0.020), v2(-0.020, 0.034), v2(0.006, 0.022), v2(0.012, -0.09)], v3(0.0, 0.0, 1.0), true)
+    k.box(-0.011, c - 0.20, -0.07, 0.011, c + 0.20, -0.045)
+    k.box(-0.20, c - 0.011, -0.07, 0.20, c + 0.011, -0.045)
+    k.look = AIR
+    k.dye = MORNING
+    k.flat([v3(q.x, q.y, -0.085) for q in ring2(0.0, c, 0.215, 24)])
+    k.look = FABRIC
+    k.dye = WHITE
+    for m in [-1.0f32, 1.0] { let e = [v3(m * 0.205, c - 0.14, -0.080), v3(m * 0.205, c + 0.20, -0.080), v3(m * 0.030, c + 0.215, -0.080), v3(m * 0.085, c + 0.08, -0.080), v3(m * 0.150, c - 0.06, -0.080)]; k.flat(e); k.flat([e[4], e[3], e[2], e[1], e[0]]) }
+    k.flower_box(-0.33, 0.33, c - 0.27, 0.0, SAGE, [CORAL, WHITE, CORAL], false)
+    for m in [-1.0f32, 1.0] {
+        k.skin(8, 10, { u, v => (tile, fl_moss(u * 2.0 + m * 5.0 + 3.0, v * 2.5 + 1.0)) }, { u, v => v2(u * deep, v * 1.05) }, { u, v =>
+            let g = if m > 0.0 { u } else { 1.0 - u }
+            let x = mix(a + 0.20, 0.0, v)
+            v3(m * x, h + rise * (1.0 - x / a) + 0.075 + 0.10 * power(x / (a + 0.20), 3.0), mix(0.16, -deep, g))
+        })
+        let e: Vec<V2> = []
+        for i in 0..9 { let x = mix(a + 0.20, 0.0, f(i) / 8.0); e.push(v2(m * x, h + rise * (1.0 - x / a) + 0.072 + 0.10 * power(x / (a + 0.20), 3.0))) }
+        for i in 0..9 { let x = mix(0.0, a + 0.20, f(i) / 8.0); e.push(v2(m * x, h + rise * (1.0 - x / a) + 0.010 + 0.10 * power(x / (a + 0.20), 3.0))) }
+        if m < 0.0 { e.reverse() }
+        k.look = tile
+        k.dye = OLIVE
+        k.prism(e, 0.04, 0.155)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_bee_vane(mut k: Kit, tall: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = IRON
+    k.dye = 0
+    k.rod(v3(0.0, -0.10, 0.0), v3(0.0, tall, 0.0), 0.014, 7)
+    k.ball(v3(0.0, 0.05, 0.0), v3(0.048, 0.040, 0.048), 12)
+    k.ball(v3(0.0, tall * 0.62, 0.0), v3(0.026, 0.026, 0.026), 10)
+    for m in [-1.0f32, 1.0] { k.rod(v3(0.0, tall * 0.62, 0.0), v3(m * 0.24, tall * 0.62, 0.0), 0.009, 6) }
+    k.look = GOLD
+    for m in [-1.0f32, 1.0] { let e = fl_blade(v2(m * 0.215, tall * 0.62), v2(m * 0.345, tall * 0.62), 0.036); k.prism(e, -0.006, 0.006) }
+    let b = k.put(shift(0.0, tall + 0.085, 0.0).then(turn_z(0.10)))
+    k.carve(v3(-0.22, -0.13, -0.07), v3(0.24, 0.14, 0.07), 0.012, { p => blend(blend(egg(p, v3(-0.060, 0.0, 0.0), v3(0.125, 0.074, 0.055)), egg(p, v3(0.080, 0.014, 0.0), v3(0.062, 0.062, 0.052)), 0.015), egg(p, v3(0.158, 0.010, 0.0), v3(0.042, 0.042, 0.038)), 0.012) })
+    for i in 0..3 { let x = -0.125 + 0.052 * f(i); let r = [0.056f32, 0.068, 0.070][i]; k.touch([v3(x + 0.012 * cos(f(q) / 8.0 * PI - PI * 0.5), r * sin(f(q) / 8.0 * PI - PI * 0.5), 0.062) for q in 0..9], 3.2, 7, 2, 1.0) }
+    k.prism(fl_blade(v2(0.060, 0.055), v2(-0.090, 0.210), 0.066), -0.004, 0.006)
+    k.prism(fl_blade(v2(0.030, 0.055), v2(-0.165, 0.115), 0.044), 0.008, 0.016)
+    for m in [0.0f32, 1.0] { k.tube([v3(0.180, 0.040, 0.012 * m), v3(0.205 + 0.018 * m, 0.082, 0.012 * m), v3(0.240 + 0.020 * m, 0.098, 0.012 * m)], [0.006], 5) }
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_roof(mut k: Kit) {
+    let front: f32 = 0.27
+    let under = k.stuff(Look { lay: .Plank, w: 3.4, h: 0.30, bevel: 0.008, pale: 1.0, rough: 0.05, mixed: 0.08, wash: v3(0.74, 0.66, 0.86), pitch: 9.0, line: 0.7, ink: 12, most: 0.30 })
+    let tile = k.fl_shingle()
+    for s in [-1.0f32, 1.0] {
+        for q in [(0.115f32, FL_BACK, -0.30f32), (0.255, -0.30, front - 0.03)] {
+            let line: Vec<V2> = [v2(0.0, FL_PEAK)]
+            for i in 0..9 { let x = mix(0.4, FL_HALF, f(i) / 8.0); line.push(v2(s * x, FL_PEAK - FL_STEEP * x)) }
+            for i in 1..6 { let x = mix(FL_HALF, FL_FOOT - 0.06, f(i) / 5.0); line.push(v2(s * x, mix(FL_PEAK - FL_STEEP * x, fl_tiles(x, s) - 0.27, power(f(i) / 5.0, 0.7)))) }
+            for i in 0..20 { let x = mix(FL_FOOT - 0.06, 0.0, f(i) / 19.0); line.push(v2(s * x, fl_tiles(x, s) - 0.38 + q.0)) }
+            k.look = under
+            k.dye = 0
+            k.prism(line, q.1, q.2)
+        }
+        k.skin(26, 34, { u, v => (tile, fl_moss(u * 4.0 + s * 9.0, v * 5.0)) }, { u, v => v2(u * 3.9, v * 6.0) }, { u, v =>
+            let g = if s > 0.0 { u } else { 1.0 - u }
+            let x = mix(FL_FOOT + 0.05, 0.0, v)
+            let z = mix(front + 0.07, FL_BACK - 0.05, g)
+            v3(s * x, fl_tiles_at(x, s, z) + 0.018 * noise2(x * 3.0, z * 3.0, 43), z)
+        })
+        let e: Vec<V2> = []
+        for i in 0..31 { let x = mix(FL_FOOT + 0.05, 0.0, f(i) / 30.0); e.push(v2(s * x, fl_tiles(x, s) - 0.012)) }
+        for i in 0..31 { let x = mix(0.0, FL_FOOT + 0.05, f(i) / 30.0); e.push(v2(s * x, fl_tiles(x, s) - 0.070)) }
+        if s < 0.0 { e.reverse() }
+        k.look = tile
+        k.dye = MOSS
+        k.prism(e, front - 0.06, front + 0.065)
+        k.fl_verge(s, front - 0.03, CREAM, SAGE)
+    }
+    k.dye = 0
+    k.look = POSTS
+    k.dye = SAGE
+    for s in [-1.0f32, 1.0] {
+        let r: Vec<V2> = [v2(0.0, FL_PEAK + 0.03), v2(0.0, FL_PEAK - 0.25), v2(s * (FL_HALF - 0.25 / FL_STEEP), FL_EAVE), v2(s * (FL_HALF - 0.16), FL_BED - 0.01), v2(s * (FL_HALF + 0.20), FL_BED - 0.01), v2(s * (FL_HALF + 0.20), FL_EAVE - 0.05), v2(s * FL_HALF, FL_EAVE + 0.03)]
+        k.prism(r, 0.0, 0.11)
+    }
+    k.box(-0.085, FL_PEAK - 0.60, 0.0, 0.085, FL_PEAK - 0.05, 0.14)
+    k.look = BEAMS
+    k.taper(0.0, FL_PEAK - 0.72, 0.07, 0.05, 0.05, 0.17, 0.17, 0.12)
+    k.ball(v3(0.0, FL_PEAK - 0.75, 0.07), v3(0.048, 0.052, 0.048), 10)
+    let y = FL_PEAK - 0.02
+    k.look = PAINTED
+    k.dye = CREAM
+    k.prism(ring2(0.0, y, 0.235, 32), front - 0.02, front + 0.075)
+    k.dye = SAGE
+    k.sweep([v3(q.x, q.y, front + 0.075) for q in ring2(0.0, y, 0.205, 32)], [v2(-0.018, 0.0), v2(-0.010, 0.016), v2(0.010, 0.016), v2(0.018, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.bloom(v3(0.0, y, front + 0.090), v3(0.0, 0.0, 1.0), 0.34, ROSE, YELLOW, 10)
+    k.look = LEAF
+    k.dye = GREEN
+    k.look = tile
+    for i in 0..11 { let z0 = front + 0.09 - 0.35 * f(i); let z1 = z0 - 0.38; k.dye = [CLAY, MOSS, CLAY, OLIVE][i % 4]; k.rod(v3(0.0, fl_tiles_at(0.0, 1.0, z0) + 0.000, z0), v3(0.0, fl_tiles_at(0.0, 1.0, z1) + 0.014, z1), 0.082, 10) }
+    let v = k.put(shift(0.0, fl_tiles(0.0, 1.0) + 0.07, 0.10)); k.fl_bee_vane(0.50); k.at = v
+    let c = k.put(shift(-2.28, fl_tiles_at(2.59, -1.0, -1.40) - 0.13, -1.40)); k.fl_stack(1.70); k.at = c
+    let d = k.put(shift(2.42, 11.02, -0.42).then(turn_z(-0.035))); k.fl_dormer(0.98, 0.50, 1.25, tile, fl_tiles_at(1.90, 1.0, -1.0) - 11.17, fl_tiles_at(2.93, 1.0, -1.0) - 11.17); k.at = d
+    let d2 = dice(57)
+    for q in [(-1.30f32, -2.50f32, 1.0f32, 2u64), (-3.42, -0.70, 1.15, 3), (-3.62, -2.60, 0.9, 1), (-0.74, -0.90, 0.8, 0), (1.12, -0.70, 1.0, 2), (3.70, -1.10, 1.1, 3), (1.30, -2.60, 0.9, 1)] {
+        let s: f32 = if q.0 < 0.0 { -1.0 } else { 1.0 }
+        let y = fl_tiles_at(abs(q.0), s, q.1) + 0.01
+        k.look = LEAF
+        for i in 0..7 {
+            k.dye = [GREEN, SAGE, MOSS][i % 3]
+            let o = v3((f(i) - 3.0) * 0.24 + d2.sway(0.10), 1.0, d2.sway(0.25)).norm()
+            let n = v3(0.0, 0.0, 1.0)
+            k.leaf(v3(q.0 + (f(i) - 3.0) * 0.022, y - abs(f(i) - 3.0) * 0.012, q.1), o, n.go(o, -n.dot(o)).norm(), q.2 * d2.span(0.15, 0.27), 0.038)
+        }
+        for i in 0..q.3 { let x = q.0 + (f(i) - 0.5 * f(q.3 - 1)) * 0.115; k.mark([v3(x * 0.6 + q.0 * 0.4, y, q.1 + 0.02), v3(x, y + 0.17 + 0.05 * sin(f(i) * 2.0), q.1 + 0.04)], 1.5, 6); k.bloom(v3(x, y + 0.19 + 0.05 * sin(f(i) * 2.0), q.1 + 0.05), v3(d2.sway(0.3), 0.35, 1.0).norm(), 0.115, WHITE, YELLOW, 8) }
+    }
+    k.dye = 0
+}
+
+fn Kit.fl_rose_stem(mut k: Kit, path: [V3], r: f32, step_: f32, every: u64, one: u32, two: u32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    let line = curve(path, 10)
+    k.look = BARK
+    k.dye = 0
+    let n = line.len()
+    k.tube(line, [mix(r, r * 0.35, f(i) / f(n - 1)) for i in 0..n], 6)
+    let gone: f32 = 0.0
+    let i: u64 = 0
+    for q in 1..n {
+        let t = f(q) / f(n)
+        gone += line[q].sub(line[q - 1]).len()
+        if gone < step_ * (0.85 + 0.65 * t) { continue }
+        gone = 0.0
+        i += 1
+        k.look = LEAF
+        let each: u64 = if d.roll() < 0.5 { 3 } else { 2 }
+        for m in 0..each {
+            let side: f32 = if (i + m) % 2 == 0 { 1.0 } else { -1.0 }
+            let a = d.span(-0.75, 0.80)
+            let o = v3(side * cos(a), sin(a) - 0.12, d.span(0.15, 0.55)).norm()
+            let g = v3(0.25 * side, d.span(0.1, 0.5), 1.0)
+            let l = d.span(0.13, 0.24) * (1.10 - 0.3 * t)
+            k.dye = [GREEN, SAGE, DEEP_GREEN, GREEN, MOSS, SAGE][(d.roll() * 6.0).to_u64() % 6]
+            k.leaf(line[q].add(v3(d.sway(0.03), d.sway(0.05), r + 0.005)), o, g.go(o, -g.dot(o)).norm(), l, l * d.span(0.50, 0.62))
+        }
+        if i % every == 0 {
+            let c = if d.roll() < 0.66 { one } else { two }
+            let some = 1 + (d.roll() * 2.7).to_u64()
+            let a0 = d.roll() * TAU
+            for m in 0..some {
+                let a = a0 + f(m) / f(some) * TAU
+                let far: f32 = if some == 1 { 0.02 } else { 0.090 }
+                let size = d.span(0.155, 0.205) * if m == 0 { 1.12 } else { 0.92 }
+                k.bloom(line[q].add(v3(cos(a) * far + d.sway(0.05), sin(a) * far * 0.9, 0.125 + 0.018 * f(m))), v3(cos(a) * 0.40, sin(a) * 0.35 + 0.15, 1.0).norm(), size, c, if c == one { CORAL } else { AMBER }, 10)
+            }
+        }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_frond(mut k: Kit, p: V3, e: V3, long: f32, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    let line: Vec<V3> = [p.add(v3(e.x * long * t, e.y * long * t - 0.30 * long * t * t, 0.03 * t)) for t in [f(i) / 4.0 for i in 0..5]]
+    k.mark(line, 1.2, 6)
+    k.look = LEAF
+    k.dye = color
+    for i in 1..5 {
+        let way = line[i].sub(line[i - 1]).norm()
+        let n = v3(0.0, 0.25, 1.0)
+        if i == 4 { k.leaf(line[i], way, n.go(way, -n.dot(way)).norm(), long * 0.44, long * 0.16); continue }
+        for m in [-1.0f32, 1.0] { let o = v3(-way.y * m, way.x * m, 0.15).go(way, 0.55).norm(); k.leaf(line[i], o, n.go(o, -n.dot(o)).norm(), long * (0.44 - 0.03 * f(i)), long * 0.155) }
+    }
+    k.look = look
+    k.dye = dye
+}
+fn fl_trunk(y: f32) -> f32 { let t = sat(y / 8.98); 4.045 + 0.055 * sin(t * 11.0 + 0.6) + 0.13 * power(1.0 - t, 7.0) }
+
+fn Kit.fl_wisteria(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(31)
+    k.look = BARK
+    k.dye = 0
+    let one: Vec<V3> = []
+    let two: Vec<V3> = []
+    let thick: Vec<f32> = []
+    let slim: Vec<f32> = []
+    for i in 0..61 {
+        let t = f(i) / 60.0
+        let y = 8.98 * t
+        let mid = fl_trunk(y)
+        let r = mix(0.062, 0.030, t)
+        let a = t * 21.0
+        one.push(v3(mid + r * cos(a), y, 0.03 + r * sin(a)))
+        thick.push(mix(0.068, 0.022, power(t, 0.55)))
+        if i < 39 {
+            two.push(v3(mid - r * cos(a), y, 0.03 - r * sin(a)))
+            slim.push(mix(0.052, 0.005, power(f(i) / 38.0, 0.90)))
+        }
+    }
+    k.tube(one, thick, 8)
+    k.tube(two, slim, 7)
+    k.look = EARTH
+    k.turned(4.18, 0.0, 0.12, [v2(0.0, 0.0), v2(0.21, 0.0), v2(0.17, 0.035), v2(0.0, 0.055)], 16)
+    k.look = k.fl_calm(v3(0.88, 0.84, 0.78))
+    for i in 0..9 { let a = f(i) / 9.0 * TAU + 0.2; k.ball(v3(4.18 + 0.215 * cos(a), 0.022, 0.12 + 0.205 * sin(a)), v3(0.062, 0.046, 0.052), 10) }
+    let greens = [SAGE, GREEN, MOSS, GREEN]
+    let tip = two[two.len() - 1]
+    k.fl_frond(tip, v3(-0.30, 0.90, 0.25).norm(), 0.20, GREEN)
+    k.fl_frond(tip, v3(0.55, 0.75, 0.25).norm(), 0.17, SAGE)
+    for q in [(1.30f32, 1u64), (2.05, 2), (3.55, 3), (4.55, 2), (5.60, 5), (6.60, 3), (7.55, 3), (8.30, 5)] { for i in 0..q.1 {
+        let side: f32 = if (i + q.1) % 2 == 0 { 1.0 } else { -1.0 }
+        let e = v3(side * d.span(0.7, 1.0), d.span(-0.25, 0.65), 0.2).norm()
+        k.fl_frond(v3(fl_trunk(q.0 + 0.10 * f(i)) + 0.02 * side, q.0 + 0.10 * f(i), 0.10), e, d.span(0.21, 0.30), greens[(i + q.1) % 4])
+    } }
+    for i in 0..11 {
+        let x = mix(3.30, 4.24, f(i) / 10.0)
+        let e = v3(d.span(-0.7, 0.9), d.span(-0.35, 0.60), 0.3).norm()
+        k.fl_frond(v3(x, 8.97 + 0.05 * sin(f(i) * 2.0), 0.21 + 0.02 * f(i % 3)), e, d.span(0.20, 0.28), greens[i % 4])
+    }
+    k.dye = 0
+    for q in [(4.28f32, 8.86f32, 0.66f32), (4.05, 8.82, 0.92), (3.82, 8.90, 0.60), (3.58, 8.93, 0.42), (3.36, 8.95, 0.28), (4.22, 5.66, 0.54), (4.02, 5.60, 0.38), (4.16, 3.66, 0.30)] { k.wisteria(v3(q.0, q.1, if q.1 > 8.0 { 0.30 } else { 0.17 }), q.2, 0.088) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_barrow(mut k: Kit, paint: u32, wheel: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = paint
+    k.box(-0.60, 0.30, -0.26, 0.60, 0.345, 0.26)
+    for z in [-0.26f32, 0.235] { k.box(-0.62, 0.345, z, 0.62, 0.465, z + 0.025) }
+    for x in [-0.62f32, 0.595] { k.box(x, 0.345, -0.24, x + 0.025, 0.465, 0.24) }
+    k.dye = WHITE
+    k.box(-0.635, 0.455, 0.232, 0.635, 0.482, 0.270)
+    for i in 0..5 { k.prism(ring2(-0.46 + 0.23 * f(i), 0.400, 0.026, 10), 0.258, 0.266) }
+    k.wood(HONEY)
+    for z in [-0.20f32, 0.20] { k.tube(curve([v3(-0.50, 0.315, z), v3(-0.80, 0.33, z), v3(-1.02, 0.42, z), v3(-1.14, 0.44, z)], 5), [0.022, 0.020, 0.018], 7) }
+    k.rod(v3(-0.70, 0.32, -0.17), v3(-0.76, 0.0, -0.17), 0.018, 6)
+    k.rod(v3(-0.70, 0.32, 0.17), v3(-0.76, 0.0, 0.17), 0.018, 6)
+    k.rod(v3(0.18, 0.26, -0.30), v3(0.18, 0.26, 0.34), 0.020, 8)
+    let w = k.put(shift(0.18, 0.26, 0.325))
+    k.look = PAINTED
+    k.dye = wheel
+    k.sweep([v3(q.x, q.y, 0.0) for q in ring2(0.0, 0.0, 0.232, 32)], [v2(-0.026, -0.020), v2(-0.026, 0.020), v2(0.020, 0.020), v2(0.020, -0.020)], v3(0.0, 0.0, 1.0), true)
+    for i in 0..10 { let a = f(i) / 10.0 * TAU + 0.15; k.rod(v3(cos(a) * 0.04, sin(a) * 0.04, 0.0), v3(cos(a) * 0.222, sin(a) * 0.222, 0.0), 0.011, 6) }
+    k.prism(ring2(0.0, 0.0, 0.052, 16), -0.02, 0.040)
+    k.look = GOLD
+    k.dye = 0
+    k.prism(ring2(0.0, 0.0, 0.022, 12), 0.040, 0.050)
+    k.at = w
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.fl_pavement(mut k: Kit) {
+    k.stoop(-2.62, 1.06, FL_SHOP, 3, 0.135)
+    k.potted(-3.42, 0.0, 0.34, 0.40, 0, TERRACOTTA, LILAC)
+    k.potted(-1.82, 0.0, 0.34, 0.36, 0, TERRACOTTA, WHITE)
+    k.fl_full(-1.26, 0.0, 0.46, 1.15, 0, CORAL, SKYBLUE, 201)
+    k.fl_full(-0.84, 0.0, 0.62, 1.05, 1, WHITE, CREAM, 202)
+    k.fl_full(-0.42, 0.0, 0.42, 1.15, 3, WISTERIA, SKYBLUE, 203)
+    k.fl_round_door(0.52, 0.185, 0.055, 0.135, TEAL)
+    k.look = k.fl_calm(v3(0.84, 0.66, 0.42))
+    k.dye = 0
+    k.box(0.36, 0.0, 0.10, 0.68, 0.014, 0.28)
+    let l = k.put(shift(0.80, 0.36, 0.12)); k.lantern(0.40, 0.5); k.at = l
+    k.fl_carrots(0.27, 0.33, 0.085, 0.42, 3, 77)
+    let c = k.put(shift(2.36, 0.0, 0.50).then(turn_y(-0.06)))
+    k.fl_barrow(SKYBLUE, CREAM)
+    let kinds: Vec<(f32, f32, u64, u32, f32)> = [(-0.42, -0.08, 4, ROSE, 0.86), (-0.14, 0.05, 1, WHITE, 0.80), (0.14, -0.06, 0, YELLOW, 0.86), (0.42, 0.04, 6, CORAL, 0.84)]
+    for i in 0..kinds.len() { let q = kinds[i]; k.fl_bunch(q.0, 0.345, q.1, q.4, q.2, q.3, 230 + i.to_u32()) }
+    k.at = c
+    k.look = CASK
+    k.dye = CREAM
+    k.turned(-4.10, 0.0, 0.34, [v2(0.0, 0.0), v2(0.180, 0.0), v2(0.215, 0.26), v2(0.225, 0.27), v2(0.225, 0.30), v2(0.195, 0.30), v2(0.190, 0.26), v2(0.0, 0.26)], 20)
+    k.dye = 0
+}
+
+fn Kit.fl_front(mut k: Kit) {
+    k.look = STONE
+    k.dye = 0
+    k.box(-3.92, 0.0, -0.30, 3.92, FL_SHOP - 0.06, 0.05)
+    k.look = CARVED
+    k.box(-3.96, FL_SHOP - 0.07, -0.30, 3.96, FL_SHOP - 0.015, 0.0)
+    k.box(-3.96, FL_SHOP - 0.07, 0.0, 3.96, FL_SHOP + 0.004, 0.11)
+    let floors: Vec<(f32, f32, u32, f32, f32)> = [(FL_SHOP, FL_SHOP_TOP + 0.04, ROSE, 0.010, 0.006), (FL_HERBS - 0.02, FL_HERBS_TOP + 0.04, VIOLET, -0.013, -0.008), (FL_LOOM - 0.02, FL_LOOM_TOP + 0.04, MUSTARD, 0.009, 0.014)]
+    for q in floors { for s in [-1.0f32, 1.0] {
+        let b = k.put(shift(s * 3.72, q.0, 0.0).then(turn_z(if s < 0.0 { q.3 } else { q.4 })))
+        k.oak_post(0.0, 0.0, q.1 - q.0, 0.24, SAGE, q.2)
+        k.at = b
+    } }
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(-3.84, FL_SHOP_TOP, -0.24, 3.84, FL_HERBS - 0.02, -0.01)
+    k.box(-3.84, FL_HERBS_TOP, -0.24, 3.84, FL_LOOM - 0.02, -0.01)
+    k.box(-3.84, FL_LOOM_TOP, -0.24, 3.84, FL_BED - 0.02, -0.01)
+    k.dye = 0
+    k.oak_beam(-3.92, 3.92, FL_SHOP_TOP - 0.02, FL_HERBS, SAGE, 1, ROSE, WHITE)
+    k.oak_beam(-3.92, 3.92, FL_HERBS_TOP - 0.02, FL_LOOM, SAGE, 2, AMBER, CREAM)
+    k.oak_beam(-3.92, 3.92, FL_LOOM_TOP - 0.02, FL_BED, SAGE, 3, AMBER, CREAM)
+    k.oak_braces(-3.60, 3.60, FL_SHOP_TOP - 0.02, 0.52, 0.42, SAGE)
+    k.oak_braces(-3.60, 3.60, FL_HERBS_TOP - 0.02, 0.44, 0.36, SAGE)
+    k.oak_braces(-3.60, 3.60, FL_LOOM_TOP - 0.02, 0.44, 0.36, SAGE)
+    k.flower_box(-3.42, -2.42, 9.20, 0.15, CREAM, [WHITE, ROSE, WHITE, CORAL], true)
+    k.flower_box(2.36, 3.36, 3.36, 0.15, CREAM, [CORAL, WHITE, YELLOW], true)
+    k.flower_box(-3.40, -2.40, 6.27, 0.15, CREAM, [LILAC, WHITE, WISTERIA], true)
+    k.hanging_sign(3.84, 2.96, 0.10, 0.66, CREAM, 6)
+    k.look = IRON
+    k.rod(v3(-3.82, 8.44, 0.08), v3(-4.36, 8.44, 0.08), 0.015, 7)
+    k.tube(curve([v3(-3.84, 8.12, 0.08), v3(-3.98, 8.20, 0.08), v3(-4.12, 8.42, 0.08)], 6), [0.011], 6)
+    k.ball(v3(-4.38, 8.44, 0.08), v3(0.028, 0.028, 0.028), 9)
+    let h = k.put(shift(-4.26, 8.43, 0.09)); k.fl_basket(0.40, 0.20, ROSE, WHITE, 61); k.at = h
+    k.fl_rose_stem([v3(-4.14, 0.24, 0.34), v3(-4.02, 0.95, 0.26), v3(-4.18, 1.80, 0.20), v3(-3.98, 2.70, 0.20), v3(-4.16, 3.60, 0.20), v3(-3.98, 4.50, 0.20), v3(-4.10, 5.30, 0.18), v3(-4.00, 5.95, 0.18)], 0.030, 0.125, 2, ROSE, CREAM, 71)
+    k.fl_rose_stem([v3(-4.06, 0.24, 0.36), v3(-4.24, 0.80, 0.32), v3(-4.00, 1.50, 0.26), v3(-4.24, 2.35, 0.26), v3(-4.02, 3.15, 0.26), v3(-4.22, 3.95, 0.24)], 0.026, 0.135, 2, ROSE, CREAM, 72)
+    k.fl_wisteria()
+    k.fl_pavement()
+}
+
+fn Kit.fl_butterfly(mut k: Kit, t: f32) {
+    let g = t * TAU
+    let b = k.put(shift(3.10 + 0.34 * sin(g), 1.62 + 0.15 * sin(g * 2.0) + 0.07 * cos(g), 0.30).then(turn_z(-0.40 * cos(g))).then(turn_x(0.35)))
+    k.look = PETAL
+    k.fl_wings(0.16 + 1.05 * abs(sin(t * TAU * 3.0)), 2.1, ORANGE, YELLOW)
+    k.at = b
+}

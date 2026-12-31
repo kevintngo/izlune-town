@@ -1,0 +1,197 @@
+namespace town
+
+fn ph_coat(c: u32) -> [u32; 3] { let all: [[u32; 3]; 3] = [[SCARLET, YELLOW, COBALT], [YELLOW, SKYBLUE, COBALT], [SCARLET, EMERALD, ULTRAMARINE]]; all[c.to_u64()] }
+
+fn Kit.ph_parrot_head(mut k: Kit, c: u32, open: f32) {
+    let coat = ph_coat(c)
+    k.look = LARGE_PETAL
+    k.dye = coat[0]
+    k.ball(V3 {}, v3(0.058, 0.060, 0.062), 14)
+    if c == 1 { k.dye = SKYBLUE; k.ball(v3(0.0, 0.018, 0.004), v3(0.056, 0.052, 0.060), 14) }
+    k.look = WHITE_CHINA
+    k.dye = 0
+    for m in [1.0f32, -1.0] { k.ball(v3(0.032 * m, 0.000, 0.026), v3(0.031, 0.034, 0.034), 10) }
+    let bone = k.stuff(Look { pale: 1.0, rough: 0.0, wash: if c == 1 { v3(0.36, 0.34, 0.40) } else { v3(1.0, 0.760, 0.330) }, lined: false, ink: 7, edge: 7, line: 1.0, glow: 0.12 })
+    let dark = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.34, 0.31, 0.36), lined: false, ink: 7, edge: 7, line: 0.8, glow: 0.10 })
+    k.look = dark
+    k.soft_limb([v3(0.0, -0.022, 0.040), v3(0.0, -0.034 - 0.018 * open, 0.074), v3(0.0, -0.030 - 0.030 * open, 0.092)], [0.022, 0.018, 0.006], 3, 9)
+    k.look = bone
+    k.soft_limb([v3(0.0, 0.014, 0.044), v3(0.0, 0.018, 0.086), v3(0.0, -0.008, 0.112), v3(0.0, -0.044, 0.108)], [0.030, 0.029, 0.020, 0.005], 4, 11)
+    for m in [1.0f32, -1.0] {
+        k.touch([v3(0.060 * m, 0.012, 0.036), v3(0.060 * m, 0.006, 0.037)], 5.0, 25, 0, 1.0)
+        k.touch([v3(0.063 * m, 0.015, 0.038), v3(0.063 * m, 0.014, 0.038)], 1.9, 1, 0, 1.0)
+    }
+}
+
+fn Kit.ph_parrot(mut k: Kit, c: u32, lean: f32, nod: f32, aside: f32, open: f32, cock: f32) {
+    let look = k.look
+    let was = k.dye
+    let coat = ph_coat(c)
+    let back = k.put(turn_x(lean))
+    k.look = LARGE_PETAL
+    for i in 0..4 {
+        let s = f(i) - 1.5
+        k.dye = if i % 2 == 0 { coat[2] } else { coat[0] }
+        let a = 0.345 + cock
+        k.leaf(v3(0.012 * s, 0.045, -0.045), v3(0.045 * s, -cos(a), -sin(a)).norm(), v3(0.0, sin(a), -cos(a)), 0.37 - 0.035 * abs(s), 0.050)
+    }
+    k.dye = coat[0]
+    k.ball(v3(0.0, 0.140, 0.004), v3(0.068, 0.128, 0.074), 16)
+    for m in [1.0f32, -1.0] {
+        k.dye = coat[2]
+        for i in 0..4 { let u = f(i) / 3.0; k.leaf(v3((0.052 + 0.012 * u) * m, 0.170, 0.030 - 0.045 * u), v3((0.10 - 0.16 * u) * m, -cos(0.40 + 0.09 * u + cock * 0.6), -sin(0.40 + 0.09 * u + cock * 0.6)).norm(), v3(m, 0.12, 0.10), 0.250 - 0.020 * u, 0.066) }
+        k.dye = coat[1]
+        for i in 0..3 { let u = f(i) / 2.0; k.leaf(v3((0.064 + 0.006 * u) * m, 0.192, 0.034 - 0.040 * u), v3((0.12 - 0.14 * u) * m, -cos(0.38 + cock * 0.6), -sin(0.38 + cock * 0.6)).norm(), v3(m, 0.12, 0.10), 0.140, 0.060) }
+        k.dye = coat[0]
+        k.ball(v3(0.054 * m, 0.192, 0.012), v3(0.027, 0.056, 0.050), 11)
+    }
+    let h = k.put(shift(0.0, 0.284, 0.022).then(turn_x(-lean * 0.75)).then(turn_y(aside)).then(turn_x(nod)))
+    k.ph_parrot_head(c, open)
+    k.at = h
+    k.at = back
+    k.look = IRON
+    k.dye = 0
+    for m in [1.0f32, -1.0] { k.rod(v3(0.026 * m, 0.045, 0.004), v3(0.028 * m, 0.004, 0.014), 0.0135, 6) }
+    k.look = look
+    k.dye = was
+}
+
+fn Kit.ph_flier(mut k: Kit, c: u32, flap: f32) {
+    let look = k.look
+    let was = k.dye
+    let coat = ph_coat(c)
+    let back = k.put(turn_x(-0.10))
+    k.look = LARGE_PETAL
+    for i in 0..4 {
+        let s = f(i) - 1.5
+        k.dye = if i % 2 == 0 { coat[2] } else { coat[0] }
+        k.leaf(v3(0.012 * s, 0.004, -0.090), v3(0.070 * s, -0.10, -1.0).norm(), v3(0.0, 1.0, -0.1).norm(), 0.40 - 0.035 * abs(s), 0.054)
+    }
+    k.dye = coat[0]
+    k.ball(V3 {}, v3(0.062, 0.062, 0.130), 16)
+    for m in [1.0f32, -1.0] {
+        let d = v3(cos(flap) * m, sin(flap), 0.0)
+        let n = v3(-sin(flap) * m, cos(flap), 0.0)
+        for layer in 0..3 {
+            let count: u64 = if layer == 0 { 7 } else { 5 }
+            k.dye = coat[2 - layer]
+            for i in 0..count {
+                let u = f(i) / f(count - 1)
+                let a = mix(-0.16, 1.32, u)
+                let way = d.mul(cos(a)).add(v3(0.0, 0.0, -sin(a)))
+                let root = v3(0.040 * m, 0.030, 0.055 - 0.060 * u).go(d, 0.030).go(n, 0.006 * f(layer))
+                let long = [0.400f32, 0.245, 0.150][layer] * mix(1.0, 0.70, u)
+                k.leaf(root, way, square_to_rib(n, way), long, [0.090f32, 0.085, 0.075][layer])
+            }
+        }
+    }
+    let h = k.put(shift(0.0, 0.030, 0.140).then(turn_x(0.10)))
+    k.ph_parrot_head(c, 0.0)
+    k.at = h
+    k.at = back
+    k.look = look
+    k.dye = was
+}
+
+fn Kit.ph_roost(mut k: Kit, c: u32, t: f32) {
+    let turn: [f32; 3] = [-0.95, -0.85, 0.80]
+    let w = sin(t * TAU)
+    let preen = between_(t, 0.55, 0.95, 0.12)
+    let back = k.put(turn_y(turn[c.to_u64()]))
+    k.ph_parrot(c, 0.16, 0.10 * w + 0.45 * preen, 0.55 * w * (1.0 - preen) + 0.90 * preen, 0.0, 0.0)
+    k.at = back
+}
+
+fn Stage.ph_round(mut s: Stage, c: u32, way: [V3], fly: u64, sit: u64, from: u64) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for i in 0..sit { track.push(Beat { cel: plan(mut shots, Shot { who: 80 + c, part: 1, t: f(i / 5 % 6) / 6.0 }), at: way[0] }) }
+    for i in 1..fly {
+        let q = f(i) / f(fly)
+        let u = mix(q, q * q * (3.0 - 2.0 * q), 0.6)
+        let d = on_ring(way, u + 0.012).sub(on_ring(way, u - 0.012))
+        let dir = (std.f32.floor(std.f32.atan2(d.x, d.z) / TAU * 8.0 + 16.5)).to_u64() % 8
+        let flap: u64 = if i + 3 > fly { 0 } else { [0u64, 1, 2, 1][i % 4] }
+        track.push(Beat { cel: plan(mut shots, Shot { who: 100 + c * 32 + (dir * 4 + flap).to_u32(), part: 1 }), at: on_ring(way, u).add(v3(0.0, 0.05, 0.0)) })
+    }
+    let n = track.len()
+    s.actors.push(Actor { shots, track: [track[(i + from) % n] for i in 0..n], fixed: false, ppm: FINER, airy: true })
+}
+
+fn Kit.ph_on_wing(mut k: Kit, i: u64) {
+    let c = (i / 32).to_u32()
+    let back = k.put(turn_y(f(i % 32 / 4) / 8.0 * TAU).then(scale(0.92, 0.92, 0.92)))
+    k.ph_flier(c, [0.80f32, 0.12, -0.55, 0.12][i % 4])
+    k.at = back
+}
+
+fn Stage.ph_flutter(mut s: Stage, c: u32, path: [V3], beats: u64) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for i in 0..beats {
+        let u = f(i) / f(beats)
+        let d = on_ring(path, u + 0.02).sub(on_ring(path, u - 0.02))
+        let dir = (std.f32.floor(std.f32.atan2(d.x, d.z) / TAU * 4.0 + 8.0)).to_u64() % 4
+        let wing: u64 = if i / 8 % 3 == 2 { 2 } else { [0u64, 1, 2, 1][i / 2 % 4] }
+        track.push(Beat { cel: plan(mut shots, Shot { who: 200 + c * 16 + (dir * 4 + wing).to_u32(), part: 1 }), at: on_ring(path, u).add(v3(0.0, 0.03 * sin(f(i) * 0.9), 0.0)) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: FINER, airy: true })
+}
+
+fn Kit.ph_on_air(mut k: Kit, i: u64) {
+    let back = k.put(turn_y((f(i % 16 / 4) + 0.5) / 4.0 * TAU).then(turn_x(-0.35)))
+    k.ph_butterfly([0.30f32, 0.80, 1.35, 0.80][i % 4], 0.30)
+    k.at = back
+}
+
+fn Stage.ph_drip(mut s: Stage, from: V3, low: f32, rest: u64) {
+    let shots: Vec<Shot> = [Shot { who: 90, part: 1, t: f(i) / 6.0 } for i in 0..6]
+    let track: Vec<Beat> = []
+    for i in 0..18 { track.push(Beat { cel: if i < 9 { 0 } else { 1 }, at: from }) }
+    let i: u64 = 1
+    while true {
+        let y = from.y - 0.5 * 9.8 * f(i * i) / 144.0
+        if y < low { break }
+        track.push(Beat { cel: 2, at: v3(from.x, y, from.z) })
+        i += 1
+    }
+    for q in 0..4 { track.push(Beat { cel: 3 + (q / 2).to_u32(), at: v3(from.x, low, from.z) }) }
+    for q in 0..rest { track.push(Beat { cel: 5, at: from }) }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: FINER, airy: true, mote: true })
+}
+
+fn Kit.ph_drop(mut k: Kit, i: u64) {
+    if i == 0 { k.touch([v3(0.0, 0.0, 0.0), v3(0.0, -0.010, 0.0)], 3.4, 17, 0, 0.9); return }
+    if i == 1 || i == 2 {
+        let l: f32 = if i == 1 { 0.022 } else { 0.060 }
+        k.touch([v3(0.0, 0.0, 0.0), v3(0.0, -l, 0.0)], 5.4, 17, 2, 0.95)
+        k.touch([v3(0.0, -l * 0.4, 0.004), v3(0.0, -l * 0.8, 0.004)], 2.2, 1, 0, 1.0)
+        return
+    }
+    if i == 5 { k.touch([V3 {}, v3(0.004, 0.0, 0.0)], 0.6, 21, 0, 0.05); return }
+    let u: f32 = if i == 3 { 0.4 } else { 1.0 }
+    for j in 0..5 { let a = 0.4 + f(j) / 4.0 * (PI - 0.8); let q = v3(cos(a) * 0.075 * u, sin(a) * 0.070 * u, 0.0); k.touch([q, q.add(v3(cos(a) * 0.012, sin(a) * 0.012, 0.0))], 3.0, 17, 2, 0.9) }
+}
+const PH_RING: V3 = V3 { x: 2.50, y: 7.74, z: -0.95 }
+
+fn Kit.ph_swing_ring(mut k: Kit) {
+    let look = k.look
+    let p = PH_RING
+    k.look = GOLD
+    k.dye = 0
+    k.tube([v3(p.x + cos(f(i) / 24.0 * TAU) * 0.215, p.y + 0.195 + sin(f(i) / 24.0 * TAU) * 0.215, p.z) for i in 0..25], [0.017], 7)
+    k.touch([v3(p.x, p.y + 0.41, p.z), v3(p.x, 8.60, p.z)], 2.0, 7, 0, 0.9)
+    k.ball(v3(p.x, p.y + 0.425, p.z), v3(0.026, 0.030, 0.026), 8)
+    k.look = look
+}
+
+fn Stage.ph_wild(mut s: Stage) {
+    s.ph_round(1, [v3(3.120, 2.655, -2.690), v3(2.82, 2.95, -1.70), v3(2.62, 3.45, -0.55), v3(1.95, 3.85, 0.22), v3(1.15, 3.55, 0.26), v3(0.80, 2.90, 0.24), v3(1.35, 2.35, 0.24), v3(2.10, 2.45, 0.20), v3(2.68, 2.55, -0.60), v3(2.95, 2.50, -1.75)], 64, 120, 20)
+    let ring = PH_RING
+    s.ph_round(2, [ring, v3(2.20, 7.62, -0.35), v3(1.35, 7.30, 0.06), v3(0.35, 7.32, 0.12), v3(-0.30, 7.86, 0.12), v3(0.30, 8.55, 0.12), v3(1.40, 8.80, 0.06), v3(2.15, 8.36, -0.30)], 60, 150, 120)
+    s.ph_flutter(0, [v3(3.10, 3.10, -0.10), v3(3.60, 3.40, -0.20), v3(4.05, 3.05, -0.15), v3(3.80, 2.55, -0.05), v3(3.30, 2.40, -0.10), v3(3.00, 2.75, -0.05)], 150)
+    s.ph_flutter(1, [v3(-3.75, 2.70, -0.20), v3(-3.30, 3.05, -0.10), v3(-2.80, 2.75, 0.10), v3(-2.65, 2.20, 0.15), v3(-3.15, 1.95, 0.10), v3(-3.60, 2.20, -0.05)], 170)
+    s.part(30, ph_ring(0.435, PH_EDGE, PH_UP - 0.8), 12, 4, FINER)
+    s.part(31, ph_ring(0.735, PH_EDGE, PH_UP - 0.8), 12, 4, FINER)
+    s.ph_drip(v3(-4.655, 1.830, -0.280), PH_FLOOR + 0.02, 70)
+}

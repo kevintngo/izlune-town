@@ -1,0 +1,340 @@
+namespace town
+
+const UPSTAIRS: f32 = 3.64
+const UPSTAIRS_TOP: f32 = 6.30
+const LOFT: f32 = 6.62
+const LOFT_EAVE: f32 = 7.05
+const RIDGE: f32 = 11.25
+const DEN: f32 = 9.35
+const BAKE_ROOF: Rooftop = Rooftop { half: 4.4, eave: 7.05, peak: 11.25, tile: SHINGLE, dye: TERRACOTTA, inside: HONEY, wood: WALNUT, trim: CREAM, post: 0.04 }
+
+pub fn Kit.beadboard(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, pitch: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = paint
+    k.box(x0, y0, z, x1, y1, z + 0.018)
+    k.box(x0, y0, z, x1, y0 + 0.10, z + 0.032)
+    k.box(x0, y1 - 0.055, z, x1, y1 - 0.015, z + 0.034)
+    k.box(x0, y1 - 0.015, z, x1, y1 + 0.010, z + 0.056)
+    let n = ((x1 - x0) / pitch).to_u64()
+    for i in 1..n { let x = mix(x0, x1, f(i) / f(n)); k.faint_mark([v3(x, y0 + 0.105, z + 0.020), v3(x, y1 - 0.06, z + 0.020)], 1.5, 0, 0.62) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bake_kitchen(mut k: Kit) {
+    let base = k.put(shift(0.0, UPSTAIRS, 0.0))
+    let tall = UPSTAIRS_TOP - UPSTAIRS
+    let l: f32 = -4.4
+    let r: f32 = 0.22
+    let back = -3.4f32
+    k.look = WALL
+    k.dye = MINT
+    k.shell(l, r, 0.0, tall, 3.4, false)
+    let win = hole(-1.36, 1.02, 1.34, 1.24, .Round)
+    k.wall(l - 0.06, 0.0, r + 0.02, tall, back, 0.16, [win])
+    k.beadboard(-2.62, r, 0.0, 0.92, back, 0.095, CREAM)
+    k.side_wainscot(l, 1.0, 3.4, 0.0, 0.92, 7, CREAM)
+    k.side_wainscot(r, -1.0, 3.4, 0.0, 0.92, 7, CREAM)
+    k.look = k.tiling(.Hexes, 0.26, 0.26, TERRACOTTA, SALMON, CLAY, 0)
+    k.dye = 0
+    k.box(l - 0.06, -0.10, back - 0.1, r + 0.02, 0.0, 0.0)
+    k.ceiling(l, r, tall, 3.4, BOARDS, IVORY)
+    k.joists(l, r, tall, 3.4, 5, 0.12, 0.13, HONEY)
+    k.sash(-1.36, 1.02, 1.34, 1.24, back, .Round, 4, 3, WHITE, 5, 21)
+    let stripe = k.print(.Stripes, 0.115, 0.115, WHITE, CORAL, SALMON, SALMON)
+    k.valance_strip(-2.10, -0.62, 2.02, 2.36, back + 0.07, stripe, 0, 0)
+    k.potted(-1.78, 1.02, back + 0.03, 0.14, 4, SKYBLUE, 0)
+    k.potted(-1.38, 1.02, back + 0.03, 0.13, 8, CREAM, LAVENDER)
+    k.potted(-0.98, 1.02, back + 0.03, 0.14, 0, CORAL, CRIMSON)
+
+    k.look = BRICK
+    k.dye = SALMON
+    k.box(-4.12, 0.0, back, -2.70, tall, -2.88)
+    k.look = CARVED
+    k.dye = 0
+    k.box(-4.18, tall - 0.30, back, -2.64, tall - 0.22, -2.80)
+    let white = k.tiling(.Subway, 0.17, 0.085, IVORY, 0, 0, 0)
+    let range = k.put(spot(-3.41, -2.88, 0.0))
+    k.cook_range(1.30, 0.62, 0.50, CORAL, white, tall)
+    k.at = range
+    let pot = k.put(shift(-3.66, 0.62, -2.60)); k.stew_pot(0.135, 0.17, COPPER, 0, OCHRE); k.at = pot
+    let tea = k.put(shift(-3.10, 0.62, -2.66)); k.kettle(0.095, PAINTED, COBALT); k.at = tea
+    k.pan_row(-4.28, -2.60, tall - 0.20, -2.30, 0.92)
+
+    let sink = k.put(spot(-1.36, back + 0.03, 0.0))
+    k.stone_sink(1.12, 0.64, 0.46, MINT, stripe, 0)
+    k.at = sink
+    let dresser = k.put(spot(-0.28, back + 0.02, 0.0))
+    k.cupboard(0.94, 1.90, 0.36, TEAL, CREAM, CORAL)
+    k.at = dresser
+    let on = 2.30f32
+    k.ledge(-2.56, -2.14, on - 0.40, back, 0.16, CREAM)
+    k.jam_row(-2.52, -2.18, on - 0.40, back + 0.08, 1.0, [AMBER, CRIMSON, PLUM])
+    k.ledge(-2.56, -2.14, on - 0.78, back, 0.16, CREAM)
+    k.cup_row(-2.52, -2.18, on - 0.78, back + 0.08, 0.92, [WHITE, SKYBLUE, CORAL], true)
+    k.picture(-2.35, 1.22, back + 0.012, 0.30, 0.24, 8, WALNUT)
+
+    let cloth_ = k.print(.Gingham, 0.075, 0.075, WHITE, YELLOW, AMBER, 0)
+    k.parlor_table(-1.45, -1.32, 0.52, 0.48, 0, 0.085, cloth_, 0)
+    let t = k.put(shift(-1.45, 0.482, -1.32))
+    let mid = k.put(shift(0.02, 0.0, 0.00)); k.stew_pot(0.110, 0.11, PAINTED, CRIMSON, RUST); k.at = mid
+    for q in [(-0.33f32, 0.03f32), (0.33, 0.02), (0.18, -0.33)] { k.bowl(q.0, 0.0, q.1, 0.082, SKYBLUE, SALMON) }
+    let bread = k.put(shift(-0.10, 0.0, 0.31).then(turn_y(0.5))); k.bake_of(1, 0.95); k.at = bread
+    let mug = k.put(shift(0.20, 0.0, 0.30)); k.cup(0.9, CREAM, false); k.at = mug
+    let jug = k.put(shift(-0.17, 0.0, -0.20)); k.jar(0.040, 0.11, COBALT, false); k.at = jug
+    let posy = k.put(shift(-0.17, 0.115, -0.20)); k.posy_of(0.80, 6, YELLOW, CORAL); k.at = posy
+    k.at = t
+    for q in [(-2.17f32, -1.26f32, 1.36f32, CORAL), (-0.73, -1.28, -1.36, CORAL), (-1.20, -2.06, -0.10, MINT)] { let c = k.put(spot(q.0, q.1, q.2)); k.spindle_chair(0, q.3); k.at = c }
+    let tall_ = k.put(spot(-1.84, -2.04, 0.30)); k.high_chair(TEAL); k.at = tall_
+    k.pendant(-1.45, tall - 0.13, -1.34, 0.46, 4, CORAL, 3.2)
+
+    k.hamper(-0.16, 0.0, -0.62, 0.17, 0.19, true)
+    k.heaped(-0.16, 0.14, -0.62, 0.155, 0.044, [ORANGE, GREEN, CRIMSON, YELLOW], CHINA)
+    k.milk_can(-0.16, 0.0, -1.10, 0.86)
+    k.bowl(-3.02, 0.0, -0.46, 0.085, COBALT, RUST)
+    k.open_sack(-4.12, 0.0, -1.86, 0.17, 0.30, SAND, CLAY)
+    let side = k.put(shift(l + 0.02, 0.0, -1.30).then(turn_y(PI * 0.5)))
+    k.picture(-0.35, 1.62, 0.0, 0.40, 0.50, 9, CREAM)
+    k.picture(0.35, 1.62, 0.0, 0.40, 0.50, 6, CREAM)
+    k.at = side
+    k.at = base
+}
+
+fn Kit.bake_nursery(mut k: Kit) {
+    let base = k.put(shift(0.0, UPSTAIRS, 0.0))
+    let tall = UPSTAIRS_TOP - UPSTAIRS
+    let l: f32 = 0.42
+    let r: f32 = 4.4
+    let back = -3.4f32
+    let paper = k.print(.Stripes, 0.29, 0.29, ROSE, IVORY, CORAL, CORAL)
+    k.look = paper
+    k.dye = 0
+    k.shell(l, r, 0.0, tall, 3.4, false)
+    let win = hole(1.70, 0.92, 0.94, 1.26, .Pointed)
+    k.wall(l - 0.02, 0.0, r + 0.06, tall, back, 0.16, [win])
+    k.wainscot(l, 2.34, 0.0, 0.70, back, 5, WHITE)
+    k.side_wainscot(l, 1.0, 3.4, 0.0, 0.70, 7, WHITE)
+    k.side_wainscot(r, -1.0, 3.4, 0.0, 0.70, 7, WHITE)
+    k.floorboards(l - 0.02, r + 0.06, 0.0, back - 0.1, 0.0, HONEY)
+    let sky_ = k.print(.Stars, 0.44, 0.44, CLOUD, WHITE, BUTTER, 0)
+    k.ceiling(l, r, tall, 3.4, sky_, 0)
+    k.molding(l, r, tall, back, 2, WHITE)
+    k.side_molding(l, 1.0, 3.4, tall, 2, WHITE)
+    k.side_molding(r, -1.0, 3.4, tall, 2, WHITE)
+    k.sash(1.70, 0.92, 0.94, 1.26, back, .Pointed, 2, 4, WHITE, 3, 31)
+    let dots = k.print(.Sprigs, 0.22, 0.22, YELLOW, WHITE, CORAL, SAGE)
+    k.curtains(1.08, 2.32, 0.80, 2.30, back + 0.10, dots, 0, 0.55)
+
+    let quilt = k.print(.Harlequin, 0.15, 0.17, YELLOW, WHITE, CORAL, 0)
+    let _ = quilt
+    let bed = k.put(spot(3.40, back + 0.66, 0.0))
+    k.bunks(1.84, 2.42, 0.64, DUCK, BUTTER, [CORAL, YELLOW], ROSE)
+    k.at = bed
+
+    let chest_ = k.put(spot(0.86, back + 0.03, 0.0))
+    k.trunk(0.74, 0.36, 0.36, YELLOW)
+    k.at = chest_
+    let dolls = k.put(shift(0.86, 0.37, back + 0.04)); k.doll_house(0.72, 0.92, 0.28, CREAM, CORAL); k.at = dolls
+    k.ledge(0.46, 1.10, 1.70, back, 0.18, WHITE)
+    k.teddy(v3(0.62, 1.70, back + 0.10), 0.50, OCHRE, 0.2)
+    k.toy_ball(0.83, 1.755, back + 0.10, 0.055, CRIMSON, CREAM)
+    let rag = k.put(shift(1.00, 1.70, back + 0.09)); k.rag_doll(V3 {}, 0.62, COBALT, 0.0); k.at = rag
+
+    k.rag_rug(2.36, 0.0, -1.06, 1.08, 0.62, [CORAL, CREAM, DUCK, YELLOW, WHITE])
+    let ring_ = k.put(shift(2.36, 0.012, -1.02)); k.toy_track(0.80, 0.40); k.at = ring_
+    k.blocks(2.62, 0.012, -0.98, 0.085, 9)
+    k.teddy(v3(2.02, 0.012, -1.14), 0.74, CLAY, 0.45)
+    k.toy_ball(1.02, 0.10, -0.46, 0.10, COBALT, YELLOW)
+    k.milk_stool(4.10, 0.0, -2.12, 0.34, 0.15, YELLOW)
+    k.oil_lamp(4.10, 0.34, -2.12, 0.9, CORAL, 2.0)
+    k.book_pile(4.06, 0.0, -0.74, 4, 0.62)
+    k.pendant(1.10, tall, -1.40, 0.36, 1, 0, 2.6)
+    let side = k.put(shift(r - 0.012, 0.0, -1.30).then(turn_y(-PI * 0.5)))
+    k.picture(0.42, 1.58, 0.0, 0.44, 0.34, 2, YELLOW)
+    k.picture(-0.30, 1.58, 0.0, 0.44, 0.34, 11, YELLOW)
+    k.at = side
+    k.at = base
+}
+
+fn Kit.bake_attic(mut k: Kit) {
+    let base = k.put(shift(0.0, LOFT, 0.0))
+    let back = -3.4f32
+    k.look = BOARDS
+    k.dye = OCHRE
+    k.box(-4.5, -0.14, back - 0.1, 4.5, 0.0, 0.0)
+    let win = hole(0.0, 0.98, 1.02, 1.02, .Circle)
+    k.look = k.stuff(Look { lay: .Plank, upright: true, w: 2.6, h: 0.21, bevel: 0.012, pale: 1.0, motley: 0.45, mixed: 0.2, wash: v3(0.96, 0.79, 0.52), pitch: 9.0, ink: 7, most: 0.20 })
+    k.dye = 0
+    k.plate([v2(-4.46, 0.0), v2(4.46, 0.0), v2(4.46, LOFT_EAVE - LOFT), v2(0.0, RIDGE - LOFT + 0.05), v2(-4.46, LOFT_EAVE - LOFT)], [win], back - 0.16, back)
+    k.box(-4.52, 0.0, back, -4.40, LOFT_EAVE - LOFT + 0.05, 0.0)
+    k.box(4.40, 0.0, back, 4.52, LOFT_EAVE - LOFT + 0.05, 0.0)
+    k.sash(0.0, 0.98, 1.02, 1.02, back, .Circle, 3, 3, PLUM, 0, 41)
+
+    k.look = BRICK
+    k.dye = CLAY
+    let under = [v2(q, BAKE_ROOF.peak - LOFT - 0.9545 * abs(q) - 0.10) for q in [-2.76f32, -3.86]]
+    k.prism([v2(-3.86, 0.0), v2(-2.76, 0.0), under[0], under[1]], back, -2.86)
+    k.herb_row(-2.60, -1.62, 1.90, -2.70, 0.95)
+
+    let star_ = k.print(.Stars, 0.30, 0.30, PLUM, MUSTARD, CREAM, 0)
+    let bed = k.put(spot(3.06, back + 0.62, 0.0))
+    k.side_bed(1.72, 0.86, WALNUT, star_, 0, false, true)
+    k.at = bed
+    let patch = k.print(.Harlequin, 0.20, 0.20, MUSTARD, CREAM, PLUM, 0)
+    let flowered = k.print(.Flowered, 0.22, 0.22, IVORY, WINE, MUSTARD, SAGE)
+    let ging = k.print(.Gingham, 0.10, 0.10, CREAM, SAGE, MOSS, 0)
+    k.hung_cloths(v3(0.92, 2.06, -2.55), v3(2.92, 1.66, -2.55), 0.10, [(0.03, 0.34, 0.86, patch, 0), (0.38, 0.66, 0.74, flowered, 0), (0.70, 0.97, 0.66, ging, 0)])
+
+    let weave = k.print(.Bands, 0.40, 0.40, WINE, MUSTARD, CREAM, SAGE)
+    k.rug(-3.30, -2.10, -0.95, -0.62, 0.0, weave, WINE, 7)
+    let chair_ = k.put(spot(-2.16, -1.62, 0.42)); k.at = chair_
+    let wheel = k.put(spot(-3.42, -1.12, 0.35)); k.spinning_wheel(0.94); k.at = wheel
+    k.hamper(-1.42, 0.0, -1.10, 0.17, 0.13, false)
+    k.heaped(-1.42, 0.10, -1.10, 0.150, 0.062, [CRIMSON, MUSTARD, TEAL, PLUM, CREAM], WOOL)
+
+    let glass_ = k.put(spot(1.02, -2.02, -0.30)); k.standing_mirror(0.50, 1.22, WALNUT); k.at = glass_
+    let old = k.put(spot(2.20, -1.36, -0.25)); k.trunk(0.84, 0.40, 0.42, TEAL); k.at = old
+    k.hat_boxes(2.92, 0.0, -1.20, 0.17, [ROSE, SKYBLUE, CREAM])
+    k.hat_boxes(3.36, 0.0, -1.42, 0.14, [MUSTARD, LILAC])
+    k.look = LEATHER
+    k.dye = RUST
+    let bag = k.put(spot(3.66, -0.92, 0.2)); k.box(-0.24, 0.0, -0.09, 0.24, 0.30, 0.09); k.dye = 0; k.tube(curve([v3(-0.08, 0.30, 0.0), v3(-0.06, 0.37, 0.0), v3(0.06, 0.37, 0.0), v3(0.08, 0.30, 0.0)], 3), [0.012], 6); k.look = GOLD; for x in [-0.15f32, 0.15] { k.box(x - 0.020, 0.0, 0.088, x + 0.020, 0.30, 0.097) }; k.at = bag
+    let own = k.put(spot(-0.06, back + 0.02, 0.0)); k.drawers(1.20, 0.66, 0.38, 3, 2, PLUM); k.at = own
+    k.oil_lamp(-0.50, 0.66, back + 0.20, 0.9, MUSTARD, 1.2)
+    k.potted(0.42, 0.66, back + 0.20, 0.15, 3, SKYBLUE, CRIMSON)
+    k.book_pile(-0.12, 0.66, back + 0.20, 3, 0.55)
+    k.bolt(-1.24, 0.0, back + 0.16, 0.92, 0.060, MUSTARD, CREAM)
+    k.fairy_lights(v3(-3.98, 0.70, -0.24), v3(-0.06, 2.36, -0.24), 0.16, 15, [AMBER, CORAL, YELLOW, SKYBLUE])
+    k.fairy_lights(v3(0.06, 2.36, -0.24), v3(3.98, 0.70, -0.24), 0.16, 15, [YELLOW, CORAL, AMBER, SKYBLUE])
+    k.pendant(-1.60, 2.36, -1.50, 0.46, 2, MUSTARD, 3.4)
+    k.house_ladder(1.52, 0.0, -0.78, DEN - LOFT + 0.05, -1.10, 0.40, WALNUT)
+    k.at = base
+}
+
+fn Kit.bake_den(mut k: Kit) {
+    let base = k.put(shift(0.0, DEN, 0.0))
+    let half = BAKE_ROOF.half_at_(DEN)
+    let back = -2.3f32
+    let top = RIDGE - DEN
+    let night = k.print(.Stars, 0.30, 0.34, NAVY, YELLOW, CREAM, 0)
+    k.look = BOARDS
+    k.dye = WALNUT
+    k.box(-half - 0.24, -0.26, back - 0.1, half + 0.24, 0.0, 0.0)
+    k.look = night
+    k.dye = 0
+    let win = hole(0.0, 0.46, 0.66, 0.66, .Circle)
+    k.plate([v2(-half, 0.0), v2(half, 0.0), v2(0.0, top)], [win], back - 0.06, back)
+    for s in [-1.0f32, 1.0] { k.prism([v2(s * (half - 0.03), 0.0), v2(0.0, top - 0.035), v2(0.0, top - 0.055), v2(s * (half - 0.055), 0.0)], back, -0.12) }
+    k.sash(0.0, 0.46, 0.66, 0.66, back, .Circle, 2, 2, AMBER, 4, 51)
+    let velvet = FABRIC
+    k.look = FABRIC
+    k.dye = VIOLET
+    k.carve(v3(-1.52, -0.01, -1.76), v3(1.32, 0.17, -0.44), 0.024, { p => soft_box(p, v3(-0.10, 0.075, -1.10), v3(1.34, 0.025, 0.58), 0.048) })
+    k.pillow(-1.10, 0.15, -1.40, 0.44, 0.30, 0.13, velvet, AMBER)
+    k.pillow(-0.66, 0.15, -1.52, 0.40, 0.28, 0.13, velvet, SKYBLUE)
+    k.pillow(0.98, 0.15, -1.46, 0.44, 0.30, 0.13, velvet, CORAL)
+    k.book_pile(0.62, 0.15, -1.36, 4, 0.60)
+    k.fairy_lights(v3(-1.55, 0.36, -0.20), v3(1.55, 0.36, -0.20), -0.95, 17, [AMBER, YELLOW, CREAM])
+    k.lamp(v3(0.10, 0.62, -0.62), 2.2, 0.06, 3.2, v3(1.0, 0.76, 0.42))
+    let shine = k.put(shift(0.34, 0.52, -0.62)); k.lantern(0.34, 1.2); k.at = shine
+    k.at = base
+}
+
+fn Kit.bakehouse_high_front(mut k: Kit) {
+    for s in [-1.0f32, 1.0] { k.oak_post(s * 4.52, 3.62, UPSTAIRS_TOP + 0.02, 0.24, WALNUT, CORAL) }
+    k.oak_post(0.32, 3.62, UPSTAIRS_TOP + 0.02, 0.20, WALNUT, CORAL)
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(-4.64, 3.30, -0.24, 4.64, UPSTAIRS - 0.02, -0.01)
+    k.box(0.25, UPSTAIRS, -3.4, 0.39, UPSTAIRS_TOP, -0.01)
+    k.box(-4.64, UPSTAIRS_TOP + 0.02, -0.24, 4.64, LOFT - 0.02, -0.01)
+    k.oak_beam(-4.72, 4.72, UPSTAIRS_TOP - 0.02, LOFT, WALNUT, 2, AMBER, CREAM)
+    k.oak_braces(-4.40, 0.22, UPSTAIRS_TOP - 0.02, 0.46, 0.38, WALNUT)
+    k.oak_braces(0.42, 4.40, UPSTAIRS_TOP - 0.02, 0.46, 0.38, WALNUT)
+    for s in [-1.0f32, 1.0] { k.oak_post(s * 4.52, LOFT - 0.02, LOFT_EAVE + 0.10, 0.24, WALNUT, 0) }
+    k.gable_roof(BAKE_ROOF)
+    let half = BAKE_ROOF.half_at_(DEN)
+    k.oak_beam(-half - 0.20, half + 0.20, DEN - 0.28, DEN + 0.02, WALNUT, 3, AMBER, CREAM)
+    let c = k.put(shift(-3.18, 0.0, -1.75))
+    k.look = BRICK
+    k.dye = SALMON
+    k.prism([v2(-0.40, 8.02), v2(0.40, 8.78), v2(0.40, 10.30), v2(-0.40, 10.30)], -0.30, 0.30)
+    k.look = KERB
+    k.dye = 0
+    k.box(-0.47, 10.05, -0.37, 0.47, 10.13, 0.37)
+    k.box(-0.50, 10.30, -0.40, 0.50, 10.40, 0.40)
+    k.look = CHINA
+    k.dye = TERRACOTTA
+    for x in [-0.20f32, 0.20] { k.turned(x, 10.40, 0.0, [v2(0.0, 0.0), v2(0.125, 0.0), v2(0.120, 0.05), v2(0.095, 0.08), v2(0.085, 0.30), v2(0.110, 0.33), v2(0.110, 0.38), v2(0.080, 0.38), v2(0.070, 0.30), v2(0.0, 0.30)], 14) }
+    k.smoke(-0.20, 10.82, 0.0, 1.15, 5)
+    k.smoke(0.20, 10.82, 0.0, 0.80, 9)
+    k.at = c
+    let y = RIDGE + 0.24
+    let v = k.put(shift(0.0, y, 0.28))
+    k.look = IRON
+    k.dye = 0
+    k.rod(v3(0.0, -0.05, 0.0), v3(0.0, 0.68, 0.0), 0.016, 7)
+    k.rod(v3(-0.26, 0.42, 0.0), v3(0.26, 0.42, 0.0), 0.010, 6)
+    k.ball(v3(0.0, 0.30, 0.0), v3(0.042, 0.042, 0.042), 10)
+    k.look = GOLD
+    for s in [-1.0f32, 1.0] { k.prism(if s > 0.0 { [v2(0.25, 0.375), v2(0.36, 0.42), v2(0.25, 0.465)] } else { [v2(-0.25, 0.465), v2(-0.36, 0.42), v2(-0.25, 0.375)] }, -0.012, 0.012) }
+    k.prism([v2(0.37, 1.2), v2(0.3, 1.25), v2(0.29, 1.35), v2(0.245, 1.29), v2(0.215, 1.385), v2(0.175, 1.3), v2(0.13, 1.36), v2(0.115, 1.27), v2(0.065, 1.15), v2(-0.02, 1.055), v2(-0.115, 1.03), v2(-0.175, 1.12), v2(-0.19, 1.27), v2(-0.27, 1.41), v2(-0.315, 1.31), v2(-0.41, 1.38), v2(-0.415, 1.24), v2(-0.52, 1.24), v2(-0.465, 1.11), v2(-0.53, 1.03), v2(-0.4, 0.95), v2(-0.27, 0.85), v2(-0.12, 0.775), v2(-0.035, 0.765), v2(-0.03, 0.66), v2(0.03, 0.66), v2(0.035, 0.765), v2(0.14, 0.8), v2(0.235, 0.89), v2(0.27, 1.01), v2(0.265, 1.075), v2(0.305, 1.065), v2(0.325, 1.125), v2(0.295, 1.17)], -0.012, 0.012)
+    k.look = IRON
+    k.ball(v3(0.225, 1.205, 0.012), v3(0.016, 0.016, 0.010), 8)
+    k.mark([v3(-0.02, 1.02, 0.02), v3(-0.13, 0.95, 0.02), v3(-0.10, 0.86, 0.02), v3(0.06, 0.88, 0.02)], 2.4, 3)
+    k.at = v
+}
+
+fn Kit.bakehouse_yard(mut k: Kit) {
+    let r = k.put(shift(-4.98, 0.0, 0.10))
+    k.climber(0.02, 0.44, 4.6, 3, [GREEN, DEEP_GREEN, OLIVE], CORAL, 0.9)
+    k.at = r
+    k.hanging_sign(4.64, 2.96, 0.10, 0.80, IVORY, 0)
+    k.stoop(3.20, 1.30, BAKERY_FLOOR, 3, 0.20)
+    k.potted(2.24, 0.0, 0.36, 0.30, 5, TERRACOTTA, 0)
+    k.potted(4.16, 0.0, 0.36, 0.30, 5, TERRACOTTA, 0)
+    k.cellar_light(-2.99, 0.10, 0.056, 0.62, 0.24, true)
+    k.cellar_light(0.0, 0.10, 0.056, 0.62, 0.24, true)
+    k.potted(-4.26, 0.0, 0.34, 0.22, 8, SKYBLUE, LAVENDER)
+    k.potted(-3.86, 0.0, 0.42, 0.18, 0, CREAM, CORAL)
+    k.crate(-1.74, 0.0, 0.40, 0.44, 0.26, 0.10)
+    k.heaped(-1.74, 0.22, 0.40, 0.18, 0.050, [CRIMSON, YELLOW, GREEN], CHINA)
+    k.crate(-1.22, 0.0, 0.46, 0.38, 0.22, -0.14)
+    k.heaped(-1.22, 0.18, 0.46, 0.16, 0.042, [ORANGE, ORANGE, OCHRE], CHINA)
+    k.milk_can(1.18, 0.0, 0.40, 0.92)
+    k.milk_can(1.48, 0.0, 0.34, 1.04)
+}
+
+fn upstairs_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = UPSTAIRS
+    let cook = s.dress(haired(maid(2, MUSTARD, NAVY, WHITE), .Tail, AUBURN))
+    s.stay(cook, v3(-3.36, y, -1.96), -2.05, Doing { act: .Stir, far: 0.74 }, 20, 2)
+    let elder = s.dress(grandpa(4, PLUM, GRAPHITE))
+    s.stay(elder, v3(-2.17, y, -1.26), 1.36, Doing { act: .Sip, high: 0.29, far: 0.48, hold: .Mug, dye: CREAM }, 24, 3)
+    let one = s.dress(girl(1, VIOLET, WHITE))
+    s.stay(one, v3(-1.20, y, -2.06), -0.10, Doing { act: .Eat, high: 0.33, far: 0.48 }, 20, 2)
+    let two = s.dress(boy(3, COBALT, CRIMSON))
+    s.stay(two, v3(-0.73, y, -1.28), -1.36, Doing { act: .Eat, high: 0.33, far: 0.48 }, 24, 2)
+    let small = girl(5, CRIMSON, WHITE)
+    small.0.tall = 0.82
+    small.0.grown = 0.16
+    let baby = s.dress(small)
+    s.stay(baby, v3(-1.84, y, -2.04), 0.30, Doing { act: .Cheer, high: 0.46, far: 0.60 }, 16, 2)
+    s.stay(0, v3(-2.88, y, -0.72), 1.15, Doing { act: .Dog, gait: 0.0, far: 0.0, high: 0.60, dye: CHESTNUT }, 12, 3)
+    let rider = s.dress(haired(girl(3, YELLOW, CORAL), .Twins, AUBURN))
+    s.stay(rider, v3(1.12, y, -1.36), 0.80, Doing { act: .Ride, high: 0.40, on: .Horse, dye: CRIMSON }, 16, 2)
+    let builder = s.dress(boy(2, GREEN, UMBER))
+    s.stay(builder, v3(2.58, y + 0.012, -1.42), 0.05, doing(.Blocks), 20, 3)
+    let nurse = s.dress(lady(2, COBALT, WHITE))
+    s.stay(nurse, v3(3.62, y, -1.46), -0.55, Doing { act: .Read, high: 0.30, on: .Rocker, hold: .Books, dye: CRIMSON }, 24, 2)
+    s.stay(0, v3(3.10, y + 1.62, -3.02), 0.6, Doing { act: .Cat, gait: 0.0, far: 1.0, high: 1.0, dye: CLOUD }, 10, 5)
+    let gran = s.dress(granny(2, TEAL, CRIMSON))
+    s.stay(gran, v3(-2.16, LOFT, -1.62), 0.42, Doing { act: .Knit, high: 0.30, on: .Rocker, dye: CRIMSON }, 24, 2)
+    s.stay(0, v3(-1.02, LOFT, -1.62), -0.6, Doing { act: .Cat, gait: 0.0, far: 0.0, high: 1.1, dye: RAVEN, side: -1.0 }, 12, 4)
+    let vain = s.dress(collared(hatted(girl(4, WINE, CREAM), .Bonnet, SKYBLUE, CORAL), 2, SAGE))
+    s.stay(vain, v3(0.86, LOFT, -1.18), 2.75, doing(.Twirl), 20, 3)
+    let gazer = s.dress(boy(4, CRIMSON, SKYBLUE))
+    s.stay(gazer, v3(-0.42, DEN + 0.15, -0.98), 0.45, Doing { act: .Read, high: 0.0, hold: .Books, dye: AMBER }, 24, 3)
+}

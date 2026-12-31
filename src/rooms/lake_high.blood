@@ -1,0 +1,696 @@
+namespace town
+
+const LK_BANK: f32 = 0.20
+const LK_ISLE: V3 = V3 { x: 4.55, y: 0.0, z: -7.40 }
+const LK_DECK: f32 = 0.66
+const LK_ENDS: f32 = 6.38
+const LK_GATE: V2 = V2 { x: 3.92, y: 4.74 }
+fn lk_on(x: f32, y: f32, h: f32) -> V3 { let t = (LK_EYE - y) / (LK_EYE - h); v3(x / t, h, 9.0 - 9.0 / t) }
+
+fn lk_lawn(x: f32, y: f32) -> V3 {
+    if y < LK_BANK { let z = (LK_BANK - y) * 0.55; return v3(x, y + 0.25 * z, z) }
+    let p = lk_on(x, y, LK_BANK)
+    let a = (x + 5.0) / 1.25
+    let b = (y - 1.44) / 0.36
+    let c = (x - 6.35) / 0.60
+    let e = (y - 2.55) / 0.55
+    v3(p.x, p.y + 0.24 * std.f32.exp(-a * a - b * b) + 0.16 * std.f32.exp(-c * c - e * e), p.z)
+}
+
+fn lk_left(back: bool) -> Vec<V3> {
+    if back { curve([v3(-1.20, 0.470, 0.0), v3(-1.50, 0.54, 0.0), v3(-1.90, 0.66, 0.0), v3(-2.35, 0.83, 0.0), v3(-2.85, 1.04, 0.0), v3(-3.45, 1.27, 0.0), v3(-4.15, 1.46, 0.0), v3(-4.90, 1.57, 0.0), v3(-5.60, 1.55, 0.0), v3(-6.20, 1.40, 0.0), v3(-6.52, 1.14, 0.0), v3(-6.71, 0.80, 0.0), v3(-6.83, 0.42, 0.0), v3(-6.93, -0.03, 0.0)], 4) }
+    else { curve([v3(-1.20, 0.300, 0.0), v3(-1.55, 0.30, 0.0), v3(-2.05, 0.30, 0.0), v3(-2.60, 0.30, 0.0), v3(-3.20, 0.30, 0.0), v3(-3.85, 0.30, 0.0), v3(-4.55, 0.30, 0.0), v3(-5.25, 0.30, 0.0), v3(-5.85, 0.30, 0.0), v3(-6.30, 0.29, 0.0), v3(-6.45, 0.18, 0.0), v3(-6.50, -0.030, 0.0), v3(-6.66, -0.032, 0.0), v3(-6.90, -0.032, 0.0)], 4) }
+}
+
+fn lk_right(back: bool) -> Vec<V3> {
+    if back { curve([v3(3.62, 0.475, 0.0), v3(3.95, 0.56, 0.0), v3(4.25, 0.72, 0.0), v3(4.70, 0.86, 0.0), v3(5.25, 0.93, 0.0), v3(5.70, 1.04, 0.0), v3(5.98, 1.28, 0.0), v3(6.06, 1.62, 0.0), v3(5.97, 1.95, 0.0), v3(5.82, 2.22, 0.0), v3(5.82, 2.46, 0.0), v3(6.10, 2.66, 0.0)], 4) }
+    else { curve([v3(3.62, 0.300, 0.0), v3(4.20, 0.30, 0.0), v3(4.90, 0.30, 0.0), v3(5.60, 0.30, 0.0), v3(6.20, 0.30, 0.0), v3(6.48, 0.12, 0.0), v3(6.90, -0.030, 0.0), v3(6.80, 0.45, 0.0), v3(6.70, 1.20, 0.0), v3(6.72, 1.95, 0.0), v3(6.64, 2.46, 0.0), v3(6.44, 2.72, 0.0)], 4) }
+}
+
+fn Kit.lk_ground(mut k: Kit, one: [V3], two: [V3], up: f32) {
+    let n = one.len() - 1
+    k.sheet(n, 10, { u, v => let i = (u * f(n) + 0.5).to_u64(); let p = one[i].lerp(two[i], v); lk_lawn(p.x, p.y).add(v3(0.0, up, 0.0)) })
+}
+
+fn Kit.lk_level(mut k: Kit, ring: [V2], y: f32) {
+    let _ = k.fresh()
+    let cut = ears(ring)
+    let up = v3(0.0, 1.0, 0.0)
+    let i: u64 = 0
+    while i + 2 < cut.len() {
+        let a = ring[cut[i].to_u64()]
+        let b = ring[cut[i + 1].to_u64()]
+        let c = ring[cut[i + 2].to_u64()]
+        k.tri(v3(a.x, y, a.y), v3(c.x, y, c.y), v3(b.x, y, b.y), up, up, up, a, c, b)
+        i += 3
+    }
+}
+
+fn Kit.lk_upright(mut k: Kit, ring: [V2], z: f32) {
+    let _ = k.fresh()
+    let cut = ears(ring)
+    let i: u64 = 0
+    while i + 2 < cut.len() {
+        let a = ring[cut[i].to_u64()]
+        let b = ring[cut[i + 1].to_u64()]
+        let c = ring[cut[i + 2].to_u64()]
+        k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(c.x, c.y, z))
+        i += 3
+    }
+}
+
+fn lk_blob(cx: f32, cy: f32, rx: f32, ry: f32, bumps: u64, seed: u32) -> Vec<V2> {
+    let d = dice(seed)
+    let ph = d.roll() * TAU
+    let out: Vec<V2> = []
+    let n = bumps * 5
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        let q = f(i % 5) / 5.0
+        let w = 1.0 + 0.085 * sin(PI * q) + 0.05 * noise2(cos(a) * 1.5 + 4.0, sin(a) * 1.5, seed) - 0.03
+        let _ = ph
+        out.push(v2(cx + cos(a) * rx * w, cy + sin(a) * ry * w))
+    }
+    out
+}
+
+fn Kit.lk_wall(mut k: Kit) {
+    for q in [(-LK_ENDS, LK_GATE.x), (LK_GATE.y, LK_ENDS)] {
+        k.look = LK_STONE
+        k.dye = 0
+        k.box(q.0, -0.02, -0.17, q.1, 0.20, -0.02)
+        k.look = LK_WHITE
+        k.sweep([v3(q.0, 0.20, -0.095), v3(q.1, 0.20, -0.095)], [v2(-0.095, 0.0), v2(-0.100, 0.028), v2(-0.070, 0.052), v2(0.0, 0.060), v2(0.070, 0.052), v2(0.100, 0.028), v2(0.095, 0.0), v2(-0.095, 0.0)], v3(0.0, 0.0, 1.0), false)
+    }
+    let posts: [f32; 7] = [-LK_ENDS, -4.34, -2.28, -0.22, 1.84, LK_GATE.x, LK_GATE.y]
+    for i in 0..8 {
+        let x = if i < 7 { posts[i] } else { LK_ENDS }
+        let big = i == 0 || i > 4
+        let w: f32 = if big { 0.21 } else { 0.16 }
+        let h: f32 = if big { 0.44 } else { 0.345 }
+        k.look = LK_STONE
+        k.block(x, -0.02, -0.095, w, h, 0.19)
+        k.look = LK_WHITE
+        k.block(x, h - 0.02, -0.095, w + 0.05, 0.030, 0.235)
+        k.ball(v3(x, h + 0.01 + w * 0.40, -0.095), v3(w * 0.40, w * 0.40, w * 0.40), 14)
+    }
+    k.look = PAINTED
+    k.dye = VERDIGRIS
+    for q in [(-6.26f32, -4.44f32), (-4.24, -2.38), (-2.18, -0.32), (-0.12, 1.74), (1.94, 3.80), (4.86, 6.26)] {
+        let n: u64 = if q.0 > 4.0 { 8 } else { 11 }
+        let w = (q.1 - q.0) / f(n)
+        for i in 0..n - 1 {
+            let x = q.0 + w * (f(i) + 1.0)
+            k.tube([v3(x + w * 0.92 * cos(PI * f(j) / 10.0), 0.250 + 0.205 * power(sin(PI * f(j) / 10.0), 0.62), -0.095 + if i % 2 == 0 { 0.008 } else { -0.008 }) for j in 0..11], [0.0078], 5)
+        }
+    }
+    k.dye = 0
+    k.look = LK_STONE
+    k.box(LK_GATE.x + 0.02, -0.02, -0.24, LK_GATE.y - 0.02, 0.10, 0.0)
+    k.box(LK_GATE.x + 0.02, -0.02, -0.40, LK_GATE.y - 0.02, 0.202, -0.22)
+}
+
+fn Kit.lk_bank(mut k: Kit) {
+    k.dye = 0
+    k.look = LK_PATH
+    k.lk_ground(lk_left(false), lk_left(true), -0.010)
+    k.lk_ground(lk_right(false), lk_right(true), -0.010)
+    k.lk_ground([v3(f(i) * 0.40 - 1.22, 0.300, 0.0) for i in 0..13], [v3(f(i) * 0.40 - 1.22, 0.470, 0.0) for i in 0..13], -0.010)
+    k.look = LK_GRASS
+    k.lk_ground(curve([v3(-2.30, 0.80, 0.0), v3(-2.50, 0.72, 0.0), v3(-2.90, 0.66, 0.0), v3(-3.45, 0.63, 0.0), v3(-4.15, 0.62, 0.0), v3(-4.90, 0.60, 0.0), v3(-5.55, 0.55, 0.0), v3(-6.10, 0.42, 0.0), v3(-6.43, 0.20, 0.0), v3(-6.50, -0.030, 0.0), v3(-6.66, -0.032, 0.0), v3(-6.90, -0.032, 0.0)], 4),
+        curve([v3(-2.35, 0.83, 0.0), v3(-2.85, 1.04, 0.0), v3(-3.45, 1.27, 0.0), v3(-4.15, 1.46, 0.0), v3(-4.90, 1.57, 0.0), v3(-5.60, 1.55, 0.0), v3(-6.20, 1.40, 0.0), v3(-6.52, 1.14, 0.0), v3(-6.71, 0.80, 0.0), v3(-6.80, 0.52, 0.0), v3(-6.87, 0.24, 0.0), v3(-6.93, -0.028, 0.0)], 4), 0.0)
+    k.lk_ground(curve([v3(5.10, 0.86, 0.0), v3(5.30, 0.74, 0.0), v3(5.70, 0.62, 0.0), v3(6.15, 0.46, 0.0), v3(6.48, 0.22, 0.0), v3(6.50, -0.030, 0.0), v3(6.91, -0.030, 0.0), v3(6.81, 0.42, 0.0), v3(6.70, 1.20, 0.0), v3(6.72, 1.95, 0.0), v3(6.64, 2.46, 0.0), v3(6.44, 2.72, 0.0)], 4),
+        curve([v3(5.05, 0.91, 0.0), v3(5.25, 0.93, 0.0), v3(5.50, 0.98, 0.0), v3(5.70, 1.04, 0.0), v3(5.88, 1.16, 0.0), v3(5.99, 1.30, 0.0), v3(6.06, 1.50, 0.0), v3(6.05, 1.72, 0.0), v3(5.97, 1.95, 0.0), v3(5.82, 2.22, 0.0), v3(5.82, 2.46, 0.0), v3(6.10, 2.66, 0.0)], 4), 0.0)
+    k.look = LK_GRASS
+    let line = lk_right(true)
+    let n = line.len() - 1
+    k.sheet(n, 2, { u, v => let q = line[(u * f(n) + 0.5).to_u64()]; let p = lk_lawn(q.x, q.y); v3(p.x, mix(-0.03, p.y - 0.004, v), p.z) })
+    let rim: Vec<V3> = []
+    let l = lk_left(true)
+    for i in 0..l.len() { let q = l[l.len() - 1 - i]; if q.x > -2.80 { rim.push(lk_lawn(q.x, q.y)) } }
+    for i in 1..12 { rim.push(lk_lawn(-1.20 + 4.82 * f(i) / 12.0, 0.472)) }
+    for q in line { if q.y < 1.0 { rim.push(lk_lawn(q.x, q.y)) } }
+    let d = dice(4)
+    k.look = LK_WHITE
+    for i in 1..rim.len() {
+        let a = rim[i - 1]
+        let run = rim[i].sub(a)
+        let c = a.lerp(rim[i], 0.5)
+        let w = run.len()
+        let full = step(-2.90, -2.10, c.x)
+        let e = k.put(shift(c.x, LK_BANK - 0.050 - 0.045 * (1.0 - full) + d.sway(0.004), c.z + 0.05).then(turn_y(std.f32.atan2(-run.z, run.x))))
+        k.sweep([v3(-w * 0.5 + 0.004, 0.0, 0.0), v3(w * 0.5 - 0.004, 0.0, 0.0)], [v2(-0.080, 0.0), v2(-0.080, 0.058), v2(-0.062, 0.074), v2(0.0, 0.080), v2(0.066, 0.074), v2(0.086, 0.056), v2(0.086, 0.0), v2(-0.080, 0.0)], v3(0.0, 0.0, 1.0), false)
+        k.at = e
+    }
+    k.look = LK_WATER + LK_SHADES.to_u32() - 1
+    k.sheet(1, 1, { u, v => v3(mix(-2.4, 4.6, u), -0.012, mix(-0.17, -1.05, v)) })
+    k.look = LK_GRASS
+    for i in 0..64 {
+        let left = i < 44
+        let q = if left { v2(d.span(-6.60, -2.7), 0.0) } else { v2(d.span(5.4, 6.66), 0.0) }
+        let y = if left { mix(0.66, 1.50, d.roll()) } else { mix(0.35, 1.10, d.roll()) }
+        if left && y > through([v2(-6.95, 0.5), v2(-6.6, 1.05), v2(-6.0, 1.42), v2(-4.9, 1.52), v2(-3.9, 1.34), v2(-3.2, 1.10), v2(-2.6, 0.86)], q.x) { continue }
+        k.lk_tuft(lk_lawn(q.x, y), d.span(0.07, 0.14), 4 + i % 3)
+    }
+}
+
+fn Kit.lk_tuft(mut k: Kit, p: V3, tall: f32, n: u64) {
+    for i in 0..n {
+        let a = f(i) / f(n - 1) * 2.0 - 1.0 + k.dice.sway(0.2)
+        let h = tall * k.dice.span(0.75, 1.15) * (1.0 - 0.28 * a * a)
+        k.touch([p.add(v3(a * tall * 0.10, 0.0, 0.012)), p.add(v3(a * tall * 0.24, h * 0.55, 0.014)), p.add(v3(a * tall * 0.62, h, 0.016))], 2.2, 5, 0, 0.85)
+    }
+}
+
+fn Kit.lk_far_shore(mut k: Kit) {
+    let far: f32 = -15.4
+    k.dye = 0
+    k.look = LK_FAR_C
+    let ring: Vec<V2> = []
+    for q in curve([v3(-6.5, 2.985, 0.0), v3(-3.0, 3.0, 0.0), v3(1.0, 2.99, 0.0), v3(4.6, 3.0, 0.0), v3(5.30, 2.95, 0.0), v3(5.75, 2.80, 0.0), v3(5.90, 2.58, 0.0), v3(6.2, 2.45, 0.0), v3(6.62, 2.50, 0.0), v3(6.60, 2.78, 0.0), v3(6.40, 3.02, 0.0), v3(6.05, 3.16, 0.0), v3(5.5, 3.18, 0.0), v3(0.0, 3.16, 0.0), v3(-6.5, 3.16, 0.0)], 5) { ring.push(v2(q.x, q.y)) }
+    let space: Vec<V2> = []
+    for q in ring { let p = lk_at(q.x, q.y, far); space.push(v2(p.x, p.y)) }
+    k.lk_upright(space, far)
+    let from = k.tris.len()
+    k.look = LK_FAR_B
+    let hedge: Vec<V2> = [v2(-6.45, 3.12), v2(6.02, 3.12), v2(6.10, 3.22), v2(6.05, 3.36), v2(5.92, 3.445)]
+    for i in 0..62 { let x = 5.80 - 0.2 * f(i); hedge.push(v2(x, 3.46 + 0.016 * noise2(x * 4.0, 3.0, 9) + if i % 2 == 0 { 0.010 } else { -0.010 })) }
+    let high: Vec<V2> = []
+    for q in hedge { let p = lk_at(q.x, q.y, far); high.push(v2(p.x, p.y)) }
+    k.lk_upright(high, far - 0.05)
+    let d = dice(31)
+    let i: u64 = 0
+    let x: f32 = -6.1
+    let t = lk_size(far)
+    while x < 5.75 {
+        let r = d.span(0.335, 0.425)
+        let c = lk_at(x, 3.93 + d.sway(0.06), far)
+        let s = r / t
+        k.look = LK_FAR_A
+        k.box(c.x - 0.05, 0.9, far - 0.17, c.x + 0.05, c.y - s * 0.6, far - 0.12)
+        k.look = if i % 3 == 1 { LK_FAR_B } else { LK_FAR_A }
+        k.lk_upright(lk_blob(c.x, c.y, s, s * 0.95, 11, 400 + i.to_u32()), far - 0.10)
+        for q in 0..5 {
+            let a = d.span(0.2, 2.9)
+            let e = s * d.span(0.25, 0.80)
+            let m = v3(c.x + cos(a) * e, c.y + sin(a) * e * 0.8 - 0.1, far - 0.07)
+            k.faint_mark([m.add(v3(-0.13, 0.0, 0.0)), m.add(v3(-0.05, 0.07, 0.0)), m.add(v3(0.05, 0.06, 0.0)), m.add(v3(0.12, -0.02, 0.0))], 1.3, 21, 0.6)
+        }
+        x += d.span(0.88, 1.06)
+        i += 1
+    }
+    k.lk_reflect(from, 0.40, true, 1.0)
+}
+fn lk_isle_reach(a: f32) -> V2 { let w = 1.0 + 0.06 * sin(a * 3.0 + 0.7) + 0.035 * sin(a * 5.0 + 2.0); v2(3.05 * w, 1.95 * w) }
+
+fn Kit.lk_isle(mut k: Kit) {
+    let c = LK_ISLE
+    k.look = LK_GRASS
+    k.dye = 0
+    k.sheet(44, 6, { u, v =>
+        let a = -u * TAU
+        let r = lk_isle_reach(a)
+        let q = 1.0 - v
+        v3(c.x + cos(a) * r.x * q, 0.34 * power(1.0 - q * q, 0.42) - 0.01, c.z + sin(a) * r.y * q)
+    })
+    let d = dice(8)
+    k.look = ROCK
+    let a: f32 = 0.15
+    while a < TAU + 0.05 {
+        let r = d.span(0.085, 0.20)
+        let w = lk_isle_reach(a)
+        if sin(a) > -0.30 && !(abs(cos(a)) < 0.26 && sin(a) > 0.0) {
+            k.dye = [0u32, CLOUD, HAZE, 0, SILVER][(d.roll() * 4.99).to_u64()]
+            let e = k.put(shift(c.x + cos(a) * w.x * 0.99, r * 0.20, c.z + sin(a) * w.y * 0.99).then(turn_y(d.span(0.0, TAU))).then(turn_z(d.sway(0.25))))
+            k.ball(V3 {}, v3(r * d.span(1.05, 1.45), r * d.span(0.62, 0.85), r), 13)
+            k.at = e
+        }
+        a += r * 1.02 / 1.05 + d.span(0.0, 0.07)
+    }
+    k.dye = 0
+}
+
+fn lk_tile(a: V3, b: V3, x0: f32, x1: f32, u: f32, low: bool) -> V3 {
+    let half = a.x * 0.3827
+    let x = min(max(mix(x0, x1, u), -half), half)
+    let bow = sqrt(max(1.0 - power(abs(2.0 * u - 1.0), 2.0), 0.0))
+    let v = if low { 0.34 - 0.34 * bow } else { 1.0 }
+    let p = a.lerp(b, v)
+    let up = v3(0.0, a.x - b.x, b.y - a.y).norm()
+    v3(x * p.x / a.x, p.y, p.x * 0.9239).add(up.mul(0.020 * (1.0 - v) + 0.006))
+}
+
+fn Kit.lk_scales(mut k: Kit, prof: [V3], side: u64, long: f32) {
+    let rows = (long / 0.205).to_u64()
+    let e = k.put(turn_y(f(side) * PI / 4.0))
+    k.look = LK_ROOF
+    let o = v2(0.0, 0.0)
+    for r in 0..rows {
+        let a = through3(prof, f(r) / f(rows))
+        let b = through3(prof, min(f(r) + 1.36, f(rows)) / f(rows))
+        let half = a.x * 0.3827
+        let n = umax((half * 2.0 / 0.225 + 0.5).to_u64(), 2)
+        let up = v3(0.0, a.x - b.x, b.y - a.y).norm()
+        let w = half * 2.0 / f(n)
+        let odd = r % 2 == 1
+        let _ = k.fresh()
+        for i in 0..n + 1 {
+            let x0 = -half + w * (f(i) - if odd { 0.5 } else { 0.0 })
+            if x0 > half - 0.01 || (!odd && i == n) { continue }
+            let mid = abs(f(i) - if odd { f(n) * 0.5 } else { f(n - 1) * 0.5 })
+            let light = (r == 2 || r == 6) && mid < 0.6 || (r == 3 || r == 5) && mid < 1.1 || r == 4 && mid > 0.4 && mid < 1.6
+            k.dye = if light { SALMON } else if (i * 7 + r * 5 + side * 3) % 9 == 0 { TERRACOTTA } else { 0 }
+            for j in 0..6 {
+                let p0 = lk_tile(a, b, x0, x0 + w, f(j) / 6.0, true)
+                let p1 = lk_tile(a, b, x0, x0 + w, f(j + 1) / 6.0, true)
+                let p2 = lk_tile(a, b, x0, x0 + w, f(j + 1) / 6.0, false)
+                let p3 = lk_tile(a, b, x0, x0 + w, f(j) / 6.0, false)
+                k.tri(p0, p1, p2, up, up, up, o, o, o)
+                k.tri(p0, p2, p3, up, up, up, o, o, o)
+            }
+            k.touch([lk_tile(a, b, x0, x0 + w, 0.02 + 0.96 * f(j) / 8.0, true).add(up.mul(0.006)) for j in 0..9], 1.35, 10, 2, 0.80)
+        }
+    }
+    k.dye = 0
+    k.at = e
+}
+fn lk_bell(r: f32, y: f32) -> Vec<V3> { [v3(r * 1.34, y - 0.02, 0.0), v3(r * 1.18, y + 0.13, 0.0), v3(r * 0.98, y + 0.36, 0.0), v3(r * 0.78, y + 0.66, 0.0), v3(r * 0.58, y + 1.00, 0.0), v3(r * 0.40, y + 1.32, 0.0), v3(r * 0.27, y + 1.52, 0.0)] }
+
+fn Kit.lk_finery(mut k: Kit) {
+    let back = k.put(shift(LK_ISLE.x, 0.0, LK_ISLE.z))
+    let r: f32 = 1.86
+    let t0 = LK_DECK + 2.42 + 0.15
+    for i in [0u64, 1, 2, 6, 7] { k.lk_scales(lk_bell(r, t0), i, 2.55) }
+    k.look = LK_PETAL
+    let y = LK_DECK + 0.006
+    let rim: Vec<V3> = []
+    for i in 0..8 {
+        let a = f(i) * PI / 4.0
+        let long = if i % 2 == 0 { 1.36 } else { 0.98 }
+        let tip = v2(sin(a) * long, cos(a) * long)
+        for m in [1.0f32, -1.0] {
+            let b = a + m * PI / 8.0
+            let deep = v2(sin(b) * 0.46, cos(b) * 0.46)
+            k.dye = if m > 0.0 { SALMON } else { MINT }
+            k.lk_level(if m > 0.0 { [v2(0.0, 0.0), deep, tip] } else { [v2(0.0, 0.0), tip, deep] }, y)
+        }
+        rim.push(v3(tip.x, y + 0.006, tip.y))
+        rim.push(v3(sin(a + PI / 8.0) * 0.46, y + 0.006, cos(a + PI / 8.0) * 0.46))
+    }
+    rim.push(rim[0])
+    for i in 0..rim.len() - 1 { k.touch([rim[i], rim[i].add(rim[i + 1]).mul(0.5), rim[i + 1]], 1.5, 8, 1, 0.8) }
+    for r2 in [1.46f32, 1.52] { k.touch([v3(sin(f(i) / 48.0 * TAU) * r2, y + 0.006, cos(f(i) / 48.0 * TAU) * r2) for i in 0..49], 1.4, 8, 1, 0.55) }
+    k.dye = 0
+    for q in [(0u64, -0.33f32, CORAL, 0.120f32), (0, 0.33, WHITE, 0.105), (7, 0.0, MINT, 0.115), (1, 0.0, CORAL, 0.115), (6, 0.0, WHITE, 0.110), (2, 0.0, MINT, 0.110)] {
+        let e = k.put(turn_y(f(q.0) * PI / 4.0).then(shift(q.1, LK_DECK + 2.12, r * 0.9239)))
+        k.paper_lantern(v3(0.0, 0.0, 0.0), q.3, 0.92, q.2)
+        k.at = e
+    }
+    k.at = back
+}
+
+fn Kit.lk_pavilion(mut k: Kit) {
+    let back = k.put(shift(LK_ISLE.x, 0.0, LK_ISLE.z))
+    let r: f32 = 1.86
+    k.dye = 0
+    k.look = LK_WHITE
+    k.lathe([v2(r * 1.24, 0.16), v2(r * 1.24, LK_DECK - 0.26), v2(r * 1.14, LK_DECK - 0.26), v2(r * 1.14, LK_DECK - 0.05), v2(r * 1.17, LK_DECK - 0.05), v2(r * 1.17, LK_DECK), v2(0.0, LK_DECK)], 8)
+    let top = LK_DECK + 2.42
+    for i in 0..8 {
+        let a = (f(i) + 0.5) * PI / 4.0
+        let x = sin(a) * r
+        let z = cos(a) * r
+        k.look = LK_WHITE
+        k.turned(x, LK_DECK, z, [v2(0.115, 0.0), v2(0.115, 0.07), v2(0.082, 0.11), v2(0.066, 0.17), v2(0.070, 0.9), v2(0.060, 1.86), v2(0.074, 1.90), v2(0.074, 1.93), v2(0.062, 1.96), v2(0.112, 2.06), v2(0.112, 2.12), v2(0.0, 2.12)], 12)
+    }
+    for i in 0..8 {
+        let a = f(i) * PI / 4.0
+        let w = r * 0.3827 - 0.02
+        let e = k.put(turn_y(a).then(shift(0.0, 0.0, r * 0.9239)))
+        k.look = LK_WHITE
+        let ring: Vec<V2> = [v2(w, top - 0.36), v2(w, top), v2(-w, top), v2(-w, top - 0.36)]
+        for q in 1..12 { let u = f(q) / 12.0; ring.push(v2(mix(-w, w, u), top - 0.36 - 0.24 + 0.24 + 0.22 * power(sin(PI * u), 0.6))) }
+        k.prism(ring, -0.030, 0.030)
+        k.look = LK_ROOF
+        k.dye = CORAL
+        for q in 0..5 { let x = mix(-w, w, (f(q) + 0.5) / 5.0); k.touch([v3(x, top - 0.085, 0.036), v3(x, top - 0.070, 0.036)], 6.0, 10, 1, 0.9) }
+        k.dye = 0
+        if i != 0 {
+            k.look = LK_WHITE
+            k.box(-w, LK_DECK + 0.50, -0.022, w, LK_DECK + 0.545, 0.022)
+            k.box(-w, LK_DECK + 0.07, -0.016, w, LK_DECK + 0.10, 0.016)
+            for q in 0..5 { let x0 = mix(-w, w, f(q) / 5.0); let x1 = mix(-w, w, f(q + 1) / 5.0); k.rod(v3(x0, LK_DECK + 0.10, 0.0), v3(x1, LK_DECK + 0.50, 0.0), 0.0135, 4); k.rod(v3(x1, LK_DECK + 0.10, 0.0), v3(x0, LK_DECK + 0.50, 0.0), 0.0135, 4) }
+        }
+        k.at = e
+    }
+    k.look = LK_WHITE
+    k.lathe([v2(r * 1.02, top), v2(r * 1.10, top + 0.03), v2(r * 1.10, top + 0.11), v2(r * 1.16, top + 0.13), v2(r * 1.16, top + 0.17), v2(r * 0.9, top + 0.17)], 8)
+    let t0 = top + 0.15
+    k.look = LK_ROOF
+    k.lathe([v2(q.x, q.y) for q in lk_bell(r, t0)], 8)
+    k.lathe([v2(r * 1.10, t0 - 0.03), v2(r * 1.34, t0 - 0.045), v2(r * 1.34, t0 - 0.02)], 8)
+    k.look = LK_WHITE
+    for i in 0..8 {
+        let a = (f(i) + 0.5) * PI / 4.0
+        let o = v3(sin(a), 0.0, cos(a))
+        let prof = [v2(r * 1.40, t0 + 0.075), v2(r * 1.36, t0 + 0.0), v2(r * 1.20, t0 + 0.135), v2(r * 0.99, t0 + 0.37), v2(r * 0.79, t0 + 0.67), v2(r * 0.59, t0 + 1.01), v2(r * 0.41, t0 + 1.33), v2(r * 0.28, t0 + 1.53)]
+        k.tube(curve([v3(o.x * p.x, p.y + 0.012, o.z * p.x) for p in prof], 3), [0.030], 6)
+        k.ball(v3(o.x * r * 1.41, t0 + 0.10, o.z * r * 1.41), v3(0.045, 0.045, 0.045), 9)
+    }
+    let c0 = t0 + 1.50
+    k.lathe([v2(r * 0.31, c0), v2(r * 0.31, c0 + 0.07), v2(r * 0.22, c0 + 0.09)], 8)
+    for i in 0..8 { let a = (f(i) + 0.5) * PI / 4.0; k.rod(v3(sin(a) * r * 0.235, c0 + 0.06, cos(a) * r * 0.235), v3(sin(a) * r * 0.235, c0 + 0.46, cos(a) * r * 0.235), 0.024, 6) }
+    k.look = GLAZED_TWO
+    k.dye = TEAL
+    k.lathe([v2(r * 0.15, c0 + 0.07), v2(r * 0.15, c0 + 0.46)], 8)
+    k.dye = 0
+    k.look = LK_WHITE
+    k.lathe([v2(r * 0.22, c0 + 0.44), v2(r * 0.30, c0 + 0.46), v2(r * 0.30, c0 + 0.51), v2(r * 0.2, c0 + 0.51)], 8)
+    k.look = LK_ROOF
+    k.lathe([v2(r * 0.37, c0 + 0.49), v2(r * 0.27, c0 + 0.58), v2(r * 0.16, c0 + 0.76), v2(r * 0.07, c0 + 0.98), v2(0.02, c0 + 1.16)], 8)
+    k.look = GILT
+    k.turned(0.0, c0 + 1.12, 0.0, [v2(0.03, 0.0), v2(0.055, 0.04), v2(0.03, 0.08), v2(0.016, 0.12), v2(0.016, 0.42), v2(0.0, 0.44)], 10)
+    k.at = back
+}
+
+fn Kit.lk_landing(mut k: Kit) {
+    let back = k.put(shift(LK_ISLE.x, 0.0, LK_ISLE.z))
+    k.look = LK_WHITE
+    k.dye = 0
+    for i in 0..4 { let y = LK_DECK - 0.02 - 0.15 * f(i); let z = 1.98 + 0.17 * f(i); k.box(-0.62, y - 0.16, 1.5, 0.62, y, z) }
+    k.at = back
+}
+fn lk_arch(u: f32) -> f32 { 0.42 + 1.12 * power(sin(PI * u), 0.80) }
+
+fn Kit.lk_bridge(mut k: Kit) {
+    let a = v3(LK_ISLE.x + 2.45, 0.0, LK_ISLE.z + 0.25)
+    let b = v3(11.35, 0.0, -8.35)
+    let run = b.sub(a)
+    let l = run.len()
+    let e = k.put(shift(a.x, 0.0, a.z).then(turn_y(std.f32.atan2(-run.z, run.x))))
+    k.dye = 0
+    let n: u64 = 26
+    for s in [1.0f32, -1.0] {
+        k.look = LK_WHITE
+        let ring: Vec<V2> = []
+        for i in 0..n + 1 { let u = f(i) / f(n); ring.push(v2(u * l, lk_arch(u) + 0.02)) }
+        for i in 0..n + 1 { let u = 1.0 - f(i) / f(n); let v = 0.035 + 0.93 * u; ring.push(v2(v * l, lk_arch(v) - 0.17 - 0.10 * power(abs(2.0 * v - 1.0), 2.5))) }
+        k.prism(ring, 0.40 * s - 0.028, 0.40 * s + 0.028)
+        let m: u64 = 14
+        for i in 0..m + 1 {
+            let u = f(i) / f(m)
+            let y = lk_arch(u)
+            let thick = i == 0 || i == m || i == m / 2
+            k.rod(v3(u * l, y, 0.40 * s), v3(u * l, y + if thick { 0.60 } else { 0.50 }, 0.40 * s), if thick { 0.030 } else { 0.0150 }, if thick { 8 } else { 5 })
+            if thick { k.ball(v3(u * l, y + 0.65, 0.40 * s), v3(0.050, 0.050, 0.050), 10) }
+        }
+        k.tube([v3(f(i) / f(n) * l, lk_arch(f(i) / f(n)) + 0.50, 0.40 * s) for i in 0..n + 1], [0.028], 6)
+        k.tube([v3(f(i) / f(n) * l, lk_arch(f(i) / f(n)) + 0.22, 0.40 * s) for i in 0..n + 1], [0.0140], 5)
+    }
+    k.look = DECK
+    k.sheet(n, 1, { u, v => v3(u * l, lk_arch(u), mix(0.40, -0.40, v)) })
+    for i in 1..n { let u = f(i) / f(n); k.touch([v3(u * l, lk_arch(u) + 0.004, 0.37), v3(u * l, lk_arch(u) + 0.004, -0.37)], 1.2, 7, 2, 0.7) }
+    k.at = e
+}
+fn lk_slim(t: f32, r: f32) -> f32 { r * power(sin(PI * min(t * 0.86 + 0.09, 1.0)), 0.75) * (1.0 - 0.25 * t) }
+
+fn Kit.lk_poplar(mut k: Kit, x: f32, z: f32, tall: f32, r: f32, seed: u32) {
+    let d = dice(seed)
+    k.dye = 0
+    k.look = LK_BARK
+    k.rod(v3(x, 0.1, z), v3(x, tall * 0.2, z), 0.075, 7)
+    k.look = LK_LEAF + 3
+    let ring: Vec<V2> = []
+    for i in 0..19 { let t = f(i) / 18.0; ring.push(v2(x + lk_slim(t, r) * 0.80, tall * mix(0.10, 0.95, t))) }
+    for i in 0..19 { let t = 1.0 - f(i) / 18.0; ring.push(v2(x - lk_slim(t, r) * 0.80, tall * mix(0.10, 0.95, t))) }
+    k.lk_upright(ring, z)
+    for i in 0..(tall * 58.0).to_u64() {
+        let t = f(i) / (tall * 58.0)
+        let a = d.span(-1.0, 1.0)
+        let w = lk_slim(t, r)
+        let p = v3(x + a * w * 0.96, tall * mix(0.07, 0.95, t), z + 0.05 + 0.10 * (1.0 - a * a) + 0.10 * (1.0 - t))
+        let way = v3(a * 0.34 + d.sway(0.16), 1.0, 0.0).norm()
+        let tone = a * 0.42 + 0.45 + d.sway(0.42)
+        k.look = if tone < 0.22 { LK_LEAF + 1 } else if tone < 0.55 { LK_LEAF + 2 } else if tone < 0.88 { LK_LEAF + 3 } else { LK_LEAF + 4 }
+        k.leaf(p, way, v3(0.0, 0.2, 1.0).norm(), d.span(0.30, 0.46), d.span(0.10, 0.15))
+    }
+}
+
+fn Kit.lk_blade(mut k: Kit, p: V3, tall: f32, lean: f32, wide: f32) {
+    k.sheet(2, 9, { u, v =>
+        let w = wide * (u - 0.5) * power(max(1.0 - v, 0.0), 0.62) * (0.62 + 0.38 * sin(PI * min(v + 0.20, 1.0)))
+        let over = lean * (0.30 * v + 0.70 * v * v * v)
+        v3(p.x + over + w, p.y + tall * (v - 0.30 * abs(lean) / tall * v * v * v), p.z + if u == 0.5 { 0.018 } else { 0.0 })
+    })
+}
+
+fn Kit.lk_iris(mut k: Kit, p: V3, tall: f32, lean: f32, s: f32, pale: bool) {
+    let e = p.add(v3(lean, tall, 0.0))
+    k.look = LK_BLADE
+    k.dye = SAGE
+    k.tube([p, p.lerp(e, 0.5).add(v3(-lean * 0.15, 0.0, 0.0)), e], [0.0135], 5)
+    k.leaf(p.lerp(e, 0.80), v3(-0.35, 1.0, 0.15).norm(), v3(0.0, 0.1, 1.0), s * 0.8, s * 0.30)
+    k.look = LK_PETAL
+    let n = v3(0.0, 0.25, 1.0).norm()
+    k.dye = if pale { LILAC } else { LAVENDER }
+    for a in [-0.42f32, 0.42] { k.leaf(e.add(v3(0.0, 0.0, -0.01)), v3(a, 1.0, 0.0).norm(), n, s * 0.92, s * 0.62) }
+    k.leaf(e.add(v3(0.0, 0.0, 0.01)), v3(0.05, 1.0, 0.0).norm(), n, s * 0.80, s * 0.55)
+    k.dye = if pale { LAVENDER } else { WISTERIA }
+    for a in [-1.0f32, 1.0] { k.leaf(e.add(v3(0.0, 0.01, 0.02)), v3(a, -0.42, 0.2).norm(), n, s * 0.98, s * 0.58) }
+    k.leaf(e.add(v3(0.0, 0.01, 0.035)), v3(0.10, -1.0, 0.25).norm(), n, s * 0.95, s * 0.66)
+    k.dye = 0
+    k.touch([e.add(v3(0.0, 0.0, 0.05)), e.add(v3(0.01, -s * 0.34, 0.075))], 3.4, 3, 1, 1.0)
+}
+
+fn Kit.lk_reeds(mut k: Kit, x: f32, z: f32, wide: f32, deep: f32, count: u64, tall: f32, kind: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..count {
+        let g = f(i) / f(count)
+        let a = d.sway(1.0)
+        let p = v3(x + a * wide * 0.62, -0.02, z + mix(-deep, deep, g))
+        let h = tall * d.span(0.66, 1.06) * (1.0 - 0.22 * a * a)
+        k.look = LK_BLADE
+        k.dye = if g < 0.35 { [JADE, PETROL, JADE][(d.roll() * 2.99).to_u64()] } else if g < 0.7 { [0u32, SEA, SAGE][(d.roll() * 2.99).to_u64()] } else { [0u32, SURF, SAGE][(d.roll() * 2.99).to_u64()] }
+        k.lk_blade(p, h, (a * 0.34 + d.sway(0.14)) * h, d.span(0.075, 0.115))
+        if kind == 1 && i % 4 == 1 {
+            let q = v3(x + d.sway(wide * 0.6), -0.02, p.z + 0.03)
+            let e = q.add(v3((q.x - x) * 0.30, tall * d.span(0.98, 1.22), 0.0))
+            k.dye = SAGE
+            k.rod(q, e, 0.0140, 5)
+            k.look = CASK
+            k.dye = CHESTNUT
+            k.tube([e.add(v3(0.0, -0.31, 0.0)), e.add(v3(0.0, -0.285, 0.0)), e.add(v3(0.0, -0.10, 0.0)), e.add(v3(0.0, -0.075, 0.0))], [0.014, 0.043, 0.043, 0.012], 9)
+        }
+        if kind == 2 && i % 3 == 2 { k.lk_iris(v3(x + wide * (f(i) / f(count) * 1.7 - 0.9) + d.sway(0.05), -0.02, p.z + 0.06), tall * d.span(0.72, 1.12), d.sway(0.08), d.span(0.17, 0.21), i % 2 == 0) }
+    }
+    k.dye = 0
+}
+
+fn Kit.lk_pad(mut k: Kit, x: f32, y: f32, r: f32, tone: u64, turn: f32) {
+    let c = lk_afloat(x, y)
+    let up = v3(0.0, 1.0, 0.0)
+    let o = v2(0.0, 0.0)
+    k.look = LK_BLADE
+    for q in 0..2 {
+        k.dye = if q == 0 { [SURF, MINT, SURF, MEADOW][tone % 4] } else { [SEA, GROVE, SURF, SAGE][tone % 4] }
+        let _ = k.fresh()
+        let w = r * (1.0 - 0.10 * f(q))
+        let h = 0.012 + 0.004 * f(q)
+        let m = v3(c.x - 0.10 * r * sin(turn), h, c.z - 0.10 * r * cos(turn))
+        let n: u64 = 18
+        for i in 0..n {
+            let a = turn + 0.20 + f(i) / f(n) * (TAU - 0.40)
+            let b = turn + 0.20 + f(i + 1) / f(n) * (TAU - 0.40)
+            k.tri(m, v3(c.x + sin(a) * w, h, c.z + cos(a) * w), v3(c.x + sin(b) * w, h, c.z + cos(b) * w), up, up, up, o, o, o)
+        }
+    }
+    k.dye = 0
+    for i in 0..5 { let a = turn + 0.75 + f(i) * 1.18; k.touch([v3(c.x - 0.10 * r * sin(turn), 0.022, c.z - 0.10 * r * cos(turn)), v3(c.x + sin(a) * r * 0.78, 0.022, c.z + cos(a) * r * 0.78)], 1.1, 6, 0, 0.7) }
+}
+
+fn Kit.lk_lily(mut k: Kit, x: f32, y: f32, s: f32, white: bool) {
+    let c = lk_afloat(x, y).add(v3(0.0, 0.03, 0.0))
+    k.look = LK_PETAL
+    for ring in 0..3 {
+        let n: u64 = [9u64, 8, 5][ring]
+        for i in 0..n {
+            let a = (f(i) + 0.5 * f(ring % 2)) / f(n) * TAU
+            let lift = [0.38f32, 0.85, 1.7][ring]
+            let d = v3(sin(a), lift, cos(a)).norm()
+            let l = s * [0.56f32, 0.50, 0.38][ring]
+            k.dye = if white { [CLOUD, WHITE, CLOUD][ring] } else { [0u32, BLUSH, ROSE][ring] }
+            k.leaf(c, d, v3(sin(a) * -lift, 1.0, cos(a) * -lift).norm(), l, l * 0.46)
+        }
+    }
+    k.look = PETAL
+    k.dye = YELLOW
+    k.ball(c.add(v3(0.0, s * 0.14, 0.0)), v3(s * 0.09, s * 0.06, s * 0.09), 9)
+    k.dye = 0
+}
+
+fn Kit.lk_drift(mut k: Kit, x: f32, y: f32, wide: f32, high: f32, count: u64, flowers: u64, seed: u32) {
+    let d = dice(seed)
+    let kept: Vec<V3> = []
+    for i in 0..count * 9 {
+        if kept.len() >= count { break }
+        let a = d.roll() * TAU
+        let q = sqrt(d.roll())
+        let px = x + cos(a) * wide * q
+        let py = y + sin(a) * high * q
+        let t = 1.0 - py / LK_EYE
+        let r = d.span(0.17, 0.34)
+        let clear = true
+        for o in kept { let dx = o.x - px; let dy = (o.y - py) * 2.9 / t; if sqrt(dx * dx + dy * dy) < (o.z + r) * t * 0.96 { clear = false } }
+        if !clear { continue }
+        kept.push(v3(px, py, r))
+        k.lk_pad(px, py, r, i, d.span(0.0, TAU))
+    }
+    for i in 0..umin(flowers, kept.len()) { let q = kept[i]; k.lk_lily(q.x + 0.02, q.y + 0.01, d.span(0.36, 0.46), i % 4 == 3) }
+}
+
+fn Kit.lk_hosta(mut k: Kit, p: V3, s: f32, n: u64) {
+    let spin = k.dice.roll() * TAU
+    for ring in 0..2 {
+        for i in 0..n {
+            let a = spin + (f(i) + 0.5 * f(ring)) / f(n) * TAU + k.dice.sway(0.12)
+            if cos(a) < -0.75 { continue }
+            let out = v3(sin(a), 0.0, cos(a))
+            let long = s * k.dice.span(0.85, 1.1) * if ring == 0 { 1.0 } else { 0.78 }
+            let rise: f32 = if ring == 0 { 0.62 } else { 1.05 }
+            let side = v3(cos(a), 0.0, -sin(a))
+            for q in 0..2 {
+                k.look = LK_BLADE
+                k.dye = if q == 0 { MEADOW } else { [SAGE, 0u32, GROVE][i % 3] }
+                let w = s * (0.44 - 0.10 * f(q))
+                k.sheet(4, 7, { u, v =>
+                    let a2 = u * 2.0 - 1.0
+                    let c = p.go(out, long * v).go(UP, long * (rise * v - (rise * 0.92) * v * v) + 0.02 + 0.004 * f(q))
+                    c.go(side, a2 * w * 0.5 * power(sin(PI * min(0.06 + 0.94 * power(v, 0.72), 1.0)), 0.8)).go(UP, 0.05 * s * abs(a2))
+                })
+            }
+        }
+    }
+    k.dye = 0
+}
+
+fn Kit.lk_hydrangea(mut k: Kit, p: V3, r: f32, tall: f32, heads: u64, seed: u32) {
+    let d = dice(seed)
+    let e = k.put(shift(p.x, p.y + tall * 0.50, p.z).then(turn_y(-std.f32.atan2(p.x, 9.0 - p.z))))
+    k.dye = 0
+    k.look = LK_SOFT + 4
+    k.ball(v3(0.0, -0.02, -0.06), v3(r * 0.90, tall * 0.50, r * 0.60), 20)
+    let n = (r * tall * 420.0).to_u64()
+    for i in 0..n {
+        let g = f(i) / f(n)
+        let a = d.span(-1.50, 1.50)
+        let h = mix(-1.15, 1.50, g)
+        let o = v3(sin(a) * cos(h), sin(h), cos(a) * cos(h))
+        let q = v3(o.x * r * 0.90, o.y * tall * 0.50, o.z * r * 0.60)
+        k.look = LK_BLADE
+        let light = o.y * 0.7 - o.x * 0.5 + d.sway(0.5)
+        k.dye = if light > 0.55 { MEADOW } else if light > 0.10 { SAGE } else if light > -0.35 { 0 } else { GROVE }
+        k.leaf(q, v3(o.x * 0.8 + d.sway(0.5), -0.35 + 0.5 * o.y, 0.25).norm(), v3(o.x * 0.6, 0.45, 1.0).norm(), d.span(0.17, 0.24), d.span(0.105, 0.140))
+    }
+    for i in 0..heads {
+        let a = (f(i) + 0.5) * 2.399
+        let q = sqrt((f(i) + 0.5) / f(heads))
+        let o = v3(cos(a) * q * 0.86, sin(a) * q * 0.76 + 0.16, 0.0)
+        let z = sqrt(max(1.0 - o.x * o.x - o.y * o.y, 0.02))
+        let m = v3(o.x * r, o.y * tall * 0.54, z * r * 0.62 + 0.07)
+        let s = d.span(0.092, 0.122)
+        let kind = (d.roll() * 5.99).to_u64()
+        k.look = LK_PETAL
+        k.dye = [CLOUD, LAVENDER, LILAC, LILAC, MORNING, LAVENDER][kind]
+        k.ball(m, v3(s * 0.90, s * 0.80, s * 0.80), 13)
+        for j in 0..12 {
+            let b = f(j) * 2.399 + a
+            let w = sqrt((f(j) + 0.35) / 12.0) * 0.98
+            let up = v3(cos(b) * w, sin(b) * w, sqrt(max(1.0 - w * w, 0.05)))
+            let h = m.add(v3(up.x * s * 0.94, up.y * s * 0.84, up.z * s * 0.84))
+            k.dye = if (j + i) % 3 == 0 { [WHITE, LILAC, CLOUD, BLUSH, WHITE, LILAC][kind] } else { [CLOUD, LAVENDER, LILAC, LILAC, MORNING, LAVENDER][kind] }
+            for t in 0..4 { let an = b + f(t) * PI * 0.5 + 0.4; k.leaf(h, v3(cos(an), sin(an), 0.0), v3(up.x * 0.5, up.y * 0.5 + 0.2, 1.0).norm(), s * 0.44, s * 0.40) }
+        }
+    }
+    k.dye = 0
+    k.at = e
+}
+
+fn Kit.lk_fringe(mut k: Kit, line: [V2], count: u64, tall: f32, lean: f32, seed: u32) {
+    let d = dice(seed)
+    for i in 0..count {
+        let g = (f(i) + d.roll()) / f(count) * f(line.len() - 1)
+        let j = umin(g.to_u64(), line.len() - 2)
+        let q = line[j].add(line[j + 1].sub(line[j]).mul(g - f(j)))
+        let h = tall * d.span(0.55, 1.1)
+        k.look = LK_BLADE
+        k.dye = [0u32, SAGE, SEA, MEADOW, SURF][(d.roll() * 4.99).to_u64()]
+        let p = lk_lawn(q.x, q.y)
+        k.lk_blade(p.add(v3(0.0, -0.02, 0.01 + 0.02 * d.roll())), h, h * (lean + d.sway(0.35)), d.span(0.040, 0.062))
+    }
+    k.dye = 0
+}
+
+fn Kit.lk_growth(mut k: Kit) {
+    k.lk_hydrangea(lk_lawn(6.34, 1.92), 0.44, 0.80, 8, 21)
+    k.lk_hydrangea(lk_lawn(6.34, 1.14), 0.50, 0.90, 10, 22)
+    k.lk_hydrangea(lk_lawn(6.46, 0.44), 0.28, 0.52, 5, 23)
+    k.lk_hydrangea(lk_lawn(-6.34, 0.70), 0.36, 0.62, 7, 24)
+    k.lk_fringe([v2(-6.50, 1.10), v2(-6.70, 0.80), v2(-6.80, 0.42), v2(-6.88, 0.06), v2(-6.80, -0.02), v2(-6.56, 0.0)], 44, 0.30, -0.10, 31)
+    k.lk_fringe([v2(6.60, 2.30), v2(6.66, 1.92), v2(6.68, 1.52), v2(6.70, 1.10), v2(6.78, 0.45), v2(6.86, 0.06), v2(6.76, -0.02), v2(6.54, 0.02)], 62, 0.30, 0.08, 32)
+    k.lk_fringe([v2(5.98, 1.30), v2(6.03, 1.62), v2(5.95, 1.98), v2(5.84, 2.24), v2(5.86, 2.44)], 26, 0.42, -0.25, 33)
+    k.lk_hosta(lk_lawn(5.62, 0.84), 0.40, 6)
+    k.lk_hosta(lk_lawn(-5.98, 1.12), 0.40, 6)
+    k.dye = 0
+}
+
+fn Kit.lk_gleams(mut k: Kit) {
+    let d = dice(407)
+    for q in [(-3.55f32, 1.42f32), (-2.95, 1.78), (-1.35, 1.30), (-0.95, 2.05), (0.15, 1.62), (0.85, 1.12), (1.30, 1.66), (1.95, 0.98), (2.55, 0.80), (0.42, 2.38), (-1.95, 2.42), (1.12, 2.62), (3.30, 0.72), (6.02, 1.62), (-0.12, 0.98), (2.05, 2.18)] {
+        let p = lk_afloat(q.0, q.1)
+        k.glint(v3(p.x, 0.012, p.z), d.span(0.13, 0.30), 2.2, 1)
+    }
+    let c = lk_afloat(-2.6, 1.25)
+    k.petals(v3(c.x, 0.02, c.z), 1.45, 3.3, 7, [SAGE, MEADOW, BUTTER, GROVE])
+    let g = lk_lawn(-5.2, 0.62)
+    k.petals(v3(g.x, LK_BANK, g.z), 0.95, 3.4, 4, [MEADOW, SAGE, BUTTER])
+}
+
+fn Kit.lk_high(mut k: Kit) {
+    k.lk_open_water()
+    k.lk_far_shore()
+    let from = k.tris.len()
+    let a = lk_lawn(6.27, 2.52)
+    let b = lk_lawn(6.60, 2.60)
+    k.lk_poplar(a.x, a.z, 9.0, 0.60, 5)
+    k.lk_poplar(b.x, b.z, 7.6, 0.50, 6)
+    from = k.tris.len()
+    k.lk_isle()
+    k.lk_reflect(from, 0.30, true, 1.0)
+    from = k.tris.len()
+    k.lk_pavilion()
+    k.lk_landing()
+    k.lk_reflect(from, 0.30, false, 0.74)
+    k.lk_finery()
+    from = k.tris.len()
+    k.lk_bridge()
+    k.lk_reflect(from, 0.30, false, 1.0)
+    k.lk_bank()
+    k.lk_wall()
+    from = k.tris.len()
+    let r = lk_afloat(5.80, 1.36)
+    let q = lk_afloat(5.62, 1.06)
+    k.lk_reeds(r.x, r.z, 0.55, 0.55, 27, 1.55, 1, 21)
+    k.lk_reeds(q.x, q.z, 0.46, 0.14, 18, 0.80, 2, 23)
+    k.lk_reflect(from, 0.45, true, 1.0)
+    from = k.tris.len()
+    k.lk_willow()
+    k.lk_reflect(from, 0.30, true, 1.0)
+    k.lk_growth()
+    k.lk_fittings()
+    k.lk_ripples()
+    k.lk_gleams()
+    k.lk_drift(-2.38, 1.08, 0.74, 0.14, 14, 5, 71)
+    k.lk_drift(-0.78, 1.60, 0.50, 0.07, 8, 2, 72)
+    k.lk_drift(5.05, 1.22, 0.42, 0.13, 9, 3, 73)
+    k.lk_drift(4.55, 1.92, 0.34, 0.05, 6, 1, 74)
+}

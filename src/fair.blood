@@ -1,0 +1,32 @@
+namespace town
+
+pub fn Kit.pennant(mut k: Kit, p: V3, way: V3, long: f32, tall: f32, one: u32, two: u32) {
+    k.movers.push(Mover { kind: .Flag, at: k.at, a: p, b: way, s: long, r: tall, one, two, seed: k.dice.seed() })
+}
+pub const DOWNWIND: V3 = V3 { x: -0.70711, y: 0.10, z: 0.70711 }
+
+pub fn Kit.bunting(mut k: Kit, a: V3, b: V3, sag: f32, colors: [u32], seed: u32) {
+    if k.tick < 0.0 {
+        let from = k.shades.len().to_u32()
+        for c in colors { k.shades.push(c) }
+        k.movers.push(Mover { kind: .Bunting, at: k.at, a, b, s: sag, seed, from, count: colors.len().to_u32() })
+        return
+    }
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    k.mark([slung(a, b, sag, f(i) / 20.0) for i in 0..21], 1.8, 0)
+    k.look = CLOTH
+    let n = umax((b.sub(a).len() / 0.40).to_u64(), 2)
+    let out_ = b.sub(a).cross(v3(0.0, 1.0, 0.0)).norm()
+    for i in 0..n {
+        let t = (f(i) + 0.5) / f(n)
+        let p = slung(a, b, sag, t - 0.30 / f(n))
+        let q = slung(a, b, sag, t + 0.30 / f(n))
+        let m = p.lerp(q, 0.5).add(v3(0.0, -0.32, 0.0)).go(out_, d.sway(0.10) + 0.11 * sin(k.tick * TAU - f(i) * 0.8))
+        k.dye = colors[(i + seed.to_u64()) % colors.len()]
+        k.flat([p, m, q])
+    }
+    k.look = look
+    k.dye = dye
+}

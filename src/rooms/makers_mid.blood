@@ -1,0 +1,319 @@
+namespace town
+
+const MK_BENCH: V3 = V3 { x: -2.16, y: 0.0, z: -1.42 }
+const MK_BENCH_HIGH: f32 = 0.52
+
+fn Kit.mk_clockmaker(mut k: Kit) {
+    let base = k.put(shift(0.0, MK_MID, 0.0))
+    let tall = MK_MID_TOP - MK_MID
+    let l = MK_L
+    let r: f32 = -0.055
+    let back = -MK_DEEP
+    let brass = k.mk_brass()
+    let damask = k.stuff(Look { lay: .Damask, w: 0.50, h: 0.72, bevel: 0.0, rough: 0.0, pale: 0.98, mixed: 0.05, wash: v3(0.13, 0.42, 0.46), pair: TEAL, net: VERDIGRIS, spot: AMBER, pitch: 11.0, ink: 9, most: 0.055 })
+    k.look = damask
+    k.dye = 0
+    k.shell(l, r, 0.0, tall, MK_DEEP, false)
+    k.wall(l - 0.06, 0.0, r + 0.02, tall, back, 0.16, [hole(-2.33, 0.90, 1.44, 1.44, .Circle)])
+    k.look = k.stuff(Look { lay: .Tiles, w: 0.34, h: 0.34, pale: 0.92, bevel: 0.008, mixed: 0.16, motley: 0.5, rough: 0.02, wash: v3(0.84, 0.60, 0.36), pair: NUT, pitch: 8.0, ink: 7, most: 0.5 })
+    k.box(l - 0.06, -0.03, back - 0.1, r + 0.02, 0.0, 0.0)
+    k.ceiling(l, r, tall, MK_DEEP, PAINTED, PETROL)
+    k.wainscot(l, r, 0.0, 0.78, back, 6, CHERRY)
+    k.side_wainscot(l, 1.0, MK_DEEP - 0.01, 0.0, 0.78, 4, CHERRY)
+    k.side_wainscot(r, -1.0, MK_DEEP - 0.01, 0.0, 0.78, 4, CHERRY)
+    k.look = brass
+    k.dye = 0
+    k.box(l, tall - 0.085, back, r, tall - 0.060, back + 0.030)
+    for i in 0..5 { for j in 0..3 {
+        let b = k.put(shift(mix(l, r, (f(i) + 0.5) / 5.0), tall, -0.55 - 1.10 * f(j)))
+        k.look = brass
+        k.turned(0.0, 0.0, 0.0, [v2(0.0, -0.050), v2(0.035, -0.045), v2(0.060, -0.028), v2(0.130, -0.022), v2(0.150, 0.0)], 12)
+        k.at = b
+    } }
+    k.sash(-2.33, 0.90, 1.44, 1.44, back, .Circle, 1, 1, AMBER, 1, 22)
+    let face = k.put(shift(-2.33, 1.62, back - 0.030))
+    k.look = PAINTED
+    k.dye = PETROL
+    k.prism_ring(0.525, 0.545, 0.0, 0.020, 48)
+    for i in 0..12 {
+        let b = k.put(turn_z(f(i) * TAU / 12.0))
+        let w: f32 = if i % 3 == 0 { 0.030 } else { 0.017 }
+        k.prism([v2(-w, 0.545), v2(w, 0.545), v2(w * 1.25, 0.680), v2(-w * 1.25, 0.680)], 0.0, 0.020)
+        k.at = b
+    }
+    for q in [(-10.0f32 / 12.0 - 1.0 / 72.0, 0.36f32, 0.062f32), (-1.0 / 6.0, 0.53, 0.045)] {
+        let b = k.put(turn_z(-q.0 * TAU))
+        k.prism([v2(-q.2 * 0.40, -0.11), v2(q.2 * 0.40, -0.11), v2(q.2, q.1 * 0.60), v2(0.0, q.1), v2(-q.2, q.1 * 0.60)], 0.018, 0.034)
+        k.at = b
+    }
+    k.look = brass
+    k.dye = 0
+    k.ball(v3(0.0, 0.0, 0.034), v3(0.060, 0.060, 0.026), 14)
+    k.at = face
+    for c in mk_clocks() { let b = k.mk_to_clock(c); k.mk_clock_case(c.kind); k.at = b }
+    let tall_ = k.put(shift(MK_TALL_X, 0.0, back + 0.04))
+    k.tall_clock(2.16, CHERRY, AMBER)
+    k.at = tall_
+
+    let bench = k.put(shift(MK_BENCH.x, 0.0, MK_BENCH.z))
+    k.mk_clock_bench(1.72, MK_BENCH_HIGH, 0.58)
+    let on = MK_BENCH_HIGH
+    let a = k.put(shift(-0.70, on, -0.32).then(scale(0.62, 0.62, 0.62))); k.reading_lamp(0.0, 0.0, 0.0, 1.5); k.at = a
+    let b = k.put(shift(0.30, on, -0.13).then(turn_y(-0.25)).then(scale(0.80, 0.80, 0.80))); k.table_lens(0.115); k.at = b
+    let c = k.put(shift(0.68, on + 0.205, -0.30)); k.look = brass; k.block(0.0, -0.205, 0.0, 0.18, 0.030, 0.12); k.box(-0.012, -0.18, -0.02, 0.012, -0.10, 0.02); let c2 = k.put(scale(0.92, 0.92, 0.92)); k.mk_dial(0.115, k.mk_copper()); k.at = c2; k.at = c
+    k.glass_bell(0.68, on, -0.29, 0.155, 0.40)
+    let d = k.put(shift(-0.36, on + 0.012, -0.10).then(turn_x(-PI * 0.5)))
+    for i in 0..2 {
+        let q = [(0.02f32, 0.0f32, 10.0f32), (0.150, 0.03, 8.0)][i]
+        let e = k.put(shift(q.0, q.1, 0.0).then(scale(0.20, 0.20, 0.14)))
+        k.mk_cog(q.2, 4, if i == 0 { brass } else { k.mk_copper() }, brass, 0.3 * f(i))
+        k.at = e
+    }
+    k.at = d
+    k.wood(CHERRY)
+    k.box(-0.54, on, -0.275, -0.20, on + 0.022, -0.215)
+    for i in 0..3 {
+        let q = [(-0.455f32, 0.095f32, 14.0f32, 0.27f32), (-0.325, 0.078, 10.0, 0.27), (-0.235, 0.060, 8.0, 0.24)][i]
+        let e = k.put(shift(q.0, on + q.1, -0.245).then(scale(q.3, q.3, 0.16)))
+        k.mk_cog(q.2, [6u64, 5, 4][i], if i == 1 { k.mk_copper() } else { brass }, brass, 0.2 * f(i))
+        k.at = e
+    }
+    k.at = bench
+    k.milk_stool(MK_BENCH.x - 0.02, 0.0, MK_BENCH.z - 0.80, 0.30, 0.17, CHERRY)
+    let warm = k.print(.Sprigs, 0.16, 0.16, CORAL, CREAM, AMBER, CRIMSON)
+    k.rug(-1.52, -1.52, -0.32, -0.34, 0.004, warm, CREAM, 0)
+    let chair = k.put(shift(-0.88, 0.0, -1.02).then(turn_y(-0.55)).then(scale(0.65, 0.65, 0.65)))
+    k.armchair(CORAL)
+    k.at = chair
+    k.crate(-3.32, 0.0, -2.98, 0.40, 0.34, 0.06)
+    k.mk_worlds_stand()
+    k.pendant(-2.33, tall, -1.30, 0.40, 1, AMBER, 2.4)
+    k.lamp(v3(-3.75, 1.75, -2.30), 0.85, 0.10, 2.4, v3(1.0, 0.88, 0.66))
+    k.lamp(v3(-1.05, 1.75, -2.30), 0.85, 0.10, 2.4, v3(1.0, 0.88, 0.66))
+    k.at = base
+}
+
+fn mk_clockmaker_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MK_MID
+    let master = workman(6, MUSTARD, UMBER, 0)
+    master.1.hat = .No
+    master.1.hair = SILVER
+    master.1.style = .Swept
+    master.1.beard = .Lip
+    master.1.glasses = true
+    let old = s.dress(collared(master, 1, CRIMSON))
+    s.stay(old, v3(MK_BENCH.x - 0.02, y, MK_BENCH.z - 0.80), 0.0, Doing { act: .Tinker, high: 0.30, far: MK_BENCH_HIGH }, 20, 2)
+    let lad = s.dress(boy(3, ORANGE, UMBER))
+    s.stay(lad, v3(-3.32, y + 0.34, -2.98), -0.30, Doing { act: .Point }, 16, 3)
+    let guest = s.dress(granny(2, SKYBLUE, IVORY))
+    s.stay(guest, v3(-0.910, y, -0.930), -0.55, Doing { act: .Doze, high: 0.362 }, 12, 4)
+}
+
+fn Kit.mk_roll_end(mut k: Kit, x: f32, y: f32, z: f32, r: f32, long: f32, dye: u32) {
+    k.look = FABRIC
+    k.dye = dye
+    k.rod(v3(x, y, z - long), v3(x, y, z), r, 14)
+    k.spot2(x, y, z, r, r)
+    let a0 = k.dice.span(0.0, 6.0)
+    k.faint_mark([v3(x + cos(a0 + f(i) * 0.72) * r * (0.10 + 0.047 * f(i)), y + sin(a0 + f(i) * 0.72) * r * (0.10 + 0.047 * f(i)), z + 0.004) for i in 0..16], 1.4, ink_of(Look { lined: false, ..Look {} }, dye), 0.9)
+}
+
+fn Kit.mk_sewing_machine(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    let brass = k.mk_brass()
+    k.wood(HONEY)
+    k.box(-0.19, 0.0, -0.09, 0.19, 0.022, 0.09)
+    k.look = PAINTED
+    k.dye = NAVY
+    k.box(-0.175, 0.022, -0.065, 0.175, 0.045, 0.065)
+    k.prism([v2(0.165, 0.045), v2(0.165, 0.215), v2(0.145, 0.240), v2(-0.120, 0.240), v2(-0.155, 0.220), v2(-0.160, 0.110), v2(-0.115, 0.110), v2(-0.110, 0.165), v2(-0.070, 0.180), v2(0.055, 0.180), v2(0.085, 0.160), v2(0.095, 0.045)], -0.032, 0.032)
+    k.look = brass
+    k.dye = 0
+    k.rod(v3(-0.137, 0.045, 0.0), v3(-0.137, 0.112, 0.0), 0.006, 6)
+    k.rod(v3(-0.137, 0.238, 0.0), v3(-0.137, 0.262, 0.0), 0.009, 7)
+    for i in 0..5 { let u = f(i) / 4.0; k.ball(v3(mix(-0.09, 0.125, u), 0.211 + 0.008 * sin(f(i) * 2.0), 0.034), v3(0.011, 0.011, 0.006), 7) }
+    k.ball(v3(0.128, 0.120, 0.034), v3(0.017, 0.017, 0.006), 8)
+    let w = k.put(shift(0.185, 0.165, 0.0).then(turn_y(PI * 0.5)))
+    k.look = brass
+    k.prism_ring(0.052, 0.072, -0.010, 0.012, 20)
+    for i in 0..3 { let a = f(i) * TAU / 3.0; k.bar([v2(0.0, 0.0), v2(cos(a) * 0.056, sin(a) * 0.056)], 0.0, 0.014, 0.012, false) }
+    k.at = w
+    k.wood(PINE)
+    k.turned(0.060, 0.240, 0.0, [v2(0.0, 0.0), v2(0.022, 0.0), v2(0.014, 0.008), v2(0.014, 0.044), v2(0.022, 0.052), v2(0.0, 0.052)], 12)
+    k.look = WOOL
+    k.dye = CRIMSON
+    k.turned(0.060, 0.240, 0.0, [v2(0.014, 0.008), v2(0.021, 0.012), v2(0.021, 0.040), v2(0.014, 0.044)], 12)
+    k.look = look
+    k.dye = dye
+}
+const MK_STAND: V3 = V3 { x: 3.34, y: 0.14, z: -1.72 }
+const MK_SEAM: V3 = V3 { x: 2.00, y: 0.47, z: -1.72 }
+
+fn Kit.mk_dressmaker(mut k: Kit) {
+    let base = k.put(shift(0.0, MK_MID, 0.0))
+    let tall = MK_MID_TOP - MK_MID
+    let l: f32 = 0.055
+    let r = MK_R
+    let back = -MK_DEEP
+    let brass = k.mk_brass()
+    let paper = k.stuff(Look { lay: .Harlequin, w: 0.36, h: 0.56, bevel: 0.0, rough: 0.0, pale: 0.98, mixed: 0.04, wash: v3(0.93, 0.88, 0.985), pair: LILAC, net: WHITE, spot: WHITE, span: 10.0, pitch: 11.0, ink: 12, most: 0.055 })
+    k.look = paper
+    k.dye = 0
+    k.shell(l, r, 0.0, tall, MK_DEEP, false)
+    k.wall(l - 0.02, 0.0, r + 0.06, tall, back, 0.16, [hole(2.24, 0.86, 1.00, 1.44, .Round)])
+    k.look = k.stuff(Look { lay: .Tiles, w: 0.36, h: 0.36, pale: 1.0, bevel: 0.008, mixed: 0.06, motley: 0.15, rough: 0.01, wash: v3(0.99, 0.98, 0.97), pair: LILAC, pitch: 9.5, ink: 12, most: 0.34 })
+    k.box(l - 0.02, -0.10, back - 0.1, r + 0.06, 0.0, 0.0)
+    k.ceiling(l, r, tall, MK_DEEP, WALL, WHITE)
+    k.look = PAINTED
+    k.dye = WHITE
+    k.box(l, tall - 0.110, back, r, tall, back + 0.040)
+    k.box(l, tall - 0.060, back, r, tall, back + 0.090)
+    for s in [-1.0f32, 1.0] { let x = if s < 0.0 { l } else { r }; k.box(min(x, x - s * 0.040), tall - 0.110, back, max(x, x - s * 0.040), tall, -0.004); k.box(min(x, x - s * 0.090), tall - 0.060, back, max(x, x - s * 0.090), tall, -0.004) }
+    k.wainscot(1.60, r, 0.0, 0.56, back, 4, WHITE)
+    k.side_wainscot(l, 1.0, MK_DEEP - 0.01, 0.0, 0.56, 4, WHITE)
+    k.side_wainscot(r, -1.0, MK_DEEP - 0.01, 0.0, 0.56, 4, WHITE)
+    k.sash(2.24, 0.86, 1.00, 1.44, back, .Round, 4, 4, WHITE, 3, 23)
+    let c = v2(2.33, -1.55)
+    k.look = PAINTED
+    k.dye = WHITE
+    k.turned(c.x, tall - 0.030, c.y, [v2(0.40, 0.030), v2(0.42, 0.0), v2(0.50, 0.0), v2(0.52, 0.030)], 34)
+    for i in 0..12 { let a = f(i) * TAU / 12.0; k.look = PETAL; k.dye = if i % 2 == 0 { PINK } else { MINT }; k.ball(v3(c.x + cos(a) * 0.46, tall - 0.040, c.y + sin(a) * 0.46), v3(0.052, 0.034, 0.052), 9) }
+    k.pendant(c.x, tall, c.y, 0.46, 2, ROSE, 2.2)
+
+    let racks = k.shelves(0.12, 1.56, 0.0, 2.34, back + 0.014, 0.36, 6, WHITE)
+    let rows: Vec<Vec<u32>> = [[EMERALD, SAGE, GREEN, MINT, JADE], [COBALT, SKYBLUE, TEAL, DUCK, ULTRAMARINE], [WISTERIA, MAUVE, VIOLET, LAVENDER, PLUM], [ROSE, PINK, CRIMSON, BLUSH, WINE], [CORAL, ORANGE, SALMON, SCARLET, APRICOT], [YELLOW, BUTTER, AMBER, LEMON, MUSTARD]]
+    for j in 0..umin(racks.len(), 6) {
+        let q: f32 = 0.0845
+        for i in 0..8 { k.mk_roll_end(0.12 + 0.085 + 0.1765 * f(i), racks[j] + q, back + 0.35 + 0.02 * f(i % 2), q, 0.30, rows[j][(i * 3 + j) % 5]) }
+        for i in 0..7 { k.mk_roll_end(0.12 + 0.173 + 0.1765 * f(i), racks[j] + q * 2.72, back + 0.34, q, 0.30, rows[j][(i * 2 + j * 3 + 1) % 5]) }
+    }
+
+    let mx: f32 = 3.56
+    let glass = hole(mx, 0.10, 0.92, 2.10, .Round)
+    k.look = AIR
+    k.dye = MORNING
+    k.flat([v3(q.x, q.y, back + 0.050) for q in glass])
+    k.dye = MAUVE
+    k.flat([v3(mx - 0.46, 0.10, back + 0.052), v3(mx + 0.46, 0.10, back + 0.052), v3(mx + 0.46, 0.44, back + 0.052), v3(mx - 0.46, 0.44, back + 0.052)])
+    k.look = brass
+    k.dye = 0
+    k.sweep([v3(q.x, q.y, back + 0.02) for q in glass], [v2(-0.075, 0.0), v2(-0.075, 0.040), v2(-0.045, 0.062), v2(-0.015, 0.050), v2(0.012, 0.030)], v3(0.0, 0.0, 1.0), true)
+    k.ball(v3(mx, 2.265, back + 0.05), v3(0.070, 0.060, 0.035), 12)
+    for s in [-1.0f32, 1.0] { k.ball(v3(mx + s * 0.10, 2.245, back + 0.05), v3(0.045, 0.038, 0.030), 10) }
+    for i in 0..3 { let q = mx - 0.30 + 0.12 * f(i); k.touch([v3(q, 0.95, back + 0.056), v3(q + 0.34, 1.75, back + 0.056)], [4.0f32, 2.2, 1.4][i], 1, 2, 0.95) }
+    k.curtain(2.92, 3.14, 0.02, 2.38, back + 0.10, FABRIC, ROSE, 0.0)
+    k.curtain(4.20, 3.98, 0.02, 2.38, back + 0.10, FABRIC, ROSE, 0.0)
+    k.look = brass
+    k.dye = 0
+    k.rod(v3(2.86, 2.40, back + 0.13), v3(4.26, 2.40, back + 0.13), 0.016, 8)
+    for x in [2.86f32, 4.26] { k.ball(v3(x, 2.40, back + 0.13), v3(0.034, 0.034, 0.034), 9) }
+
+    k.look = PAINTED
+    k.dye = WHITE
+    k.turned(MK_STAND.x, 0.0, MK_STAND.z, [v2(0.0, 0.0), v2(0.50, 0.0), v2(0.50, 0.10), v2(0.46, 0.118), v2(0.0, 0.118)], 32)
+    k.look = FABRIC
+    k.dye = ROSE
+    k.turned(MK_STAND.x, 0.118, MK_STAND.z, [v2(0.45, 0.0), v2(0.44, 0.022), v2(0.0, 0.022)], 32)
+    k.look = brass
+    k.dye = 0
+    k.turned(MK_STAND.x, 0.045, MK_STAND.z, [v2(0.50, 0.0), v2(0.512, 0.010), v2(0.50, 0.022)], 32)
+
+    let table = k.put(shift(MK_SEAM.x, 0.0, MK_SEAM.z))
+    k.farm_table(1.12, 0.52, MK_SEAM.y, WHITE)
+    let m = k.put(shift(-0.27, MK_SEAM.y, 0.02).then(scale(1.05, 1.05, 1.05)))
+    k.mk_sewing_machine()
+    k.at = m
+    k.look = FABRIC
+    k.cloth(12, 26, -1.0, FABRIC, { _, v => (FABRIC, if v > 0.93 { SKYBLUE } else { WHITE }) }, { u, v =>
+        let w = mix(-0.17, 0.17, u)
+        let s = v * 1.15
+        let top = MK_SEAM.y + 0.016
+        if s < 0.30 { v3(0.10 + w, top + 0.010 * sin(u * 9.0 + s * 12.0), mix(-0.02, 0.275, s / 0.30)) }
+        else if s < 0.74 { let q = (s - 0.30) / 0.44; v3(0.10 + w * (1.0 + 0.25 * q), top - 0.40 * q, 0.285 + 0.030 * sin(u * 14.0) * q + 0.05 * q) }
+        else { let q = (s - 0.74) / 0.41; v3(0.10 + 0.05 * q + w * (1.25 + 0.55 * q), 0.050 - 0.036 * q + 0.018 * abs(sin(u * 14.0)) * (1.0 - q * 0.6), 0.335 + 0.30 * q + 0.03 * sin(u * 14.0)) }
+    })
+    k.look = PETAL
+    k.dye = CRIMSON
+    k.ball(v3(0.42, MK_SEAM.y + 0.030, 0.10), v3(0.050, 0.034, 0.050), 12)
+    k.look = brass
+    k.dye = 0
+    for i in 0..4 { let a = f(i) * 1.5 + 0.4; k.rod(v3(0.42 + cos(a) * 0.020, MK_SEAM.y + 0.055, 0.10 + sin(a) * 0.020), v3(0.42 + cos(a) * 0.032, MK_SEAM.y + 0.096, 0.10 + sin(a) * 0.030), 0.003, 4); k.ball(v3(0.42 + cos(a) * 0.032, MK_SEAM.y + 0.098, 0.10 + sin(a) * 0.030), v3(0.008, 0.008, 0.008), 6) }
+    for i in 0..3 {
+        let x = 0.30 + 0.062 * f(i)
+        k.wood(PINE)
+        k.turned(x, MK_SEAM.y, -0.10, [v2(0.0, 0.0), v2(0.027, 0.0), v2(0.020, 0.010), v2(0.020, 0.058), v2(0.027, 0.068), v2(0.0, 0.068)], 12)
+        k.look = WOOL
+        k.dye = [TEAL, ORANGE, WISTERIA][i]
+        k.turned(x, MK_SEAM.y, -0.10, [v2(0.020, 0.010), v2(0.027, 0.014), v2(0.027, 0.054), v2(0.020, 0.058)], 12)
+    }
+    k.at = table
+    k.milk_stool(MK_SEAM.x + 0.10, 0.0, MK_SEAM.z - 0.52, 0.29, 0.16, ROSE)
+
+    let a = k.put(shift(0.62, 0.0, -0.98).then(turn_y(0.35)).then(scale(1.22, 1.22, 1.22)))
+    k.dress_form(0.0, 0.0, 0.0, IVORY, FABRIC)
+    k.at = a
+    let b = k.put(shift(4.10, 0.0, -0.98).then(turn_y(-0.45)).then(scale(1.24, 1.24, 1.24)))
+    k.dress_form(0.0, 0.0, 0.0, COBALT, FABRIC)
+    k.look = FABRIC
+    k.dye = AMBER
+    k.turned(0.0, 0.0, 0.0, [v2(0.086, 0.662), v2(0.098, 0.668), v2(0.098, 0.700), v2(0.084, 0.706)], 22)
+    k.at = b
+
+    let right = k.put(shift(r, 0.0, -1.95).then(turn_y(-PI * 0.5)))
+    k.look = brass
+    k.dye = 0
+    k.rod(v3(-0.95, 2.02, 0.075), v3(0.95, 2.02, 0.075), 0.014, 7)
+    let hues: [u32; 12] = [CRIMSON, CORAL, ORANGE, AMBER, LEMON, MINT, EMERALD, TEAL, SKYBLUE, COBALT, WISTERIA, ROSE]
+    k.look = FABRIC
+    for i in 0..12 {
+        k.dye = hues[i]
+        let x = -0.86 + 0.156 * f(i)
+        let long = 0.72 + 0.16 * sin(f(i) * 2.1)
+        k.sheet(2, 12, { u, v => v3(x + (u - 0.5) * 0.085 + 0.018 * sin(v * 6.0 + f(i)) * v, 2.035 - long * v, 0.092 + 0.012 * sin(v * 5.0 + f(i) * 2.0)) })
+    }
+    k.at = right
+    let left = k.put(shift(l, 0.0, -1.05).then(turn_y(PI * 0.5)))
+    k.ledge(-0.80, 0.86, 1.30, 0.0, 0.26, WHITE)
+    k.ledge(-0.80, 0.86, 1.88, 0.0, 0.26, WHITE)
+    k.hat_boxes(-0.52, 1.30, 0.14, 0.135, [SKYBLUE, CORAL])
+    k.hat_boxes(0.58, 1.30, 0.14, 0.135, [BUTTER, MINT])
+    k.hat_boxes(0.03, 1.88, 0.14, 0.125, [ROSE, WISTERIA])
+    for q in [(0.03f32, 1.30f32, STRAW, 0u32, TEAL), (-0.50, 1.88, FABRIC, CORAL, CREAM), (0.56, 1.88, FABRIC, NAVY, AMBER)] {
+        k.look = q.2
+        k.dye = q.3
+        k.turned(q.0, q.1, 0.14, [v2(0.0, 0.0), v2(0.150, 0.0), v2(0.152, 0.008), v2(0.075, 0.018), v2(0.070, 0.080), v2(0.048, 0.098), v2(0.0, 0.100)], 20)
+        k.look = FABRIC
+        k.dye = q.4
+        k.turned(q.0, q.1, 0.14, [v2(0.077, 0.016), v2(0.075, 0.042)], 20)
+    }
+    k.at = left
+    k.wood(PINE)
+    let sp = k.put(shift(1.62, 0.045, -0.52).then(turn_z(PI * 0.5)).then(turn_x(0.5)))
+    k.turned(0.0, -0.05, 0.0, [v2(0.0, 0.0), v2(0.045, 0.0), v2(0.034, 0.014), v2(0.034, 0.086), v2(0.045, 0.100), v2(0.0, 0.100)], 14)
+    k.look = WOOL
+    k.dye = CRIMSON
+    k.turned(0.0, -0.05, 0.0, [v2(0.034, 0.014), v2(0.043, 0.020), v2(0.043, 0.080), v2(0.034, 0.086)], 14)
+    k.at = sp
+    k.mark(curve([v3(1.66, 0.006, -0.50), v3(1.85, 0.006, -0.42), v3(2.05, 0.006, -0.62), v3(1.92, 0.006, -0.78), v3(2.20, 0.006, -0.84), v3(2.62, 0.006, -0.60), v3(2.95, 0.006, -0.72)], 6), 2.0, 2)
+    k.lamp(v3(0.90, 1.70, -2.10), 0.70, 0.10, 2.4, v3(1.0, 0.94, 0.86))
+    k.at = base
+}
+
+fn Stage.mk_turning(mut s: Stage, who: u32, at: V3, turn: f32, swing: f32, doing: Doing, cels: u64, hold: u64) {
+    let shots = [Shot { who, doing, t: f(i) / f(cels), turn: turn + swing * sin(f(i) / f(cels) * TAU), at } for i in 0..cels]
+    let track: Vec<Beat> = []
+    for i in 0..cels { for q in 0..hold { track.push(Beat { cel: i.to_u32(), at }) } }
+    s.enter(shots, track)
+}
+
+fn mk_dressmaker_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MK_MID
+    let bride = s.dress(haired(lady(1, YELLOW, WHITE), .Long, AUBURN))
+    s.mk_turning(bride, v3(MK_STAND.x, y + MK_STAND.y, MK_STAND.z), -0.15, 0.95, doing(.Stand), 20, 3)
+    let maker = s.dress(haired(maid(2, TEAL, NAVY, 0), .Bun, RAVEN))
+    s.stay(maker, v3(2.74, y, -1.36), 1.05, Doing { act: .Kneel, far: 0.32 }, 16, 2)
+    let hand = s.dress(maid(5, CORAL, RUST, WHITE))
+    s.stay(hand, v3(MK_SEAM.x + 0.10, y, MK_SEAM.z - 0.52), 0.0, Doing { act: .Sew, high: 0.29, far: 0.6, dye: WHITE }, 16, 2)
+    s.stay(0, v3(1.24, y, -0.62), 0.95, Doing { act: .Cat, gait: 0.0, far: 0.0, high: 1.05, dye: WHITE }, 12, 4)
+}

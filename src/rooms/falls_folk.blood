@@ -1,0 +1,265 @@
+namespace town
+
+const WF_MELON: u32 = 0
+const WF_GIRL: u32 = 1
+const WF_ANGLER: u32 = 2
+const WF_BOOT: u32 = 3
+const WF_BRAVE: u32 = 4
+const WF_COUNTS: u32 = 5
+const WF_FIRST: u32 = 6
+const WF_SECOND: u32 = 7
+const WF_SWINGS: u32 = 8
+const WF_SIR: u32 = 9
+const WF_NAN: u32 = 10
+const WF_SWIM: u32 = 11
+const WF_BALD: u32 = 12
+const WF_DRY: u32 = 13
+const WF_WARMS: u32 = 14
+fn Stage.wf_big(s: Stage, who: u32) -> f32 { s.folk[who.to_u64()].body.tall / TALL }
+
+fn Kit.wf_poser(mut k: Kit, stage: Stage, who: u32, p: Pose, place: Xf) -> Bones {
+    k.folk = true
+    let q = k.person(stage.folk[who.to_u64()], p, place)
+    k.folk = false
+    q
+}
+
+fn Kit.wf_crosser(mut k: Kit, stage: Stage, t: f32) {
+    let big = stage.wf_big(WF_GIRL)
+    let w = sin(t * TAU)
+    let a = wf_span(WF_CROSS, 0.42, t)
+    let place = shift(a.x, a.y + 0.020, a.z).then(turn_z(0.018 * w)).then(turn_y(0.10))
+    let l = wf_rope(WF_CROSS + 0.062, 0.0, t)
+    let r = wf_rope(WF_CROSS - 0.062, 0.0, t)
+    let hl = v3((l.x - a.x) / big, (l.y - a.y - 0.020) / big, (l.z - a.z) / big)
+    let hr = v3((r.x - a.x) / big, (r.y - a.y - 0.020) / big, (r.z - a.z) / big)
+    let look = between_(t, 0.30, 0.78, 0.12)
+    let p = Pose {
+        hips: v3(0.012 * w, -0.034, -0.040), hip_turn: v3(0.0, 0.10, 0.0), chest: v3(0.05 * w, 0.12, 0.02 * w), head: v3(mix(0.34, 0.04, look), mix(-0.02, 0.24, look), 0.05 * w),
+        foot_l: v3(0.095, ANKLE, 0.015), foot_r: v3(-0.095, ANKLE, -0.020), out_: v2(0.42, 0.42), knees: v3(-0.18, 0.0, 1.0), beat: t * TAU, wind: v3(0.030 + 0.012 * w, 0.0, 0.020), face: if look > 0.5 { .Wow } else { .Calm },
+        left: arm_so(hl.x, hl.y + 0.016, hl.z - 0.052, v3(0.10, 0.05, 1.0), v3(0.0, -1.0, 0.1), 1), right: arm_so(hr.x, hr.y + 0.016, hr.z - 0.052, v3(-0.10, 0.05, 1.0), v3(0.0, -1.0, 0.1), 1),
+    }
+    let _ = k.wf_poser(stage, WF_GIRL, p, place)
+}
+fn wf_perch() -> V3 { wf_at(1.72, 1.06, -0.98) }
+
+fn Kit.wf_fisher(mut k: Kit, stage: Stage, t: f32) {
+    let who = stage.folk[WF_ANGLER.to_u64()]
+    let big = stage.wf_big(WF_ANGLER)
+    let high: f32 = 0.40
+    let s = wf_perch()
+    let place = shift(s.x + 0.06, s.y - high, s.z).then(turn_y(-1.50))
+    let p = pose_of(Doing { act: .Fish, high, far: 0.9, gait: 0.0 }, t, who.body)
+    let q = k.wf_poser(stage, WF_ANGLER, Pose { head: p.head.add(v3(0.18, 0.02, 0.0)), foot_l: p.foot_l.add(v3(0.0, 0.0, 0.03)), foot_r: p.foot_r.add(v3(0.0, 0.05, -0.05)), ..p }, place)
+    let xf = place.then(scale(big, big, big))
+    let r = xf.point(grip_at(q, 1))
+    let l = xf.point(grip_at(q, 0))
+    let bob = 0.010 * sin(t * TAU * 2.0) - 0.022 * between_(t, 0.60, 0.76, 0.05)
+    let tip = wf_at(0.66, 2.00 + 0.05 * between_(t, 0.60, 0.80, 0.07), -1.26)
+    let along = l.sub(r).norm()
+    k.look = CASK
+    k.dye = OCHRE
+    k.tube(curve([r.go(along, -0.16), l.go(along, 0.10), l.lerp(tip, 0.5).add(v3(0.0, 0.050, 0.0)), tip], 5), [0.0135, 0.0130, 0.0125, 0.0120, 0.0115, 0.0110, 0.0100, 0.0090, 0.0080, 0.0070, 0.0062, 0.0055, 0.0048, 0.0042, 0.0038, 0.0034], 6)
+    let fl = v3(tip.x + 0.010, WF_LEVEL + 0.030 + bob, tip.z)
+    k.mark([tip, tip.lerp(fl, 0.5).add(v3(0.012 * sin(t * TAU), 0.0, 0.0)), fl.add(v3(0.0, 0.035, 0.0))], 0.9, 0)
+    k.look = WF_WOOL
+    k.dye = 0
+    k.ball(fl.add(v3(0.0, -0.012, 0.0)), v3(0.026, 0.026, 0.026), 9)
+    k.dye = CRIMSON
+    k.ball(fl.add(v3(0.0, 0.012, 0.0)), v3(0.027, 0.026, 0.027), 9)
+    for i in 0..2 { let g = wf_part_of(t * 2.0 + 0.5 * f(i)); k.touch([v3(fl.x + cos(f(j) / 14.0 * TAU) * mix(0.05, 0.19, g), WF_LEVEL + 0.012, fl.z + sin(f(j) / 14.0 * TAU) * mix(0.05, 0.19, g)) for j in 0..15], 2.4, 1, 2, 0.8 * (1.0 - g)) }
+    k.dye = 0
+}
+
+fn Kit.wf_splashes(mut k: Kit, stage: Stage, t: f32) {
+    let push = between_(t, 0.22, 0.50, 0.10)
+    let duck = between_(t, 0.36, 0.80, 0.10)
+    let w = sin(t * TAU)
+    let a = v3(-0.74, WF_LEVEL - 0.735, -1.06)
+    let b = v3(0.20, WF_LEVEL - 0.760, -1.00)
+    let q0 = stand(t, 1.0)
+    let p = Pose { chest: v3(0.0, 0.06 + 0.16 * push, 0.0), head: v3(-0.42, 0.02, 0.05 * w), face: .Laugh, beat: t * TAU, ..q0 }.arms(
+        arm_so(0.130, 0.775 + 0.055 * push, mix(0.120, 0.330, push), v3(-0.1, 0.5, 0.8), v3(0.0, 0.1, 1.0), 0),
+        arm_so(-0.130, 0.775 + 0.055 * push, mix(0.120, 0.330, push), v3(0.1, 0.5, 0.8), v3(0.0, 0.1, 1.0), 0))
+    let _ = k.wf_poser(stage, WF_SWIM, p, shift(a.x, a.y, a.z).then(turn_y(0.92)))
+    let r = Pose { chest: v3(0.0, -0.10 * duck, 0.10 * duck), head: v3(0.12 + 0.34 * duck, -0.06 * duck, 0.14 * duck), face: .Laugh, beat: t * TAU, ..q0 }.arms(
+        arm_so(0.300, 0.790 + 0.015 * w, 0.100, v3(0.7, 0.0, 0.5), v3(0.0, -1.0, 0.0), 0),
+        arm_so(mix(-0.300, -0.250, duck), mix(0.790, 1.030, duck), mix(0.100, 0.220, duck), v3(0.1, mix(0.0, 1.0, duck), 0.3), v3(-0.3, -0.2, 1.0), 0))
+    let _ = k.wf_poser(stage, WF_BALD, r, shift(b.x, b.y, b.z).then(turn_y(-0.42)))
+    let d = dice(88)
+    for i in 0..18 {
+        let g = (t - 0.26 - 0.17 * d.roll()) / 0.32
+        let from = v3(-0.40 + d.sway(0.06), WF_LEVEL + 0.06, -0.84 + d.sway(0.10))
+        let to = v3(0.04 + d.sway(0.16), WF_LEVEL + d.span(0.0, 0.42), -0.76)
+        let up = d.span(0.16, 0.40)
+        let wide = d.span(4.0, 9.5)
+        if g <= 0.0 || g >= 1.0 { continue }
+        let at = from.lerp(to, g).add(v3(0.0, up * 4.0 * g * (1.0 - g), 0.0))
+        let way = to.sub(from).add(v3(0.0, up * 4.0 * (1.0 - 2.0 * g), 0.0)).norm()
+        k.touch([at.go(way, -0.022), at, at.go(way, 0.018)], wide * (1.0 - 0.4 * g), 1, 3, 0.95)
+    }
+}
+
+fn Kit.wf_boot(mut k: Kit, dye: u32, cuff: u32) {
+    k.look = LEATHER
+    k.dye = dye
+    let _ = k.fresh()
+    k.carve(v3(-0.08, -0.09, -0.10), v3(0.08, 0.20, 0.17), 0.0170, { p => blend(wf_limb(p, v3(0.0, 0.0, -0.012), v3(0.0, 0.200, -0.020), 0.052, 0.062), wf_limb(p, v3(0.0, -0.030, -0.012), v3(0.0, -0.036, 0.105), 0.050, 0.044), 0.025) })
+    k.dye = cuff
+    k.tube([v3(0.0, 0.135, -0.018), v3(0.0, 0.140, -0.018), v3(0.0, 0.195, -0.020), v3(0.0, 0.200, -0.020)], [0.060, 0.073, 0.075, 0.060], 14)
+    k.look = VOID
+    k.dye = 0
+    k.pk_level([v2(cos(f(i) / 14.0 * TAU) * 0.060, -0.020 + sin(f(i) / 14.0 * TAU) * 0.060) for i in 0..14], 0.202)
+    k.look = LEATHER
+    k.dye = GRAPHITE
+    k.box(-0.040, -0.092, -0.062, 0.040, -0.074, 0.142)
+}
+
+fn Kit.wf_pebble(mut k: Kit, stage: Stage, t: f32) {
+    let big = stage.wf_big(WF_BOOT)
+    let edge = wf_at(2.24, 2.30, -2.80)
+    let high: f32 = 0.42
+    let place = shift(edge.x, edge.y - high, -2.90).then(turn_y(-0.22))
+    let w = sin(t * TAU)
+    let shake = between_(t, 0.04, 0.60, 0.10)
+    let j = shake * sin(t * TAU * 6.0)
+    let h = high / big
+    let hand = v3(-0.330, h + 0.430 + 0.018 * j, 0.170).lerp(v3(-0.200, h + 0.300, 0.250), 1.0 - shake)
+    let q0 = seated(t, h)
+    let p = Pose { chest: v3(-0.10 * shake, 0.05, 0.0), head: v3(-0.34, mix(0.16, 0.05, shake), -0.05), face: if shake > 0.5 { .Calm } else { .Down },
+        foot_l: v3(0.085, h - 0.120, 0.250), foot_r: v3(-0.085, h - 0.140, 0.235), tip: v2(0.30 + 0.22 * w, 0.30 - 0.22 * w), out_: v2(0.35, 0.35), ..q0 }.arms(
+        reach(v3(0.105, h + 0.120, 0.180), v3(0.9, -0.3, -0.5), v3(-0.2, -0.1, 0.9), v3(0.0, -1.0, 0.1), 0),
+        arm_so(hand.x, hand.y, hand.z, v3(-0.75, 0.15, 0.6), v3(0.2, -0.9, 0.1), 1))
+    let q = k.wf_poser(stage, WF_BOOT, p, place)
+    k.folk = true
+    let b = k.put(place.then(scale(big, big, big)))
+    for i in 0..2 { for r in 0..5 { let a = q.knee[i].lerp(q.ankle[i], 0.42 + 0.11 * f(r)); k.touch([a.add(v3(-0.044, 0.004, 0.020)), a.add(v3(0.0, 0.0, 0.048)), a.add(v3(0.044, 0.004, 0.020))], 3.4, 2, 2, 0.9) } }
+    let g = grip_at(q, 1)
+    let c = k.put(shift(g.x - 0.055, g.y + 0.045, g.z - 0.012).then(turn_z(0.10 + 0.20 * j)).then(turn_y(1.25)).then(turn_x(mix(-0.30, PI, shake))))
+    k.wf_boot(PETROL, SAND)
+    k.at = c
+    let u = (t - 0.26) / 0.20
+    if u > 0.0 && u < 1.0 { k.look = ROCK; k.dye = GRAPHITE; k.ball(v3(g.x - 0.055, g.y - 0.19 - 0.95 * u * u, g.z), v3(0.020, 0.017, 0.018), 7) }
+    k.at = b
+    let e = k.put(shift(edge.x + 0.40, edge.y + 0.092, -3.00).then(turn_y(0.5)))
+    k.wf_boot(PETROL, SAND)
+    k.at = e
+    k.folk = false
+}
+fn wf_dive() -> V3 { wf_crags()[11].on(-2.64, 1.70, 0.0) }
+
+fn Kit.wf_daring(mut k: Kit, stage: Stage, t: f32) {
+    let place = shift(wf_dive().x, wf_dive().y - 0.004, wf_dive().z - 0.05).then(turn_y(0.34))
+    let go = between_(t, 0.0, 0.66, 0.08)
+    let a = sin(t / 0.66 * TAU * 2.0) * go
+    let bend = 0.5 - 0.5 * cos(t / 0.66 * TAU * 2.0 + 0.6)
+    let q0 = stand(t, 1.0)
+    let swing = mix(-1.0, 1.25, 0.5 + 0.5 * a)
+    let nose = 1.0 - go
+    let p = Pose {
+        hips: v3(0.0, -0.022 - 0.055 * bend * go, -0.03 * bend * go), hip_turn: v3(0.0, 0.12 * bend * go, 0.0), chest: v3(0.0, 0.16 * bend * go - 0.04 * nose, 0.0), head: v3(0.30, 0.14 * go + 0.06, 0.0),
+        foot_l: v3(0.050, ANKLE, 0.012), foot_r: v3(-0.050, ANKLE, 0.0), out_: v2(0.14, 0.14), knees: v3(0.02, 0.1, 1.0), beat: t * TAU, face: if go > 0.5 { .Wow } else { .Down }, ..q0 }
+    p = if go > 0.5 { p.arms(hang(swing, 0.24, 0.16), hang(swing, 0.24, 0.16)) } else {
+        p.arms(arm_so(0.045, 0.760, 0.150, v3(-0.5, 0.5, 0.4), v3(-0.5, 0.0, -0.8), 1), arm_so(-0.045, 0.745, 0.155, v3(0.5, 0.5, 0.4), v3(0.5, 0.0, -0.8), 1)) }
+    let _ = k.wf_poser(stage, WF_BRAVE, p, place)
+}
+fn wf_float() -> V3 { v3(-2.36, WF_LEVEL, -1.30) }
+
+fn Kit.wf_counter(mut k: Kit, stage: Stage, t: f32) {
+    let s = wf_float()
+    let w = sin(t * TAU)
+    let place = shift(s.x, s.y - 0.545 + 0.010 * w, s.z).then(turn_y(-0.42))
+    let beat = abs(sin(t * PI * 3.0))
+    let q0 = stand(t, 1.0)
+    let p = Pose { chest: v3(-0.06, -0.06, 0.05), head: v3(-0.10, -0.20 + 0.05 * beat, 0.06), face: if beat > 0.5 { .Talk } else { .Glad }, ..q0 }.arms(
+        arm_so(0.370, 1.010 + 0.060 * beat, 0.080, v3(0.26, 1.0, 0.10), v3(0.0, 0.0, 1.0), 2),
+        arm_so(-0.365, 1.080 - 0.075 * beat, 0.060, v3(-0.22, 1.0, 0.10), v3(0.0, 0.0, 1.0), 2))
+    let _ = k.wf_poser(stage, WF_COUNTS, p, place)
+}
+
+fn Kit.wf_pack(mut k: Kit, q: Bones, dye: u32, roll: u32) {
+    let at = k.put(q.chest.then(shift(0.0, 0.175, -0.155)))
+    k.look = FABRIC
+    k.dye = dye
+    let _ = k.fresh()
+    k.carve(v3(-0.19, -0.18, -0.13), v3(0.19, 0.19, 0.12), 0.030, { p => min(soft_box(p, V3 {}, v3(0.085, 0.105, 0.045), 0.055), soft_box(p, v3(0.0, -0.065, -0.075), v3(0.060, 0.040, 0.012), 0.030)) })
+    k.dye = roll
+    let _ = k.fresh()
+    k.tube([v3(-0.165, 0.200, -0.005), v3(-0.160, 0.200, -0.005), v3(0.160, 0.200, -0.005), v3(0.165, 0.200, -0.005)], [0.030, 0.055, 0.055, 0.030], 12)
+    k.look = LEATHER
+    k.dye = UMBER
+    for m in [-1.0f32, 1.0] { k.tube([v3(m * 0.080, 0.205, -0.066), v3(m * 0.080, 0.262, -0.005), v3(m * 0.080, 0.215, 0.054)], [0.0135], 5); k.tube([v3(m * 0.075, 0.150, 0.060), v3(m * 0.095, 0.195, 0.170), v3(m * 0.100, 0.060, 0.290), v3(m * 0.110, -0.075, 0.220)], [0.0150], 5) }
+    k.at = at
+}
+
+fn Kit.wf_climber(mut k: Kit, stage: Stage, who: u32, i: f32, pack: u32, roll: u32, rest_: bool, t: f32) {
+    let big = stage.wf_big(who)
+    let a = wf_at(4.10, 1.04, -2.80)
+    let b = wf_at(2.66, 2.30, -2.80)
+    let run = (a.x - b.x) / 9.0 / big
+    let rise = (b.y - a.y) / 9.0 / big
+    let place = shift(a.x - (a.x - b.x) / 9.0 * (i + 0.45), a.y + (b.y - a.y) / 9.0 * (i + 1.0), -3.06).then(turn_y(-1.32))
+    let w = sin(t * TAU)
+    let push = 0.5 - 0.5 * cos(t * TAU)
+    let q0 = stand(t, 1.0)
+    let stick = v3(0.170, 0.640 + 0.018 * push, 0.300)
+    let p = Pose {
+        hips: v3(0.0, 0.004 + 0.030 * push, 0.050 + 0.030 * push), hip_turn: v3(0.0, 0.10, 0.0), chest: v3(0.0, 0.12 + 0.03 * push, 0.0), head: v3(if rest_ { 0.55 + 0.10 * w } else { 0.12 * w + 0.28 }, -0.12, 0.04 * w),
+        foot_l: v3(0.065, ANKLE, -0.030), foot_r: v3(-0.065, ANKLE + rise, run * 1.02), tip: v2(-0.25 * push, 0.0), out_: v2(0.16, 0.16), knees: v3(0.04, 0.1, 1.0), beat: t * TAU, face: if rest_ { .Glad } else { .Calm }, ..q0 }.arms(
+        arm_so(stick.x, stick.y, stick.z, v3(-0.20, 0.30, 0.9), v3(-0.9, 0.0, 0.0), 1),
+        if rest_ { on_hip_right() } else { reach(v3(-0.080, 0.500 + rise * 0.55, run + 0.030), v3(0.9, -0.3, -0.5), v3(0.2, -0.2, 0.9), v3(0.0, -1.0, 0.1), 0) })
+    let q = k.wf_poser(stage, who, p, place)
+    k.folk = true
+    let c = k.put(place.then(scale(big, big, big)))
+    k.wf_pack(q, pack, roll)
+    let g = grip_at(q, 0)
+    k.look = WF_BARK
+    k.dye = CHESTNUT
+    k.rod(v3(g.x + 0.008, g.y + 0.130, g.z - 0.020), v3(g.x - 0.030, rise + 0.004, g.z + 0.110), 0.0150, 7)
+    k.look = WF_WOOL
+    k.dye = CRIMSON
+    k.ball(v3(g.x + 0.008, g.y + 0.135, g.z - 0.020), v3(0.026, 0.026, 0.026), 9)
+    k.at = c
+    k.folk = false
+}
+fn wf_bough() -> V3 { wf_at(-2.19, 14.018, -5.27) }
+const WF_ROPES: f32 = 1.66
+
+fn Kit.wf_swinger(mut k: Kit, stage: Stage, t: f32) {
+    let big = stage.wf_big(WF_SWINGS)
+    let a = 0.42 * sin(t * TAU)
+    let go = cos(t * TAU)
+    let b = wf_seen(wf_bough())
+    let near: f32 = -2.40
+    let o = wf_at(b.x, b.y, near)
+    let small = wf_size(wf_bough().z) / wf_size(near)
+    let back = k.put(shift(o.x, o.y, o.z).then(turn_x(wf_tilt(o, 0.92))).then(turn_z(a)).then(scale(small, small, small)))
+    k.look = WOOL
+    k.dye = SAND
+    let far: f32 = 0.16
+    for m in [-1.0f32, 1.0] { k.rod(v3(m * 0.086, -0.036, 0.0), v3(m * far, -WF_ROPES, 0.0), 0.0155, 6) }
+    k.look = WF_PLANK
+    k.dye = CLAY
+    let high: f32 = 0.46
+    let turn: f32 = 0.62
+    let h = high / big
+    let q0 = seated(t, h)
+    let out = 0.5 + 0.5 * go
+    let p = Pose {
+        chest: v3(0.0, mix(0.10, -0.20, out), 0.0), head: v3(-0.24, mix(0.10, -0.06, out), 0.05 * sin(t * TAU)), face: .Laugh,
+        foot_l: v3(0.060, h + mix(-0.170, -0.060, out), mix(0.130, 0.375, out)), foot_r: v3(-0.060, h + mix(-0.185, -0.085, out), mix(0.110, 0.365, out)), tip: v2(mix(-0.4, 0.3, out), mix(-0.4, 0.3, out)), out_: v2(0.10, 0.10),
+        knees: v3(0.05, 0.8, 0.7), wind: v3(0.0, 0.0, -0.085 * go), beat: t * TAU, ..q0 }.arms(
+        reach(v3(0.200, h + 0.440, 0.040), v3(0.7, -0.5, -0.5), v3(-0.1, 0.75, 0.55), v3(-1.0, 0.0, 0.0), 1),
+        reach(v3(-0.200, h + 0.440, 0.040), v3(-0.7, -0.5, -0.5), v3(0.1, 0.75, 0.55), v3(1.0, 0.0, 0.0), 1))
+    let seat = k.put(shift(0.0, -WF_ROPES, 0.0).then(turn_y(turn)))
+    k.box(-0.205, -0.024, -0.100, 0.205, 0.010, 0.100)
+    k.at = seat
+    let _ = k.wf_poser(stage, WF_SWINGS, p, shift(0.0, -WF_ROPES + 0.012 - high, 0.0).then(turn_y(turn)))
+    k.at = back
+    k.dye = 0
+}
+
+fn Kit.wf_pair(mut k: Kit, stage: Stage, a: (u32, Doing, Xf, f32), b: (u32, Doing, Xf, f32), t: f32) {
+    k.somebody(stage, a.0, a.1, wf_part_of(t + a.3), a.2)
+    k.somebody(stage, b.0, b.1, wf_part_of(t + b.3), b.2)
+}

@@ -1,0 +1,361 @@
+namespace town
+
+pub const WAYS: [str; 5] = ["way1", "way2", "way3", "way4", "way5"]
+const WAY_ENDS: [(f32, f32); 5] = [(-141.6, -84.0), (-90.0, -20.0), (-36.0, 42.0), (28.0, 90.0), (72.0, 141.6)]
+const PB_GLANCE: f32 = 0.52
+pub fn way_of(name: str) -> u64 { for i in 0..5 { if WAYS[i] == name { return i } }; 9 }
+
+pub fn street(way: u64) -> Room {
+    let k = Kit.new(140)
+    let (from, to) = WAY_ENDS[way]
+    k.look = PLASTER
+    k.dye = CREAM
+    k.flat([v3(from, 0.0, 3.2), v3(to, 0.0, 3.2), v3(to, 0.0, 0.0), v3(from, 0.0, 0.0)])
+    k.as_room(morning(), -from, to, 3.3, 1.0, [])
+}
+
+pub fn street_folk(way: u64) -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(131 + way.to_u32() * 6)
+    s.glance = PB_GLANCE
+    s.steer = 0.42
+    s.clear = true
+    match way { 0 => way_one(mut s), 1 => way_two(mut s), 2 => way_three(mut s), 3 => way_four(mut s), _ => way_five(mut s) }
+    for i in 0..s.actors.len() {
+        if !s.actors[i].fixed { continue }
+        s.actors[i].fixed = false
+        s.actors[i].ppm = AFOOT
+        for q in 0..s.actors[i].shots.len() { s.actors[i].shots[q] = Shot { at: V3 {}, ..s.actors[i].shots[q] } }
+    }
+    s
+}
+fn way_round(t: f32) -> (f32, f32) { let n = (t * 12.0).to_u64(); (PI * 0.5 - PI * f(n + 1) / 13.0, f(n % 4) / 4.0) }
+const WIDE_TURN: [u64; 12] = [3; 12]
+const SLOW_TURN: [u64; 12] = [4; 12]
+
+pub fn street_part(mut k: Kit, way: u64, i: u64, t: f32, stage: Stage) needs { std.tasks.Tasks } {
+    let right = PI * 0.5
+    let g = PB_GLANCE
+    let still: f32 = -1.0
+    let (round, step_) = way_round(t)
+    let b = k.at
+    match way {
+        0 => match i {
+            0 => { let _ = k.put(turn_y(right)); k.hay_ride(stage, t, -g, 0, 1) }
+            1 => { let _ = k.put(turn_y(-right)); k.hay_ride(stage, t, g, 0, 1) }
+            2 => { let _ = k.put(turn_y(round)); k.hay_ride(stage, step_, -g * sin(round), 0, 1) }
+            3 => { let _ = k.put(turn_y(right)); k.tortoise_walk(stage, t, -g, 2) }
+            4 => { let _ = k.put(turn_y(-right)); k.tortoise_walk(stage, t, g, 2) }
+            _ => { let _ = k.put(turn_y(round)); k.tortoise_walk(stage, step_, -g * sin(round), 2) }
+        }
+        1 => match i {
+            0 => { let _ = k.put(turn_y(right)); k.pb_cart(stage, t, -g) }
+            1 => { let _ = k.put(turn_y(-right)); k.pb_cart(stage, t, g) }
+            2 => { let _ = k.put(turn_y(round)); k.pb_cart(stage, step_, -g * sin(round)) }
+            3 => { let _ = k.put(turn_y(right)); k.dog_walk(stage, t, -g, 2) }
+            4 => { let _ = k.put(turn_y(-right)); k.dog_walk(stage, t, g, 2) }
+            _ => { let _ = k.put(turn_y(round)); k.dog_walk(stage, step_, -g * sin(round), 2) }
+        }
+        2 => match i {
+            0 => { let _ = k.put(turn_y(right)); k.pb_carrot(stage, t, true, 0.0, -g) }
+            1 => { let _ = k.put(turn_y(-right)); k.pb_carrot(stage, t, false, 0.0, g) }
+            2 => { let _ = k.put(turn_y(right)); k.pb_carrot_turn(stage, (t * 10.0).to_u64()) }
+            3 => k.boat_walk(stage, t, (right, right), -g, 2, 3)
+            4 => k.boat_walk(stage, t, (-right, -right), g, 2, 3)
+            6 => k.clock_walk(stage, t, right, 4)
+            7 => k.clock_walk(stage, t, -right, 4)
+            8 => k.clock_walk(stage, still, right - PI * ((t * 6.0).to_u64().to_f32() + 0.5) / 6.0, 4)
+            _ => { let a = right - PI * ((t * 6.0).to_u64().to_f32() + 0.5) / 6.0; k.boat_walk(stage, still, (a, a), 0.0, 2, 3) }
+        }
+        3 => match i {
+            0 => { let _ = k.put(turn_y(right)); k.elephant_walk(stage, t, -g * 0.8, 0) }
+            1 => { let _ = k.put(turn_y(-right)); k.elephant_walk(stage, t, g * 0.8, 0) }
+            _ => { let _ = k.put(turn_y(round)); k.elephant_walk(stage, step_, -g * 0.8 * sin(round), 0) }
+        }
+        _ => match i {
+            0 => k.painting_walk(stage, t, true, 0, 1)
+            1 => k.painting_walk(stage, t, false, 0, 1)
+            2 => k.painting_walk(stage, still, true, 0, 1)
+            3 => { let _ = k.put(turn_y(right)); k.cake_walk(stage, t, true, 0.0, -g, -1.0, (2, 3, 4)) }
+            4 => { let _ = k.put(turn_y(-right)); k.cake_walk(stage, t, false, 0.0, g, 1.0, (2, 3, 4)) }
+            _ => { let _ = k.put(turn_y(right)); k.cake_turn(stage, (t * 10.0).to_u64(), g, (2, 3, 4)) }
+        }
+    }
+    k.at = b
+}
+
+fn Kit.pb_cart(mut k: Kit, stage: Stage, t: f32, glance: f32) needs { std.tasks.Tasks } {
+    let axle: f32 = -1.230
+    let b0 = k.put(shift(0.0, 0.0, 0.62))
+    k.donkey(t, MAUVE, glance * 0.9)
+    let b1 = k.put(shift(0.0, 0.0, axle))
+    k.farm_cart(t, 1.36)
+    k.milk_can(-0.195, 0.415, 0.020, 0.92)
+    k.milk_can(0.005, 0.415, 0.000, 0.92)
+    k.milk_can(0.205, 0.415, 0.030, 0.92)
+    k.pumpkin(-0.190, 0.415, -0.215, 0.118, 0.4, ORANGE)
+    k.pumpkin(0.195, 0.415, -0.225, 0.112, 1.2, AMBER)
+    k.pumpkin(0.005, 0.480, -0.205, 0.100, 2.0, CORAL)
+    k.look = STONE
+    k.dye = 0
+    k.at = b1
+    k.mark([v3(0.062, 1.000, axle + 0.545), v3(0.120, 0.800, -0.300), v3(0.120, 0.840, 0.300)], 1.3, 0)
+    k.mark([v3(-0.062, 1.000, axle + 0.545), v3(-0.120, 0.800, -0.300), v3(-0.120, 0.840, 0.300)], 1.3, 0)
+    k.somebody(stage, 0, Doing { act: .Drive, high: 0.232, glance }, t, shift(0.0, 0.420, axle + 0.265))
+    k.somebody(stage, 1, Doing { act: .Cheer, high: 0.415, glance: -glance * 1.3 }, t, shift(0.0, 0.0, axle - 0.470).then(turn_y(PI)))
+    k.at = b0
+}
+
+fn Kit.pb_carrot(mut k: Kit, stage: Stage, t: f32, first: bool, low: f32, glance: f32) needs { std.tasks.Tasks } {
+    let y = 0.606 - 0.30 * low
+    let walk = Doing { act: if low > 0.0 { .Heave } else { .Stroll }, far: low, glance }
+    k.somebody(stage, if first { 0 } else { 1 }, Doing { hold: .Haul, ..walk }, t, shift(0.0, 0.0, 1.040))
+    k.somebody(stage, if first { 1 } else { 0 }, Doing { hold: .Haul, ..walk }, t + 0.5 - std.f32.floor(t + 0.5), shift(0.0, 0.0, -1.040))
+    k.pb_load(y, t, first)
+}
+
+fn Kit.pb_load(mut k: Kit, y: f32, t: f32, first: bool) {
+    k.hand_barrow(y)
+    let b = k.put(shift(0.0, y + 0.226, if first { 0.110 } else { -0.110 }).then(turn_y(if first { 0.0 } else { PI })))
+    k.giant_carrot(1.06, t)
+    k.at = b
+}
+
+fn Kit.pb_carrot_turn(mut k: Kit, stage: Stage, n: u64) needs { std.tasks.Tasks } {
+    match n {
+        0 => k.pb_carrot(stage, 0.0, true, 0.5, -PB_GLANCE)
+        1 => k.pb_carrot(stage, 0.0, true, 1.0, -PB_GLANCE)
+        8 | 9 => { let b = k.put(turn_y(PI)); k.pb_carrot(stage, 0.0, false, if n == 8 { 1.0 } else { 0.5 }, PB_GLANCE); k.at = b }
+        _ => {
+            let a = PI * f(n - 2) / 5.0
+            let still = Doing { act: .Stand }
+            k.somebody(stage, 0, still, 0.1 * f(n), shift(0.0, 0.0, 1.040).then(turn_y(a)))
+            k.somebody(stage, 1, still, 0.1 * f(n) + 0.3, shift(0.0, 0.0, -1.040).then(turn_y(-a)))
+            k.pb_load(0.306, 0.0, true)
+        }
+    }
+}
+fn pb_about(x: f32, z: f32, turn: f32, what: Prop, dye: u32) -> Leg { stop_for(x, z, turn, holding(.Stand, what, dye), 1, 7, 1) }
+fn pb_pause(x: f32, z: f32, turn: f32, what: Prop, dye: u32, times: u64) -> Leg { stop_for(x, z, turn, holding(.Stand, what, dye), 10, 4, times) }
+
+fn way_one(mut s: Stage) needs { std.tasks.Tasks } {
+    let spring = stands("falls")
+    let wood = stands("birches")
+    let bells = stands("school")
+    let mill = stands("windmill")
+    let flats = stands("homes")
+    let _ = s.dress(hatted(workman(5, COBALT, UMBER, CREAM), .Straw, HONEY, COBALT))
+    let _ = s.dress(haired(hatted(boy(8, CRIMSON, DUSK), .No, 0, 0), .Tousled, BLOND))
+    let _ = s.dress(hatted(grandpa(6, PLUM, SAND), .Top, PLUM, CORAL))
+    s.haul(0, mill - 4.2, flats - 1.7, 1.76, 0.628, WIDE_TURN)
+    s.haul(3, wood + 2.3, wood + 4.5, 2.28, 0.155, [5; 12])
+    let first = s.dress(hatted(youth(5, CORAL, DEEP_GREEN, CREAM), .Straw, CREAM, CORAL))
+    let second = s.dress(collared(hatted(youth(8, SKYBLUE, UMBER, CREAM), .Beret, MUSTARD, 0), 4, MUSTARD))
+    s.tour(first, 0.0, holding(.Stroll, .Pack, TEAL), [
+        pb_pause(spring + 4.6, 1.44, 0.45, .Pack, TEAL, 2), pb_pause(spring - 3.6, 1.44, 2.60, .Pack, TEAL, 2)])
+    s.along(second, -0.18, 0.76, holding(.Stroll, .Pack, RUST), Doing { act: .Point, side: 1.0 })
+    let bathes = s.dress(haired(maid(8, SURF, CREAM, WHITE), .Bun, RUST))
+    s.tour(bathes, 0.0, holding(.Stroll, .Linen, CORAL), [pb_pause(spring - 3.0, 2.90, 0.40, .Linen, CORAL, 2), pb_about(spring + 5.0, 2.90, 0.0, .Linen, CORAL)])
+    let picks = s.dress(haired(hatted(girl(9, CORAL, CREAM), .Kerchief, CORAL, 0), .Braids, AUBURN))
+    s.tour(picks, 0.0, holding(.Stroll, .Basket, 0), [pb_pause(wood + 0.6, 1.40, 0.35, .Basket, 0, 2), pb_about(wood - 4.6, 1.40, 0.0, .Basket, 0)])
+    let flies = s.dress(haired(boy(3, SKYBLUE, UMBER), .Curls, RAVEN))
+    s.tour(flies, 0.0, Doing { act: .Dash, hold: .Kite, dye: CORAL, gait: 0.9 }, [go_to(wood + 0.4, 2.98), go_to(wood + 0.1, 2.36), go_to(wood - 5.0, 2.36), go_to(wood - 4.7, 2.98)])
+    s.chase(0, 13, Doing { act: .Dog, dye: CREAM, side: -1.0, high: 1.05 })
+    let team: [(Body, Wear); 5] = [boy(8, YELLOW, NAVY), girl(4, CRIMSON, CREAM), boy(3, MINT, UMBER), girl(7, SKYBLUE, WHITE), boy(5, CORAL, DEEP_GREEN)]
+    for i in 0..5 {
+        let kid = s.dress(team[i])
+        let walks = Doing { act: .Stroll, hold: .Ring, far: f(i) }
+        if i == 0 { s.tour(kid, 0.0, walks, [go_to(bells + 3.7, 3.00), go_to(bells + 3.4, 2.28), go_to(bells - 5.0, 2.28), go_to(bells - 4.7, 3.00)]) } else { s.chase(kid, 20, walks) }
+    }
+    let late_ = s.dress(hatted(boy(6, LEMON, COBALT), .Cap, COBALT, 0))
+    s.tour(late_, 0.0, holding(.Dash, .Books, 0), [pb_pause(bells - 2.0, 1.44, 2.80, .Books, 0, 1), pb_about(bells + 4.4, 1.44, 0.0, .Books, 0)])
+    let flour = s.dress(aproned(hatted(youth(10, IVORY, DUSK, CREAM), .Beret, CREAM, 0), WHITE))
+    s.tour(flour, 0.0, holding(.Stroll, .Sack, SAND), [pb_pause(flats - 3.4, 3.08, 0.45, .Sack, SAND, 1), pb_about(mill - 2.5, 3.08, 0.0, .Sack, SAND)])
+    let post = s.dress(hatted(youth(7, TEAL, UMBER, CREAM), .Cap, TEAL, CREAM))
+    s.tour(post, 0.0, holding(.Dash, .Sack, SAND), [go_to(flats + 4.8, 2.94), go_to(flats + 4.5, 2.40), go_to(flats + 0.6, 2.40), go_to(flats + 0.9, 2.94)])
+    s.chase(0, 13, Doing { act: .Duck, far: 1.0, high: 1.90, dye: WHITE, side: 0.0 })
+}
+
+fn way_two(mut s: Stage) needs { std.tasks.Tasks } {
+    let doctor = stands("vet")
+    let green = stands("park")
+    let flowers_ = stands("florist")
+    let court = stands("courtyard")
+    let books = stands("bookshop")
+    let trains = stands("station")
+    let _ = s.dress(hatted(grandpa(3, OLIVE, UMBER), .Straw, HONEY, CRIMSON))
+    let _ = s.dress(haired(girl(8, SKYBLUE, WHITE), .Twins, AUBURN))
+    let _ = s.dress(haired(girl(4, LEMON, CORAL), .Twins, CHESTNUT))
+    s.haul(0, court - 1.2, books + 3.0, 2.13, 0.628, WIDE_TURN)
+    s.haul(3, doctor - 3.9, doctor + 3.9, 1.98, 0.840, WIDE_TURN)
+    let fish = s.dress(collared(hatted(gentleman(5, NAVY, CORAL, SAND), .Beret, CORAL, 0), 4, CORAL))
+    s.tour(fish, 0.0, Doing { act: .Stroll, hold: .Bowl, gait: 0.66 }, [pb_pause(doctor - 2.3, 2.92, 0.30, .Bowl, 0, 2), pb_about(doctor + 2.3, 2.92, 0.0, .Bowl, 0)])
+    let blooms = s.dress(hatted(maid(9, CORAL, DEEP_GREEN, WHITE), .Straw, CREAM, CORAL))
+    s.wheel(blooms, Doing { act: .Stroll, hold: .Cart, dye: TEAL, gait: 0.92 }, 0.59, green - 2.9, green + 2.8, 1.98, (3, 2))
+    let strolls = s.dress(haired(lady(4, LILAC, WINE), .Wavy, CHESTNUT))
+    s.tour(strolls, 0.0, holding(.Stroll, .Parasol, CORAL), [
+        pb_pause(court - 3.9, 2.94, 0.45, .Parasol, CORAL, 2), pb_about(flowers_ - 0.4, 2.94, 0.0, .Parasol, CORAL)])
+    s.along(0, 0.78, 0.04, Doing { act: .Dog, dye: WHITE, high: 0.92 }, Doing { act: .Dog, gait: 0.0, dye: WHITE, high: 0.92 })
+    let letters = s.dress(collared(hatted(youth(6, MUSTARD, UMBER, CREAM), .Beret, TEAL, 0), 4, TEAL))
+    s.tour(letters, 0.0, holding(.Stroll, .Scroll, 0), [
+        pb_pause(books - 0.6, 1.27, 2.70, .Scroll, 0, 2), pb_about(court + 0.6, 1.27, 0.0, .Scroll, 0)])
+    let pa = s.dress(hatted(gentleman(3, PLUM, LEMON, DUSK), .Top, PLUM, CRIMSON))
+    let ma = s.dress(hatted(granny(5, TEAL, CREAM), .Bonnet, CREAM, CORAL))
+    s.tour(pa, 0.0, Doing { act: .Stroll, hold: .Cane, gait: 0.74 }, [
+        pb_pause(books + 0.2, 3.08, 0.35, .Cane, 0, 3), pb_about(court + 1.0, 3.08, 0.0, .Cane, 0)])
+    s.along(ma, 0.76, 0.04, Doing { act: .Stroll, hold: .Flowers, dye: ROSE }, Doing { act: .Chat, hold: .Flowers, dye: ROSE, side: -1.0 })
+    let pulls = s.dress(haired(girl(5, LEMON, CORAL), .Braids, BLOND))
+    s.wheel(pulls, holding(.Stroll, .Wagon, CRIMSON), -0.45, flowers_ + 0.4, court - 3.7, 1.62, (1, 2))
+    let porter = s.dress(aproned(hatted(workman(3, CRIMSON, NAVY, CRIMSON), .Cap, CRIMSON, CREAM), 0))
+    s.wheel(porter, holding(.Stroll, .Trunks, 0), 0.48, trains - 5.8, trains - 1.4, 1.95, (2, 1))
+    let runs = s.dress(collared(hatted(gentleman(6, MUSTARD, TEAL, UMBER), .Straw, CREAM, TEAL), 4, CRIMSON))
+    s.tour(runs, 0.0, Doing { act: .Dash, hold: .Case, dye: CRIMSON }, [pb_pause(trains + 6.4, 1.46, 2.90, .Case, CRIMSON, 1), pb_about(trains - 0.2, 1.46, 0.0, .Case, CRIMSON)])
+    let mother = s.dress(hatted(lady(6, TEAL, CREAM), .Bonnet, CREAM, TEAL))
+    let kid = s.dress(hatted(boy(9, CREAM, TEAL), .Cap, TEAL, 0))
+    s.tour(mother, 0.0, Doing { act: .Stroll, hold: .Case, dye: PLUM, gait: 0.86 }, [pb_pause(trains + 6.6, 2.70, 0.40, .Case, PLUM, 2), pb_about(trains + 0.8, 2.70, 0.0, .Case, PLUM)])
+    s.along(kid, -0.72, 0.06, Doing { act: .Stroll, hold: .Case, dye: LEMON }, Doing { act: .Stand, hold: .Case, dye: LEMON })
+}
+
+fn way_three(mut s: Stage) needs { std.tasks.Tasks } {
+    let water_ = stands("lake")
+    let bread = stands("bakehouse")
+    let square = stands("market")
+    let hours = stands("clocktower")
+    let inn_ = stands("inn")
+    let a = s.dress(hatted(workman(2, LEMON, NAVY, CORAL), .Straw, CREAM, CORAL))
+    let b = s.dress(haired(youth(9, CORAL, DEEP_GREEN, CREAM), .Tail, RUST))
+    let c = s.dress(collared(haired(youth(2, NAVY, CREAM, CORAL), .Curls, UMBER), 4, CORAL))
+    let d = s.dress(haired(youth(3, MUSTARD, TEAL, CREAM), .Bob, RAVEN))
+    let _ = s.dress(aproned(hatted(workman(6, DUSK, UMBER, RUST), .Cap, UMBER, 0), UMBER))
+    for q in [(a, 1.50f32), (b, 1.46), (c, 1.49), (d, 1.47)] { s.folk[q.0.to_u64()].body.tall = q.1 }
+    s.haul(0, square - 0.9, inn_ - 5.0, 2.10, 0.640, [2, 3, 12, 2, 2, 2, 2, 12, 3, 2])
+    s.haul(3, water_ - 5.4, water_ + 5.5, 2.06, 0.628, [3, 3, 3, 3, 3, 3])
+    s.haul(6, hours - 1.4, hours + 1.4, 2.88, 0.589, [3, 3, 3, 3, 3, 3])
+    let ship = s.dress(hatted(boy(4, WHITE, COBALT), .Straw, CREAM, COBALT))
+    let father = s.dress(hatted(gentleman(9, SAGE, CREAM, UMBER), .Beret, RUST, 0))
+    s.tour(ship, 0.0, holding(.Stroll, .Ship, CRIMSON), [pb_pause(water_ + 5.6, 2.96, 0.35, .Ship, CRIMSON, 2), pb_pause(water_ - 2.4, 2.96, 2.70, .Ship, CRIMSON, 3)])
+    s.along(father, -0.74, 0.0, Doing { act: .Stroll }, Doing { act: .Chat, side: 1.0 })
+    let flies = s.dress(haired(girl(6, CORAL, WHITE), .Tail, AUBURN))
+    s.stay(flies, v3(water_ - 5.0, 0.0, 2.92), 0.35, Doing { act: .Stand, hold: .Kite, dye: CORAL }, 16, 2)
+    let cheese = s.dress(aproned(hatted(workman(5, SAGE, COBALT, CREAM), .Beret, CRIMSON, 0), WHITE))
+    s.wheel(cheese, Doing { act: .Stroll, hold: .Cheese, gait: 0.98 }, 0.38, bread - 4.4, square - 3.4, 1.95, (0, 1))
+    let air = s.dress(hatted(gentleman(8, CORAL, CREAM, NAVY), .Straw, CREAM, NAVY))
+    s.tour(air, 0.0, holding(.Stroll, .Balloons, 0), [pb_pause(bread + 4.8, 2.90, 0.25, .Balloons, 0, 3), pb_about(bread - 3.0, 2.90, 0.0, .Balloons, 0)])
+    s.tour(0, 0.0, Doing { act: .Cat, dye: GRAPHITE }, [
+        stop_for(bread + 4.6, 1.36, 0.50, Doing { act: .Cat, gait: 0.0, dye: GRAPHITE }, 12, 3, 4), stop_for(bread - 2.8, 1.36, -0.30, Doing { act: .Cat, gait: 0.0, dye: GRAPHITE }, 12, 3, 3)])
+    let plays = s.dress(hatted(gentleman(7, DEEP_GREEN, AMBER, UMBER), .Beret, CRIMSON, CRIMSON))
+    s.stay(plays, v3(square + 0.35, 0.0, 1.22), 0.12, doing(.Squeeze), 16, 2)
+    let hops = s.dress(haired(girl(2, CORAL, CREAM), .Braids, RAVEN))
+    s.busy(hops, v3(square + 1.42, 0.0, 1.26), 0.95, [(Doing { act: .Jig, side: -1.0 }, 12, 1, 5), (Doing { act: .Twirl }, 12, 2, 2)])
+    let leaps = s.dress(boy(7, SKYBLUE, NAVY))
+    s.busy(leaps, v3(square + 2.12, 0.0, 1.26), -0.95, [(Doing { act: .Jig, side: 1.0 }, 12, 1, 6), (Doing { act: .Clap }, 12, 2, 2)])
+    let claps = s.dress(hatted(maid(2, PLUM, MUSTARD, CREAM), .Kerchief, LEMON, 0))
+    s.stay(claps, v3(square - 0.72, 0.0, 1.24), 0.80, doing(.Clap), 12, 2)
+    let buys = s.dress(hatted(maid(5, COBALT, CORAL, CREAM), .Straw, CREAM, COBALT))
+    let helps = s.dress(haired(girl(3, ROSE, WHITE), .Bob, CHESTNUT))
+    s.tour(buys, 0.0, holding(.Stroll, .Basket, 0), [pb_pause(square + 4.4, 3.10, 0.40, .Basket, 0, 2), pb_pause(square - 1.8, 3.10, 2.60, .Basket, 0, 1)])
+    s.along(helps, 0.76, 0.02, Doing { act: .Stroll, hold: .Pinwheel, dye: YELLOW }, Doing { act: .Stand, hold: .Pinwheel, dye: YELLOW })
+    let hats = s.dress(haired(youth(3, ROSE, DUSK, CREAM), .Bob, BLOND))
+    s.tour(hats, 0.0, Doing { act: .Stroll, hold: .Boxes, gait: 0.90 }, [pb_pause(inn_ - 3.6, 1.24, 0.45, .Boxes, 0, 2), pb_about(hours - 1.4, 1.24, 0.0, .Boxes, 0)])
+    let pushes = s.dress(hatted(maid(4, NAVY, ROSE, CREAM), .Bonnet, CREAM, ROSE))
+    s.wheel(pushes, Doing { act: .Stroll, hold: .Pram, dye: TEAL, gait: 0.94 }, 0.35, inn_ - 2.4, inn_ + 1.0, 2.20, (3, 2))
+}
+
+fn way_four(mut s: Stage) needs { std.tasks.Tasks } {
+    let inn_ = stands("inn")
+    let lane = stands("alley")
+    let stage_ = stands("theater")
+    let palms = stands("palmhouse")
+    let work = stands("makers")
+    let beds_ = stands("garden")
+    let _ = s.dress(haired(hatted(girl(7, CORAL, WHITE), .Straw, CREAM, CORAL), .Braids, RAVEN))
+    s.haul(0, palms - 3.4, beds_ - 1.8, 1.86, ELEPHANT_STEP, SLOW_TURN)
+    let rides = s.dress(aproned(hatted(youth(4, SKYBLUE, UMBER, CREAM), .Cap, CREAM, CORAL), 0))
+    s.steer = 0.30
+    s.tour(rides, 0.0, Doing { act: .Cycle, on: .Bicycle, high: 0.640, dye: CORAL }, [go_to(lane + 1.0, 2.70), go_to(lane + 0.6, 1.76), go_to(inn_ + 3.2, 1.76), go_to(inn_ + 3.6, 2.70)])
+    s.steer = 0.42
+    s.tour(0, 0.0, Doing { act: .Cat, dye: ORANGE, side: -1.0 }, [
+        stop_for(lane - 0.6, 1.24, 0.30, Doing { act: .Cat, gait: 0.0, dye: ORANGE, side: -1.0 }, 12, 3, 4), stop_for(inn_ + 4.8, 1.24, -0.50, Doing { act: .Cat, gait: 0.0, dye: ORANGE, side: -1.0 }, 12, 3, 3)])
+    let wardrobe = s.dress(haired(maid(6, PLUM, ROSE, CREAM), .Bun, AUBURN))
+    s.wheel(wardrobe, holding(.Stroll, .Rack, 0), 0.72, stage_ - 4.2, stage_ + 4.0, 1.95, (1, 2))
+    for i in 0..2 {
+        let w = s.dress(haired((Body { woman: true, tall: 1.40, grown: 0.85 }, Wear { main: if i == 0 { WHITE } else { BLUSH }, band: CORAL, long: 2.5, flare: 0.30, hose: CREAM, shoes: CORAL, arms: 4, skin: if i == 0 { FAIR } else { BRONZE } }), .Bun, if i == 0 { CHESTNUT } else { RAVEN }))
+        if i == 0 { s.tour(w, 0.0, Doing { act: .Dash, gait: 0.92 }, [stop_for(stage_ + 2.6, 3.02, 0.30, Doing { act: .Twirl }, 12, 1, 3), stop_for(stage_ - 2.0, 3.02, 0.0, Doing { act: .Leap }, 12, 2, 2)]) } else { s.along(w, -0.90, 0.0, Doing { act: .Dash }, Doing { act: .Twirl }) }
+    }
+    let loaves = s.dress(aproned(maid(10, MUSTARD, CRIMSON, WHITE), WHITE))
+    s.tour(loaves, 0.0, holding(.Stroll, .Loaves, 0), [pb_pause(work - 5.6, 2.92, 0.40, .Loaves, 0, 2), pb_about(palms - 1.8, 2.92, 0.0, .Loaves, 0)])
+    let nods = s.dress(hatted(gentleman(4, CRIMSON, LEMON, NAVY), .Top, NAVY, CRIMSON))
+    s.stay(nods, v3(work - 4.2, 0.0, 2.94), 0.60, Doing { act: .Point, side: -1.0 }, 16, 3)
+    let looks = s.dress(haired(hatted(lady(9, MUSTARD, TEAL), .Straw, CREAM, TEAL), .Bun, CHESTNUT))
+    s.stay(looks, v3(work - 3.3, 0.0, 2.96), -0.50, Doing { act: .Chat, side: 1.0 }, 12, 3)
+    let leads = s.dress(hatted(scholar(4, TEAL, CREAM), .Straw, CREAM, TEAL))
+    s.tour(leads, 0.0, Doing { act: .Stroll, hold: .Pole, dye: CORAL, gait: 0.86 }, [pb_pause(beds_ - 3.6, 3.06, 0.35, .Pole, CORAL, 1), pb_pause(work + 0.5, 3.06, -0.35, .Pole, CORAL, 1)])
+    let small: [(Prop, u32); 3] = [(Prop.Pinwheel, LEMON), (Prop.Nothing, 0), (Prop.Basket, 0)]
+    for i in 0..3 {
+        let kid = match i {
+            0 => s.dress(haired(girl(3, CRIMSON, CREAM), .Bob, RAVEN))
+            1 => s.dress(hatted(boy(8, LEMON, COBALT), .Cap, COBALT, 0))
+            _ => s.dress(haired(girl(6, LILAC, WHITE), .Curls, UMBER))
+        }
+        s.along(kid, -0.74, 0.0, Doing { act: .Stroll, hold: small[i].0, dye: small[i].1 }, Doing { act: if i == 1 { .Wave } else { .Stand }, hold: small[i].0, dye: small[i].1 })
+    }
+    let ices = s.dress(aproned(hatted(collared(workman(10, MINT, CREAM, 0), 1, CORAL), .Straw, CREAM, PINK), WHITE))
+    s.wheel(ices, Doing { act: .Stroll, hold: .Ices, gait: 0.80 }, 0.42, beds_ + 0.9, beds_ + 4.3, 1.98, (3, 4))
+}
+
+fn way_five(mut s: Stage) needs { std.tasks.Tasks } {
+    let bones = stands("museum")
+    let bride = stands("orchard")
+    let sugar = stands("sweets")
+    let song = stands("music")
+    let quay = stands("harbor")
+    let a = s.dress(aproned(hatted(haired(youth(6, TEAL, UMBER, CREAM), .Swept, UMBER), .Beret, CORAL, 0), CREAM))
+    let b = s.dress(aproned(hatted(youth(12, RUST, DUSK, CREAM), .Cap, DUSK, 0), CREAM))
+    let c = s.dress(aproned(hatted(collared(workman(11, PINK, SAND, 0), 1, WHITE), .Cook, WHITE, 0), WHITE))
+    let d = s.dress(aproned(hatted(maid(7, PINK, WHITE, WHITE), .Cook, WHITE, 0), WHITE))
+    let _ = s.dress(haired(girl(2, SKYBLUE, WHITE), .Bun, AUBURN))
+    for q in [(a, 1.50f32), (b, 1.47), (c, 1.50), (d, 1.46)] { s.folk[q.0.to_u64()].body.tall = q.1 }
+    s.haul(0, bones - 4.4, bones + 4.4, 1.84, 0.46, [8])
+    s.haul(3, bride - 1.5, sugar + 1.2, 1.72, 0.640, [2, 3, 12, 2, 2, 2, 2, 12, 3, 2])
+    let hoop = s.dress(boy(6, CORAL, DEEP_GREEN))
+    s.tour(hoop, 0.0, holding(.Dash, .Hoop, LEMON), [go_to(bones + 5.2, 3.02), go_to(bones + 4.8, 2.46), go_to(bones - 5.2, 2.46), go_to(bones - 4.8, 3.02)])
+    s.chase(0, 16, Doing { act: .Dog, dye: CHESTNUT, side: -1.0, high: 1.12 })
+    let he = s.dress(hatted(gentleman(2, COBALT, CREAM, SAND), .Top, COBALT, CREAM))
+    let she = s.dress(hatted(lady(7, AMBER, CREAM), .Straw, CREAM, CRIMSON))
+    s.tour(he, 0.0, Doing { act: .Stroll, gait: 0.84 }, [pb_pause(sugar - 1.6, 2.92, 0.40, .Nothing, 0, 2), pb_pause(bride - 1.0, 2.92, 0.40, .Nothing, 0, 1)])
+    s.along(she, 0.86, 0.02, Doing { act: .Stroll, hold: .Bouquet, dye: ROSE }, Doing { act: .Chat, hold: .Bouquet, dye: ROSE, side: -1.0 })
+    let petals = s.dress(haired(hatted(girl(4, WHITE, ROSE), .Wreath, CORAL, 0), .Long, AUBURN))
+    s.tour(petals, 0.0, holding(.Stroll, .Flowers, CORAL), [pb_pause(sugar + 3.4, 2.90, 0.30, .Flowers, CORAL, 2), pb_about(sugar + 0.2, 2.90, 0.0, .Flowers, CORAL)])
+    s.tour(0, 0.0, Doing { act: .Duck, far: 1.0, high: 1.20, dye: WHITE, side: 0.0 }, [go_to(song - 0.4, 2.56), go_to(song - 0.8, 2.96), go_to(song - 4.8, 2.96), go_to(song - 4.4, 2.56)])
+    for i in 0..5 { s.chase(0, if i == 0 { 10 } else { 7 }, Doing { act: .Duck, far: 1.0, high: if i % 2 == 0 { 0.62 } else { 0.56 }, dye: if i == 3 { APRICOT } else { LEMON }, side: 0.0 }) }
+    let bass = s.dress(collared(haired(youth(15, WINE, UMBER, CREAM), .Wavy, RUST), 4, MUSTARD))
+    s.tour(bass, 0.0, Doing { act: .Dash, hold: .Cello, dye: WALNUT, gait: 0.86 }, [pb_pause(song - 0.6, 1.56, 2.80, .Cello, WALNUT, 1), pb_about(sugar + 4.2, 1.56, 0.0, .Cello, WALNUT)])
+    let fisher = s.dress(hatted(workman(7, CREAM, NAVY, LEMON), .Hood, LEMON, 0))
+    s.tour(fisher, 0.0, holding(.Stroll, .Catch, TEAL), [go_to(quay - 3.1, 2.96), go_to(quay - 3.4, 2.36), go_to(song + 0.8, 2.36), go_to(song + 1.1, 2.96)])
+    let cats: [(u32, f32); 3] = [(ORANGE, 1.0), (WHITE, 0.92), (GRAPHITE, 0.78)]
+    for i in 0..3 { s.chase(0, if i == 0 { 17 } else { 12 }, Doing { act: .Cat, dye: cats[i].0, high: cats[i].1, side: if i == 0 { -1.0 } else { 1.0 } }) }
+    let sails = s.dress(collared(hatted(workman(8, NAVY, CREAM, NAVY), .Beret, NAVY, CORAL), 1, CORAL))
+    s.tour(sails, 0.0, holding(.Stroll, .Sack, NAVY), [pb_pause(quay - 3.3, 1.44, 0.40, .Sack, NAVY, 2), pb_about(song + 1.4, 1.44, 0.0, .Sack, NAVY)])
+}
+
+pub fn skirt_of(room: Room, ppm: f32) -> Vec<(u64, u64)> needs { std.tasks.Tasks } {
+    let fr = room.frame(ppm)
+    let sc = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let near = fr.cy + 1.30 * 0.25 * ppm
+    let far = fr.cy - 0.90 * 0.25 * ppm
+    let columns: Vec<u64> = [i * 2 for i in 0..fr.w / 2]
+    let line = std.tasks.par_map_dynamic(columns, 64, { i =>
+        let y = near
+        let best = near
+        let hidden_: u64 = 0
+        while y > far {
+            let got = fr.look(sc.all, f(i) + 0.5, y)
+            if got.0.t < 0.0 || abs(got.1.y) < 0.04 { best = y; hidden_ = 0 } else { hidden_ += 1; if hidden_ > 2 { break } }
+            y -= 2.0
+        }
+        best
+    })
+    let steps: Vec<(u64, u64)> = []
+    let was: f32 = -99.0
+    for i in 0..line.len() { if abs(line[i] - was) > 3.0 { was = line[i]; steps.push((i * 2, (was + 0.5).to_u64())) } }
+    steps
+}

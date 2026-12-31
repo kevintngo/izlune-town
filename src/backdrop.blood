@@ -1,0 +1,1338 @@
+namespace town
+
+@derive(Copy)
+pub struct Mix {
+    pub a: V3 = V3 {}
+    pub b: V3 = V3 {}
+    pub strong: f32 = 1.0
+    pub rim: f32 = 0.60
+    pub wet: f32 = 0.15
+    pub run: f32 = 0.45
+    pub loose: f32 = 1.0
+    pub grain: f32 = 0.22
+    pub streak: f32 = 0.16
+    pub tilt: f32 = 0.0
+    pub dry: f32 = 0.0
+    pub sink: f32 = 0.0
+    pub fade: f32 = 0.0
+    pub leafy: f32 = 0.0
+    pub dries: f32 = 1000.0
+    pub gone: f32 = 1001.0
+    pub x0: f32 = -1000.0
+    pub x1: f32 = 1000.0
+    pub melt: f32 = 14.0
+    pub heeds: bool = true
+    pub seed: u32 = 1
+}
+
+@derive(Copy)
+pub struct Rod { pub a: V2, pub b: V2, pub r: f32 }
+
+@derive(Copy)
+pub struct Blot {
+    pub kind: u32
+    pub from: u32
+    pub count: u32
+    pub x0: f32
+    pub y0: f32
+    pub x1: f32
+    pub y1: f32
+    pub mix: Mix
+    pub each: f32 = 1.0
+    pub over: u32 = 0
+}
+
+pub struct Scenery {
+    pub blots: Vec<Blot>
+    pub bare: Vec<Blot>
+    pub rods: Vec<Rod>
+    pub pts: Vec<V2>
+    pub lines: Drawing
+    pub edges: Vec<Vec<f32>>
+    pub behind: u32
+    pub next: Vec<f32>
+}
+pub fn Scenery.new() -> Scenery { Scenery { blots: [], bare: [], rods: [], pts: [], lines: Drawing.new(), edges: [], behind: 0, next: Vec.filled<f32>(((WILD_RIGHT - WILD_LEFT) / WILD_STEP).to_u64() + 1, -1000.0) } }
+pub const WILD_LEFT: f32 = -166.0
+pub const WILD_RIGHT: f32 = 166.0
+pub const WILD_TOP: f32 = 28.0
+pub const WILD_TOWN: f32 = 141.55
+pub const WILD_STEP: f32 = 0.05
+
+fn Scenery.edge_at(s: Scenery, i: u32, x: f32) -> f32 {
+    if i == 0 { return -1000.0 }
+    let n = s.edges[i.to_u64() - 1].len()
+    let g = min(max((x - WILD_LEFT) / WILD_STEP, 0.0), f(n - 1) - 0.001)
+    let k = g.to_u64()
+    mix(s.edges[i.to_u64() - 1][k], s.edges[i.to_u64() - 1][k + 1], g - f(k))
+}
+pub fn Scenery.wash(mut s: Scenery, rods: [Rod], mix: Mix) { let b = s.pooled(rods, mix); s.blots.push(b) }
+pub fn Scenery.leave(mut s: Scenery, rods: [Rod], loose: f32, leafy: f32, seed: u32) { let b = s.pooled(rods, Mix { loose, leafy, run: 0.0, seed }); s.bare.push(b) }
+
+fn Scenery.pooled(mut s: Scenery, rods: [Rod], mix: Mix) -> Blot {
+    let from = s.rods.len().to_u32()
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    let more = 0.30 * mix.loose + 0.20 * mix.leafy + mix.run * mix.wet + 0.05
+    for r in rods {
+        s.rods.push(r)
+        x0 = min(x0, min(r.a.x, r.b.x) - r.r - more)
+        x1 = max(x1, max(r.a.x, r.b.x) + r.r + more)
+        y0 = min(y0, min(r.a.y, r.b.y) - r.r - more)
+        y1 = max(y1, max(r.a.y, r.b.y) + r.r + more)
+    }
+    Blot { kind: 0, from, count: rods.len().to_u32(), x0, y0, x1, y1, mix, over: s.behind }
+}
+pub fn Scenery.patch(mut s: Scenery, line: [V2], mix: Mix) { let b = s.fenced(line, mix); s.blots.push(b) }
+pub fn Scenery.leave_patch(mut s: Scenery, line: [V2], loose: f32, seed: u32) { let b = s.fenced(line, Mix { loose, run: 0.0, seed }); s.bare.push(b) }
+
+fn Scenery.fenced(mut s: Scenery, line: [V2], mix: Mix) -> Blot {
+    let from = s.pts.len().to_u32()
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    let more = 0.30 * mix.loose + 0.20 * mix.leafy + mix.run * mix.wet + 0.05
+    for p in line { s.pts.push(p); x0 = min(x0, p.x - more); x1 = max(x1, p.x + more); y0 = min(y0, p.y - more); y1 = max(y1, p.y + more) }
+    Blot { kind: 2, from, count: line.len().to_u32(), x0, y0, x1, y1, mix, over: s.behind }
+}
+
+pub fn Scenery.land(mut s: Scenery, x0: f32, step_: f32, top: [f32], low: [f32], mix: Mix) {
+    let from = s.pts.len().to_u32()
+    let y0: f32 = 1.0e6
+    let y1: f32 = -1.0e6
+    let more = 0.30 * mix.loose + 0.20 * mix.leafy + mix.run * mix.wet + 0.05
+    for i in 0..top.len() { s.pts.push(v2(top[i], low[i])); y0 = min(y0, low[i] - more); y1 = max(y1, top[i] + more) }
+    s.blots.push(Blot { kind: 1, from, count: top.len().to_u32(), x0, y0, x1: x0 + step_ * f(top.len() - 1), y1, mix, each: step_, over: s.behind })
+}
+
+fn Scenery.inside(s: Scenery, b: Blot, rods: [Rod], x: f32, y: f32) -> f32 {
+    let from = b.from.to_u64()
+    let n = b.count.to_u64()
+    match b.kind {
+        0 => {
+            let best: f32 = -1.0e6
+            for i in 0..rods.len() {
+                let r = rods[i]
+                let dx = r.b.x - r.a.x
+                let dy = r.b.y - r.a.y
+                let t = sat(((x - r.a.x) * dx + (y - r.a.y) * dy) / max(dx * dx + dy * dy, 0.000001))
+                let ex = x - r.a.x - dx * t
+                let ey = y - r.a.y - dy * t
+                let d = r.r - sqrt(ex * ex + ey * ey)
+                let k = max(0.16 - abs(d - best), 0.0) / 0.16
+                best = max(best, d) + k * k * 0.04
+            }
+            best
+        }
+        1 => {
+            let g = (x - b.x0) / b.each
+            if g < 0.0 || g >= f(n - 1) { return -1.0 }
+            let i = g.to_u64()
+            let u = g - f(i)
+            let p = s.pts[from + i]
+            let q = s.pts[from + i + 1]
+            let rise = (q.x - p.x) / b.each
+            let fall = (q.y - p.y) / b.each
+            min((mix(p.x, q.x, u) - y) / sqrt(1.0 + rise * rise), (y - mix(p.y, q.y, u)) / sqrt(1.0 + fall * fall))
+        }
+        _ => {
+            let far: f32 = 1.0e9
+            let inn = false
+            let q = s.pts[from + n - 1]
+            for i in from..from + n {
+                let p = s.pts[i]
+                let dx = p.x - q.x
+                let dy = p.y - q.y
+                let t = sat(((x - q.x) * dx + (y - q.y) * dy) / max(dx * dx + dy * dy, 0.000001))
+                let ex = x - q.x - dx * t
+                let ey = y - q.y - dy * t
+                far = min(far, ex * ex + ey * ey)
+                if (p.y > y) != (q.y > y) && x < q.x + (y - q.y) / dy * dx { inn = !inn }
+                q = p
+            }
+            if inn { sqrt(far) } else { -sqrt(far) }
+        }
+    }
+}
+
+fn Scenery.under(s: Scenery, b: Blot, x: f32, y: f32) -> f32 {
+    if b.kind != 1 { return b.y1 - y }
+    let g = min(max((x - b.x0) / b.each, 0.0), f(b.count.to_u64() - 1) - 0.001)
+    let i = g.to_u64()
+    mix(s.pts[b.from.to_u64() + i].x, s.pts[b.from.to_u64() + i + 1].x, g - f(i)) - y
+}
+
+@inline
+fn drifts(x: f32, y: f32, seed: u32) -> f32 {
+    noise2(x * 0.60, y * 0.60, seed) * 0.150 + noise2(x * 2.1, y * 2.1, seed + 1) * 0.055 + noise2(x * 6.5, y * 6.5, seed + 2) * 0.017 + noise2(x * 19.0, y * 19.0, seed + 3) * 0.006
+}
+
+@inline
+fn strays(m: Mix, x: f32, y: f32) -> f32 {
+    let s = m.seed * 31
+    let d = drifts(x, y, s) * m.loose
+    if m.leafy > 0.0 { d += m.leafy * (noise2(x * 5.2, y * 5.6, s + 21) * 0.115 + noise2(x * 13.0, y * 14.0, s + 22) * 0.052 + noise2(x * 31.0, y * 31.0, s + 23) * 0.020 - 0.012) }
+    d
+}
+
+fn soaked(m: Mix, d: f32, free: f32, x: f32, y: f32) -> V3 {
+    let s = m.seed * 31
+    let soft = step(0.0, 0.30, noise2(x * 0.26, y * 0.26, s + 7) + noise2(x * 0.9, y * 0.9, s + 8) * 0.35 + m.wet * 2.3 - 1.15)
+    let e = mix(0.011, m.run, soft)
+    let cover = step(-e, e, d)
+    if cover <= 0.0 { return V3 {} }
+    let along = 0.55 + 0.75 * noise2(x * 1.1, y * 1.1, s + 9)
+    let in_ = max(min(d, free), 0.0)
+    let hard = 1.0 - soft * step(-0.05, 0.10, free - max(d, 0.0) + 0.05)
+    let rim = 1.0 + m.rim * max(along, 0.1) * hard * (std.f32.exp(-in_ * 38.0) + 0.30 * std.f32.exp(-in_ * 7.0))
+    let pool = cloud2(x * 0.55, y * 0.62, s + 10, 4)
+    let blot = 1.0 + pool * 0.62 + 0.26 * std.f32.exp(-abs(pool - 0.15) * 42.0) - 0.22 * step(0.15, 0.19, pool)
+    let u = x + y * m.tilt
+    let v = y - x * m.tilt
+    let brush = 1.0 + m.streak * (noise2(u * 0.55, v * 4.6, s + 11) * 0.65 + noise2(u * 1.3, v * 13.0, s + 12) * 0.45)
+    let grain = 1.0 + m.grain * (noise2(x * 15.0, y * 15.0, s + 13) * 0.55 + noise2(x * 36.0, y * 36.0, s + 14) * 0.65)
+    let ragged = if m.dry > 0.0 { step(-0.10, 0.12, noise2(x * 2.6, y * 24.0, s + 15) * 0.6 + noise2(x * 30.0, y * 30.0, s + 16) * 0.5 + d / m.dry - 0.32) } else { 1.0 }
+    if y > m.dries {
+        let t = (y - m.dries) / (m.gone - m.dries)
+        let n = noise2(x * 0.055, y * 0.62, s + 24) * 0.95 + noise2(x * 0.19, y * 2.6, s + 25) * 0.42 + noise2(x * 0.7, y * 9.0, s + 26) * 0.24 + noise2(x * 14.0, y * 34.0, s + 27) * 0.20
+        ragged *= step(-0.07, 0.07, n + 0.92 - 1.85 * t)
+        if ragged <= 0.0 { return V3 {} }
+    }
+    let k = sat(0.5 + 1.25 * cloud2(x * 0.21, y * 0.24, s + 17, 3) + 0.35 * noise2(x * 0.9, y * 0.9, s + 18))
+    let share: f32 = 1.0
+    if m.x0 > -999.0 || m.x1 < 999.0 { let q = x + 15.0 * noise2(x * 0.05, y * 0.14, 931) + 5.0 * noise2(x * 0.2, y * 0.7, 932); share = step(m.x0 - m.melt, m.x0 + m.melt, q) * (1.0 - step(m.x1 - m.melt, m.x1 + m.melt, q)) }
+    m.a.lerp(m.b, k).mul(max(m.strong * share * cover * rim * blot * brush * grain * ragged, 0.0))
+}
+
+@derive(Copy)
+struct Near { i: u32, from: u32, to: u32 }
+
+fn Scenery.near(s: Scenery, blots: [Blot], x0: f32, y0: f32, x1: f32, y1: f32, mut list: Vec<Near>, mut rods: Vec<Rod>) {
+    for i in 0..blots.len() {
+        let q = blots[i]
+        if q.x0 >= x1 || q.x1 <= x0 || q.y0 >= y1 || q.y1 <= y0 { continue }
+        let from = rods.len().to_u32()
+        if q.kind == 0 {
+            let more = 0.45 * q.mix.loose + 0.20 * q.mix.leafy + q.mix.run + 0.10
+            for k in q.from.to_u64()..(q.from + q.count).to_u64() {
+                let r = s.rods[k]
+                if min(r.a.x, r.b.x) - r.r - more < x1 && max(r.a.x, r.b.x) + r.r + more > x0 && min(r.a.y, r.b.y) - r.r - more < y1 && max(r.a.y, r.b.y) + r.r + more > y0 { rods.push(r) }
+            }
+            if rods.len().to_u32() == from { continue }
+        }
+        list.push(Near { i: i.to_u32(), from, to: rods.len().to_u32() })
+    }
+}
+
+fn Scenery.soaked_at(s: Scenery, list: [Near], bare: [Near], rods: [Rod], x: f32, y: f32, free: f32) -> V3 {
+    let all = V3 {}
+    let clear: f32 = 1.0e6
+    let veil: f32 = 1.0
+    for q in bare {
+        let b = s.bare[q.i.to_u64()]
+        if x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 { continue }
+        if b.over > 0 && y < s.edge_at(b.over, x) - 0.02 { continue }
+        let d = s.inside(b, rods[q.from.to_u64()..q.to.to_u64()], x, y) + strays(b.mix, x, y)
+        if b.mix.run <= 0.0 { clear = min(clear, -d); continue }
+        let soft = step(-0.12, 0.30, noise2(x * 0.34, y * 0.42, b.mix.seed + 5) * 0.8 + 0.40 - 1.05 * (y - b.y0) / (b.y1 - b.y0))
+        let e = mix(0.014, b.mix.run, soft)
+        veil = min(veil, 1.0 - step(-e, e, d))
+        clear = min(clear, soft * (e * 2.0 + 0.1) - d)
+    }
+    for q in list {
+        let b = s.blots[q.i.to_u64()]
+        if x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 { continue }
+        let d = s.inside(b, rods[q.from.to_u64()..q.to.to_u64()], x, y) + strays(b.mix, x, y)
+        if b.over > 0 { d = min(d, y - s.edge_at(b.over, x) - 0.030 + 0.055 * noise2(x * 0.8, 3.0, b.mix.seed + 77) + 0.02 * noise2(x * 3.1, 5.0, b.mix.seed + 78)) }
+        if d < -b.mix.run { continue }
+        let room_ = if b.mix.heeds { min(free, clear) } else { free }
+        if room_ < -0.012 { continue }
+        let thin = if b.mix.fade > 0.0 { std.f32.exp(-max(s.under(b, x, y), 0.0) / b.mix.fade) } else { 1.0 }
+        all = all.go(soaked(b.mix, d, room_, x, y), step(-0.012, 0.012, room_) * thin * if b.mix.heeds { veil } else { 1.0 })
+    }
+    let end = min(x - WILD_LEFT, WILD_RIGHT - x)
+    if y < 1.6 {
+        if !wild_out(x) { if y < -0.25 { return V3 {} } } else { all = all.mul(step(-0.10, 0.16, y * 0.62 - 0.10 + 0.60 * noise2(x * 0.14, y * 0.5, 961) + 0.26 * noise2(x * 0.6, y * 4.0, 962) + 0.20 * noise2(x * 8.0, y * 28.0, 963))) }
+    }
+    if end < 14.0 { all = all.mul(step(-0.15, 0.25, end * 0.16 - 0.9 + 0.85 * noise2(x * 0.16, y * 0.55, 951) + 0.30 * noise2(x * 0.7, y * 5.0, 952) + 0.22 * noise2(x * 9.0, y * 30.0, 953))) }
+    all
+}
+
+fn clearance(spots: [Spot], fr: Frame, lift: u64) -> Vec<f32> {
+    let w = fr.w / 2
+    let h = (fr.h + lift) / 2
+    let far: f32 = 1.0e6
+    let a = Vec.filled<f32>(w * h, far)
+    for y in 0..fr.h / 2 { for x in 0..w { if spots[y * 2 * fr.w + x * 2].deep >= 0.0 || spots[(y * 2 + 1) * fr.w + x * 2 + 1].deep >= 0.0 { a[(y + lift / 2) * w + x] = 0.0 } } }
+    spread(mut a, w, h)
+    let each = 2.0 / fr.ppm
+    let need = 0.085 / each
+    let b = Vec.filled<f32>(w * h, far)
+    for i in 0..w * h { if a[i] >= need { b[i] = 0.0 } }
+    spread(mut b, w, h)
+    for i in 0..w * h { a[i] = if a[i] <= 0.0 { -1.0 } else { min(a[i], need + 3.0 - b[i] + if b[i] <= 0.0 { a[i] } else { 0.0 }) * each } }
+    a
+}
+
+fn Drawing.pencil_on(mut d: Drawing, s: Scenery, left: f32, top: f32, w: u64, h: u64, ppm: f32, free: [f32]) {
+    let dabs: Vec<Dab> = []
+    let wide = f(w)
+    let high = f(h)
+    for t in s.lines.strokes {
+        let from = t.from.to_u64()
+        let to = from + t.count.to_u64()
+        let near = false
+        for i in from..to { let q = s.lines.dabs[i]; let x = (q.x - left) * ppm; let y = (top - q.y) * ppm; if x > -4.0 && x < wide + 4.0 && y > -4.0 && y < high + 4.0 { near = true } }
+        if !near { continue }
+        dabs.clear()
+        for i in from..to {
+            let q = s.lines.dabs[i]
+            let x = (q.x - left) * ppm
+            let y = (top - q.y) * ppm
+            let seen = x >= 0.0 && x < wide && y >= 0.0 && y < high && (free.len() == 0 || free[(y * 0.5).to_u64() * (w / 2) + (x * 0.5).to_u64()] > 0.03)
+            if seen && s.shown(q.x, q.y) { dabs.push(Dab { x, y, w: q.w * ppm / 180.0 }); if i + 1 < to { continue } }
+            if dabs.len() >= 2 { d.stroke(dabs, t.ink, t.strong, t.when) }
+            dabs.clear()
+        }
+    }
+}
+
+fn Scenery.shown(s: Scenery, x: f32, y: f32) -> bool {
+    let end = min(x - WILD_LEFT, WILD_RIGHT - x)
+    end * 0.16 - 0.7 + 0.85 * noise2(x * 0.16, y * 0.55, 951) > 0.0 && (y > 0.2 || wild_out(x) && y > -0.4)
+}
+
+fn set_off(mut d: Drawn, spots: [Spot], grow: bool) needs { std.tasks.Tasks } {
+    let fr = d.fr
+    let lift = if grow { lift_of(fr) } else { 0 }
+    let w = fr.w / 2
+    let h = (fr.h + lift) / 2
+    let free = clearance(spots, fr, lift)
+    let left = (fr.east - fr.cx) / fr.ppm
+    let top = (fr.cy + f(lift)) / fr.ppm
+    let s = scenery()
+    let all = s.paint(w, h, fr.ppm * 0.5, left, top, free)
+    for y in 0..d.wash.h { for x in 0..umin(w, d.wash.w) { let i = (y + lift / 2) * w + x; if i < all.len() { all[i] = all[i].add(d.wash.d[y * d.wash.w + x]) } } }
+    d.wash = Wash { w, h, d: all }
+    for i in 0..d.lines.dabs.len() { d.lines.dabs[i] = Dab { y: d.lines.dabs[i].y + f(lift), ..d.lines.dabs[i] } }
+    d.fr = Frame { h: fr.h + lift, cy: fr.cy + f(lift), ..fr }
+    d.lines.pencil_on(s, left, top, fr.w, fr.h + lift, fr.ppm, free)
+}
+pub fn lift_of(fr: Frame) -> u64 { (max(WILD_TOP * fr.ppm - fr.cy, 0.0) / 16.0).to_u64() * 16 }
+
+pub fn open_frame(x0: f32, wide: f32, ppm: f32) -> Frame {
+    let w = (wide * ppm * 0.5 + 0.5).to_u64() * 2
+    let h = ((WILD_TOP + 2.0) * ppm * 0.5).to_u64() * 2
+    Frame.new(w, h, ppm, -x0 * ppm, WILD_TOP * ppm, [])
+}
+
+pub fn open_country(x0: f32, wide: f32, ppm: f32) -> Drawn needs { std.tasks.Tasks } {
+    let fr = open_frame(x0, wide, ppm)
+    let s = scenery()
+    let lines = Drawing.new()
+    lines.pencil_on(s, x0, WILD_TOP, fr.w, fr.h, ppm, [])
+    Drawn { fr, wash: Wash { w: fr.w / 2, h: fr.h / 2, d: s.paint(fr.w / 2, fr.h / 2, ppm * 0.5, x0, WILD_TOP, []) }, lines, kinds: [0, 0, 0, 0, 0] }
+}
+pub fn countryside() -> Vec<(str, f32)> { [("west2", -WILD_TOWN - 2.0 * WILD_WIDE), ("west1", -WILD_TOWN - WILD_WIDE), ("east1", WILD_TOWN), ("east2", WILD_TOWN + WILD_WIDE)] }
+pub const WILD_WIDE: f32 = 2204.0 / 180.0
+
+fn spread(mut a: Vec<f32>, w: u64, h: u64) {
+    for y in 0..h { for x in 0..w {
+        let i = y * w + x
+        let v = a[i]
+        if x > 0 { v = min(v, a[i - 1] + 1.0) }
+        if y > 0 { v = min(v, a[i - w] + 1.0); if x > 0 { v = min(v, a[i - w - 1] + 1.4142) }; if x + 1 < w { v = min(v, a[i - w + 1] + 1.4142) } }
+        a[i] = v
+    } }
+    for yy in 0..h { for xx in 0..w {
+        let x = w - 1 - xx
+        let i = (h - 1 - yy) * w + x
+        let v = a[i]
+        if x + 1 < w { v = min(v, a[i + 1] + 1.0) }
+        if yy > 0 { v = min(v, a[i + w] + 1.0); if x > 0 { v = min(v, a[i + w - 1] + 1.4142) }; if x + 1 < w { v = min(v, a[i + w + 1] + 1.4142) } }
+        a[i] = v
+    } }
+}
+
+pub fn Scenery.paint(s: Scenery, w: u64, h: u64, ppm: f32, left: f32, top: f32, free: [f32]) -> Vec<V3> needs { std.tasks.Tasks } {
+    let out = Vec.filled<V3>(w * h, V3 {})
+    let rows: u64 = 24
+    std.tasks.par_for_chunks_mut(mut out, w * rows, { b, mut run =>
+        let high = run.len() / w
+        let y1 = top - f(b * rows) / ppm
+        let y0 = top - f(b * rows + high) / ppm
+        let cols: u64 = 48
+        let list: Vec<Near> = []
+        let bare: Vec<Near> = []
+        let rods: Vec<Rod> = []
+        for c in 0..(w + cols - 1) / cols {
+            let x0 = left + f(c * cols) / ppm
+            let x1 = left + f((c + 1) * cols) / ppm
+            list.clear()
+            bare.clear()
+            rods.clear()
+            s.near(s.blots, x0, y0, x1, y1, mut list, mut rods)
+            if list.len() == 0 { continue }
+            s.near(s.bare, x0, y0, x1, y1, mut bare, mut rods)
+            for iy in 0..high { for ix in c * cols..umin((c + 1) * cols, w) {
+                let at = (b * rows + iy) * w + ix
+                let x = left + (f(ix) + 0.5) / ppm
+                let y = top - (f(b * rows + iy) + 0.5) / ppm
+                let room_: f32 = 10.0
+                if free.len() > 0 {
+                    if free[at] <= 0.0 { continue }
+                    room_ = free[at] - 0.030 - 0.026 * noise2(x * 1.7, y * 1.7, 911) - 0.014 * noise2(x * 5.5, y * 5.5, 912)
+                }
+                run[iy * w + ix] = s.soaked_at(list, bare, rods, x, y, room_)
+            } }
+        }
+    })
+    out
+}
+pub fn Scenery.pencil(mut s: Scenery, mut r: Dice, line: [V2], ink: u32, wide: f32, strong: f32) { s.scribe(mut r, line, ink, wide, strong, false) }
+fn Scenery.trace(mut s: Scenery, mut r: Dice, line: [V2], ink: u32, wide: f32, strong: f32) { s.scribe(mut r, line, ink, wide, strong, true) }
+
+fn Scenery.is_bare(s: Scenery, p: V2) -> bool {
+    for i in 0..s.bare.len() {
+        let b = s.bare[i]
+        if p.x < b.x0 || p.x > b.x1 || p.y < b.y0 || p.y > b.y1 { continue }
+        let from = if b.kind == 0 { b.from.to_u64() } else { 0 }
+        let to = if b.kind == 0 { (b.from + b.count).to_u64() } else { 0 }
+        if s.inside(b, s.rods[from..to], p.x, p.y) > -0.02 { return true }
+    }
+    false
+}
+
+fn Scenery.scribe(mut s: Scenery, mut r: Dice, line: [V2], ink: u32, wide: f32, strong: f32, heeds: bool) {
+    if line.len() < 2 { return }
+    let fine: Vec<V2> = []
+    for i in 0..line.len() - 1 {
+        let p0 = line[if i > 0 { i - 1 } else { 0 }]
+        let p1 = line[i]
+        let p2 = line[i + 1]
+        let p3 = line[umin(i + 2, line.len() - 1)]
+        let hops = umax((v2(p2.x - p1.x, p2.y - p1.y).len() / 0.045).to_u64(), 1)
+        for q in 0..hops {
+            let t = f(q) / f(hops)
+            let t2 = t * t
+            let t3 = t2 * t
+            let a = -0.5 * t3 + t2 - 0.5 * t
+            let b = 1.5 * t3 - 2.5 * t2 + 1.0
+            let c = -1.5 * t3 + 2.0 * t2 + 0.5 * t
+            let d = 0.5 * t3 - 0.5 * t2
+            fine.push(v2(p0.x * a + p1.x * b + p2.x * c + p3.x * d, p0.y * a + p1.y * b + p2.y * c + p3.y * d))
+        }
+    }
+    fine.push(line[line.len() - 1])
+    let seed = r.seed() % 100000
+    let dabs: Vec<Dab> = []
+    let far: f32 = 0.0
+    let lift = r.span(1.0, 3.4)
+    let i: u64 = 0
+    let hide = s.behind
+    while i < fine.len() {
+        while i < fine.len() && (hide > 0 && fine[i].y < s.edge_at(hide, fine[i].x) + 0.01 || heeds && s.is_bare(fine[i])) { i += 1 }
+        if i >= fine.len() { break }
+        let start = i
+        let long: f32 = 0.0
+        while i + 1 < fine.len() && long < lift && !(heeds && s.is_bare(fine[i + 1])) && (hide == 0 || fine[i + 1].y >= s.edge_at(hide, fine[i + 1].x) - 0.02) { long += v2(fine[i + 1].x - fine[i].x, fine[i + 1].y - fine[i].y).len(); i += 1 }
+        let last = i
+        let ox = r.sway(0.012)
+        let oy = r.sway(0.012)
+        dabs.clear()
+        let n = last - start
+        for q in start..last + 1 {
+            let p = fine[q]
+            let nx = p.x + ox + noise2(far * 0.8, 1.0, seed) * 0.020 + noise2(far * 4.5, 2.0, seed) * 0.0055
+            let ny = p.y + oy + noise2(far * 0.8, 3.0, seed) * 0.020 + noise2(far * 4.5, 4.0, seed) * 0.0055
+            let t = f(q - start) / f(umax(n, 1))
+            let press = (0.70 + 0.42 * noise2(far * 1.4, 5.0, seed)) * min(min(0.45 + t * 9.0, 0.30 + (1.0 - t) * 7.0), 1.0)
+            dabs.push(Dab { x: nx, y: ny, w: 1.28 * wide * max(press, 0.18) })
+            far += 0.045
+        }
+        if dabs.len() >= 2 { s.lines.stroke(dabs, ink, min(strong * r.span(1.0, 1.36), 0.92), 0.6) }
+        if last + 1 >= fine.len() { break }
+        lift = r.span(1.0, 3.4)
+        let back = r.span(-3.0, 2.2)
+        i = if back < 0.0 && last > start + 5 { last - (-back).to_u64() } else { umin(last + back.to_u64(), fine.len() - 1) }
+        if i <= start { i = last + 1 }
+    }
+}
+
+fn Scenery.hatch(mut s: Scenery, mut r: Dice, p: V2, wide: f32, high: f32, lean: f32, each: f32, ink: u32, strong: f32) {
+    let x = -wide * 0.5
+    let bow = r.span(-0.05, 0.10)
+    while x < wide * 0.5 {
+        let k = 2.0 * x / wide
+        let h = high * (0.30 + 0.70 * sqrt(max(1.0 - k * k, 0.0))) * r.span(0.72, 1.16)
+        let c = r.sway(0.10) * high
+        let a = v2(p.x + x - lean * h * 0.5, p.y + c - h * 0.5)
+        let b = v2(p.x + x + lean * h * 0.5, p.y + c + h * 0.5)
+        s.trace(mut r, [b, v2((a.x + b.x) * 0.5 + bow * h, (a.y + b.y) * 0.5), a], ink, 2.3, strong)
+        x += each * r.span(0.66, 1.36)
+    }
+}
+
+fn Scenery.slopes(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, top: (f32) -> f32, deep: f32, each: f32, ink: u32, strong: f32) {
+    let x = x0 + r.span(0.0, each)
+    while x < x1 {
+        let down = r.span(0.12, deep)
+        let n = 5 + (r.roll() * 7.0).to_u64()
+        let long = r.span(0.5, 1.5) * (0.6 + 0.30 * down)
+        let gap = r.span(0.045, 0.070) * (0.8 + 0.22 * down)
+        let drift = r.sway(0.16)
+        for i in 0..n {
+            let l = long * (0.35 + 0.65 * sin(PI * (f(i) + 0.6) / (f(n) + 0.2))) * r.span(0.75, 1.15)
+            let m = x + f(i) * drift + r.sway(0.12) * long
+            let d = down + f(i) * gap
+            let flat = 1.0 / (1.0 + 0.55 * d)
+            let y = top(x) - d
+            s.trace(mut r, [v2(m - l * 0.5, y + (top(m - l * 0.5) - top(x)) * flat), v2(m, y + (top(m) - top(x)) * flat + 0.012), v2(m + l * 0.5, y + (top(m + l * 0.5) - top(x)) * flat)], ink, 2.3, strong)
+        }
+        x += each * r.span(0.45, 1.6)
+    }
+}
+fn wild_out(x: f32) -> bool { x < -WILD_TOWN || x > 140.7 }
+fn wild_cell(x: f32) -> u64 { min(max((x - WILD_LEFT) / WILD_STEP, 0.0), f(((WILD_RIGHT - WILD_LEFT) / WILD_STEP).to_u64())).to_u64() }
+fn wild_x(i: u64) -> f32 { WILD_LEFT + f(i) * WILD_STEP }
+
+fn Scenery.raise(mut s: Scenery, a: V2, b: V2, r: f32) {
+    for i in wild_cell(min(a.x, b.x) - r)..wild_cell(max(a.x, b.x) + r) + 1 {
+        let x = wild_x(i)
+        let t = sat((x - a.x) / if abs(b.x - a.x) < 0.0001 { 0.0001 } else { b.x - a.x })
+        let ex = x - mix(a.x, b.x, t)
+        let q = r * r - ex * ex
+        if q <= 0.0 { continue }
+        let y = if abs(b.x - a.x) < 0.0001 { max(a.y, b.y) } else { mix(a.y, b.y, t) }
+        s.next[i] = max(s.next[i], y + sqrt(q))
+    }
+}
+
+fn Scenery.raise_line(mut s: Scenery, line: [V2]) {
+    for k in 0..line.len() - 1 {
+        let a = if line[k].x < line[k + 1].x { line[k] } else { line[k + 1] }
+        let b = if line[k].x < line[k + 1].x { line[k + 1] } else { line[k] }
+        for i in wild_cell(a.x)..wild_cell(b.x) + 1 {
+            let x = wild_x(i)
+            if x < a.x - WILD_STEP || x > b.x + WILD_STEP { continue }
+            s.next[i] = max(s.next[i], mix(a.y, b.y, sat((x - a.x) / max(b.x - a.x, 0.0001))))
+        }
+    }
+}
+
+fn Scenery.further(mut s: Scenery) {
+    let copy = s.next.clone()
+    s.edges.push(copy)
+    s.behind = s.edges.len().to_u32()
+}
+
+fn leaf_paint(kind: u32, far: f32, seed: u32) -> Mix {
+    let (a, b) = match kind {
+        0 => (v3(0.60, 0.76, 0.46), v3(0.46, 0.68, 0.50))
+        1 => (v3(0.42, 0.62, 0.46), v3(0.36, 0.56, 0.54))
+        2 => (v3(0.72, 0.74, 0.40), v3(0.56, 0.68, 0.42))
+        3 => (v3(0.40, 0.60, 0.58), v3(0.42, 0.54, 0.64))
+        4 => (v3(0.98, 0.76, 0.80), v3(0.94, 0.70, 0.78))
+        _ => (v3(0.94, 0.66, 0.42), v3(0.86, 0.56, 0.44))
+    }
+    let air = v3(0.72, 0.80, 0.90)
+    Mix { a: soak(a.lerp(air, far)), b: soak(b.lerp(air, far)), strong: mix(0.86, 0.60, far), rim: 0.55, wet: 0.12, run: 0.10, loose: 0.42, grain: 0.30, streak: 0.10, seed }
+}
+
+fn Scenery.crowns(mut s: Scenery, mut r: Dice, at: [V2], high: f32, kind: u32, far: f32) {
+    let rods: Vec<Rod> = []
+    let dark: Vec<Rod> = []
+    let seed = r.seed() % 9000 + 20
+    let ink: u32 = if kind == 4 { 31 } else if kind == 5 { 30 } else { 29 }
+    for j in 0..at.len() {
+        let p = at[j]
+        let h = high * r.span(0.64, 1.24) * (0.70 + 0.38 * sin(PI * (f(j) + 0.5) / f(at.len())))
+        let w = h * r.span(0.34, 0.54)
+        let lean = r.sway(0.10) * h
+        if far > 0.1 && kind < 4 && j + 1 < at.len() { let q = at[j + 1]; rods.push(Rod { a: v2(p.x, p.y + 0.16 * h), b: v2(q.x, q.y + 0.14 * h), r: high * r.span(0.10, 0.19) }) }
+        let n = 5 + (r.roll() * 4.0).to_u64()
+        let flat = r.span(0.15, 0.25)
+        for i in 0..n {
+            let a = f(i) / f(n) * TAU + r.sway(0.6)
+            let c = v2(p.x + lean + cos(a) * w * r.span(0.36, 0.66), p.y + h * 0.62 + sin(a) * h * flat)
+            let q = Rod { a: c, b: v2(c.x + r.sway(0.12) * h, c.y + r.sway(0.06) * h), r: w * r.span(0.30, 0.58) }
+            rods.push(q)
+            if kind >= 4 { s.raise(q.a, q.b, q.r * 0.97) }
+            if cos(a) > 0.1 || sin(a) < -0.4 { dark.push(Rod { a: v2(c.x + w * r.span(0.0, 0.22), c.y - h * r.span(0.04, 0.13)), b: v2(c.x + w * r.span(0.12, 0.40), c.y - h * r.span(0.05, 0.14)), r: w * r.span(0.13, 0.30) }) }
+        }
+        let foot = p.x + r.sway(0.02)
+        s.pencil(mut r, [v2(foot, p.y - 0.02 * h), v2(p.x + lean * 0.4, p.y + h * 0.26), v2(p.x + lean * 0.7, p.y + h * 0.46)], if kind == 4 { 31 } else { 27 }, 4.4, 0.62 - 0.28 * far)
+        for q in 0..2 {
+            let from = r.span(-0.6, 2.4)
+            let round = r.span(0.9, 2.2)
+            let arc: Vec<V2> = []
+            let k0 = r.span(0.72, 1.04)
+            for i in 0..15 { let a = from + round * f(i) / 14.0; let k = k0 * (1.0 + 0.10 * sin(a * 9.0 + h * 40.0) + 0.05 * sin(a * 21.0 + h * 70.0)); arc.push(v2(p.x + lean + cos(a) * w * 1.02 * k, p.y + h * 0.63 + sin(a) * h * (flat + 0.19) * k)) }
+            s.pencil(mut r, arc, ink, 3.4, 0.55 - 0.24 * far)
+        }
+        let wide = w * r.span(0.7, 1.1)
+        let tall = h * r.span(0.22, 0.34)
+        if far < 0.3 { s.hatch(mut r, v2(p.x + lean + w * 0.34, p.y + h * 0.50), wide, tall, 0.75, 0.052, ink, 0.44) }
+    }
+    let m = leaf_paint(kind, far, seed)
+    s.wash(rods, Mix { leafy: 0.62 * high, ..m })
+    s.wash(dark, Mix { strong: m.strong * 0.62, seed: seed + 3, wet: 0.24, run: 0.06, leafy: 0.70 * high, ..m })
+}
+
+fn Scenery.hedge(mut s: Scenery, mut r: Dice, line: [V2], thick: f32, kind: u32, far: f32) {
+    let rods: Vec<Rod> = []
+    let t: f32 = r.span(0.0, 0.15)
+    let n = line.len()
+    let long: f32 = 0.0
+    for i in 0..n - 1 { long += v2(line[i + 1].x - line[i].x, line[i + 1].y - line[i].y).len() }
+    let up = r.span(0.0, 3.0)
+    while t < 1.0 {
+        let i = umin((t * f(n - 1)).to_u64(), n - 2)
+        let u = t * f(n - 1) - f(i)
+        let p = v2(mix(line[i].x, line[i + 1].x, u), mix(line[i].y, line[i + 1].y, u))
+        let k = 0.75 + 0.85 * noise2(t * long * 0.9 + up, 1.0, 90)
+        if k > 0.34 {
+            let q = thick * k * r.span(0.55, 1.15)
+            rods.push(Rod { a: v2(p.x, p.y + q * 0.6), b: v2(p.x + r.span(0.3, 1.1) * q, p.y + q * r.span(0.5, 1.1)), r: q })
+            if q > thick * 0.95 && r.roll() < 0.5 { let e = q * 1.05; let y = p.y + q * 0.7; s.trace(mut r, [v2(p.x - e, y - e * 0.2), v2(p.x - e * 0.6, y + e * 0.75), v2(p.x + e * 0.1, y + e * 0.98), v2(p.x + e * 0.8, y + e * 0.6)], 29, 2.9, 0.44 - 0.2 * far) }
+        }
+        t += thick * r.span(0.8, 1.7) / max(long, 0.1)
+    }
+    if rods.len() == 0 { return }
+    let seed = r.seed() % 9000 + 20
+    let m = leaf_paint(kind, far, seed)
+    s.wash(rods, Mix { strong: m.strong * 0.82, leafy: 0.55, loose: 0.20, ..m })
+}
+
+fn Scenery.poplars(mut s: Scenery, mut r: Dice, at: [V2], high: f32, far: f32) {
+    let rods: Vec<Rod> = []
+    let dark: Vec<Rod> = []
+    let seed = r.seed() % 9000 + 20
+    for p in at {
+        let h = high * r.span(0.76, 1.20)
+        let w = h * r.span(0.070, 0.098)
+        let lean = r.sway(0.045) * h
+        for i in 0..18 {
+            let t = 0.09 + 0.85 * f(i) / 17.0
+            let wide = w * if t < 0.34 { 0.50 + 0.50 * t / 0.34 } else { std.f32.pow((1.0 - t) / 0.66, 0.74) }
+            let x = p.x + lean * t + r.sway(0.55) * wide
+            let y = p.y + h * t
+            let up = h * r.span(0.06, 0.12)
+            rods.push(Rod { a: v2(x, y), b: v2(x + r.sway(0.35) * wide, y + up), r: max(wide * r.span(0.40, 0.64), 0.010 * h) })
+            if i % 2 == 0 && t < 0.85 { let e = p.x + lean * t + wide * r.span(0.25, 0.70); dark.push(Rod { a: v2(e, y), b: v2(e + r.sway(0.1) * wide, y + up * 0.9), r: wide * r.span(0.16, 0.30) }) }
+            if i % 3 == 1 { let e = p.x + lean * t + wide * r.span(-0.2, 1.05); s.pencil(mut r, [v2(e, y), v2(e + 0.10 * wide, y + up * 0.7), v2(e - 0.12 * wide, y + up * 1.5)], 29, 2.5, 0.52 - 0.2 * far) }
+        }
+        rods.push(Rod { a: v2(p.x + lean * 0.9, p.y + h * 0.90), b: v2(p.x + lean, p.y + h * 1.05), r: 0.011 * h })
+        s.pencil(mut r, [v2(p.x, p.y - 0.03 * h), v2(p.x, p.y + 0.12 * h)], 27, 3.4, 0.55)
+    }
+    let m = leaf_paint(1, far, seed)
+    s.wash(rods, Mix { leafy: 0.24, loose: 0.20, ..m })
+    s.wash(dark, Mix { strong: m.strong * 0.5, leafy: 0.24, loose: 0.20, seed: seed + 3, ..m })
+}
+
+fn Scenery.firs(mut s: Scenery, mut r: Dice, at: [V2], high: f32, far: f32) {
+    let seed = r.seed() % 9000 + 20
+    let m = leaf_paint(3, far, seed)
+    for k in 0..at.len() {
+        let p = at[k]
+        let h = high * r.span(0.66, 1.25)
+        let w = h * r.span(0.19, 0.26)
+        let left: Vec<V2> = []
+        let right: Vec<V2> = []
+        let n: u64 = 5
+        for i in 0..n {
+            let t = f(i) / f(n)
+            let y = p.y + h * (0.10 + 0.84 * t)
+            let q = w * (1.0 - t) * r.span(0.92, 1.12)
+            left.push(v2(p.x - q, y))
+            left.push(v2(p.x - q * 0.56, y + h * 0.10))
+            right.push(v2(p.x + q, y - 0.01 * h))
+            right.push(v2(p.x + q * 0.56, y + h * 0.10))
+        }
+        let line: Vec<V2> = left.clone()
+        line.push(v2(p.x, p.y + h))
+        for i in 0..right.len() { line.push(right[right.len() - 1 - i]) }
+        s.patch(line, Mix { seed: seed + k.to_u32() * 5, loose: 0.22, strong: m.strong * r.span(0.80, 1.10), ..m })
+        s.pencil(mut r, [v2(p.x, p.y - 0.05 * h), v2(p.x, p.y + 0.12 * h)], 27, 3.4, 0.5 - 0.2 * far)
+        if r.roll() < 0.55 { s.pencil(mut r, [v2(p.x, p.y + h * 1.01), v2(p.x + w * 0.34, p.y + h * 0.66), v2(p.x + w * 0.62, p.y + h * 0.40), v2(p.x + w * 0.95, p.y + h * 0.11)], 28, 2.9, 0.48 - 0.2 * far) }
+    }
+}
+
+fn Scenery.hill(mut s: Scenery, x0: f32, x1: f32, top: (f32) -> f32, deep: f32, m: Mix) {
+    let each: f32 = 0.25
+    let n = ((x1 - x0) / each).to_u64() + 1
+    let t = [top(x0 + f(i) * each) for i in 0..n]
+    let l = [t[i] - deep - 0.8 * noise2(f(i) * 0.05, 7.0, m.seed) for i in 0..n]
+    s.land(x0, each, t, l, m)
+}
+
+fn Scenery.ridge_line(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, top: (f32) -> f32, ink: u32, wide: f32, strong: f32, gaps: f32) {
+    for i in wild_cell(x0)..wild_cell(x1) + 1 { s.next[i] = max(s.next[i], top(wild_x(i))) }
+    let x = x0
+    while x < x1 {
+        let long = r.span(3.0, 11.0)
+        let to = min(x + long, x1)
+        if to - x > 0.6 {
+            let up = r.sway(0.03)
+            let n = ((to - x) / 0.22).to_u64() + 2
+            let line = [v2(mix(x, to, f(i) / f(n - 1)), top(mix(x, to, f(i) / f(n - 1))) + up) for i in 0..n]
+            s.trace(mut r, line, ink, wide, strong)
+        }
+        x = to + r.span(-0.5, gaps)
+    }
+}
+
+fn Scenery.tufts(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, top: (f32) -> f32, deep: f32) {
+    let red: Vec<Rod> = []
+    let gold: Vec<Rod> = []
+    for i in 0..((x1 - x0) * 1.5).to_u64() {
+        let x = r.span(x0, x1)
+        let y = top(x) - 0.15 - r.roll() * deep
+        if noise2(x * 0.22, y * 0.5, 92) < -0.05 { continue }
+        let h = r.span(0.06, 0.15) * (1.0 + 0.12 * (top(x) - y))
+        for k in 0..3 { let a = (f(k) - 1.0) * r.span(0.2, 0.5); s.trace(mut r, [v2(x + f(k) * 0.035, y), v2(x + f(k) * 0.035 + a * h * 0.4, y + h * 0.6), v2(x + f(k) * 0.035 + a * h, y + h)], 29, 3.0, 0.42) }
+        if r.roll() < 0.42 { let q = Rod { a: v2(x + r.sway(0.2), y + h * r.span(0.6, 1.2)), b: v2(x + r.sway(0.2), y + h), r: r.span(0.018, 0.034) }; let q2 = Rod { a: q.a, b: v2(q.a.x + 0.02, q.a.y + 0.01), r: q.r }; if r.roll() < 0.5 { red.push(q2) } else { gold.push(q2) } }
+    }
+    if red.len() > 0 { s.wash(red, Mix { a: soak(v3(0.94, 0.52, 0.50)), b: soak(v3(0.90, 0.60, 0.74)), strong: 0.9, rim: 0.4, wet: 0.1, run: 0.03, loose: 0.05, leafy: 0.2, seed: 93 }) }
+    if gold.len() > 0 { s.wash(gold, Mix { a: soak(v3(1.0, 0.82, 0.38)), b: soak(v3(0.98, 0.74, 0.40)), strong: 0.9, rim: 0.4, wet: 0.1, run: 0.03, loose: 0.05, leafy: 0.2, seed: 94 }) }
+}
+
+fn Scenery.fields(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, top: (f32) -> f32, deep: [f32], far: f32) {
+    let seed = r.seed() % 5000
+    let air = v3(0.76, 0.84, 0.92)
+    for k in 0..deep.len() - 1 {
+        let x = x0 + r.span(0.0, 2.0)
+        let lean = r.sway(0.5)
+        while x < x1 {
+            let wide = r.span(1.7, 4.8) * (0.72 + 0.20 * f(k))
+            let next = r.sway(0.9)
+            let gap = r.span(0.03, 0.085)
+            let n: u64 = 7
+            let up: Vec<V2> = []
+            let low: Vec<V2> = []
+            for i in 0..n {
+                let t = f(i) / f(n - 1)
+                let xa = mix(x + gap, x + wide - gap, t)
+                let xb = mix(x + lean + gap, x + wide + next - gap, t)
+                up.push(v2(xa, top(xa) - deep[k] * (1.0 + 0.30 * noise2(xa * 0.09, f(k), seed)) - gap))
+                low.push(v2(xb, top(xb) - deep[k + 1] * (1.0 + 0.30 * noise2(xb * 0.09, f(k + 1), seed)) + gap))
+            }
+            let kind = if min((x - x0) / 16.0, (x1 - x) / 5.0) < r.roll() { 0.97 } else { r.roll() }
+            let c = if kind < 0.20 { v3(0.97, 0.89, 0.50) } else if kind < 0.36 { v3(0.94, 0.83, 0.58) } else if kind < 0.56 { v3(0.73, 0.86, 0.54) } else if kind < 0.70 { v3(0.70, 0.86, 0.70) } else if kind < 0.80 { v3(0.82, 0.76, 0.90) } else if kind < 0.90 { v3(0.92, 0.77, 0.64) } else { v3(0.82, 0.84, 0.50) }
+            let line: Vec<V2> = up.clone()
+            for i in 0..n { line.push(low[n - 1 - i]) }
+            if kind < 0.95 {
+                let q = c.lerp(air, far)
+                s.patch(line, Mix { a: soak(q), b: soak(q.lerp(v3(0.80, 0.88, 0.56), 0.35)), strong: r.span(0.55, 0.95) * mix(1.0, 0.75, far), rim: 0.55, wet: 0.10, run: 0.12, loose: 0.36, grain: 0.26, streak: 0.22, tilt: r.sway(0.3), seed: r.seed() % 9000 + 30 })
+            }
+            if r.roll() < 0.62 {
+                let rows = 3 + (r.roll() * 5.0).to_u64()
+                let ink: u32 = if kind < 0.36 || kind > 0.80 { 30 } else if kind > 0.70 { 31 } else { 29 }
+                let along = r.roll() < 0.5
+                for i in 1..rows {
+                    let t = (f(i) + r.sway(0.18)) / f(rows)
+                    let a = if along { v2(mix(up[0].x, low[0].x, t), mix(up[0].y, low[0].y, t)) } else { up[umin((t * f(n)).to_u64(), n - 1)] }
+                    let b = if along { v2(mix(up[n - 1].x, low[n - 1].x, t), mix(up[n - 1].y, low[n - 1].y, t)) } else { low[umin((t * f(n)).to_u64(), n - 1)] }
+                    let m = if along { v2(mix(up[n / 2].x, low[n / 2].x, t), mix(up[n / 2].y, low[n / 2].y, t)) } else { v2((a.x + b.x) * 0.5 + r.sway(0.05), (a.y + b.y) * 0.5) }
+                    let ends = r.span(0.04, 0.16)
+                    s.trace(mut r, [v2(mix(a.x, m.x, ends), mix(a.y, m.y, ends)), m, v2(mix(b.x, m.x, ends), mix(b.y, m.y, ends))], ink, 2.6, 0.40 - 0.18 * far)
+                }
+            }
+            if r.roll() < 0.50 { let kind_: u32 = if r.roll() < 0.7 { 1 } else { 0 }; let thick = r.span(0.040, 0.085) * mix(1.0, 0.7, far); s.hedge(mut r, low, thick, kind_, far) }
+            if r.roll() < 0.16 { s.hedge(mut r, [low[0], v2((low[0].x + up[0].x) * 0.5, (low[0].y + up[0].y) * 0.5), up[0]], 0.045, 1, far) }
+            lean = next
+            x += wide
+        }
+    }
+}
+
+fn Scenery.village(mut s: Scenery, mut r: Dice, at: V2, rows: u64, wide: f32, size: f32, far: f32, tower: bool) {
+    let base = s.behind
+    let keep = s.next.clone()
+    if base > 0 { s.next = s.edges[base.to_u64() - 1].clone() } else { s.next = Vec.filled<f32>(keep.len(), -1000.0) }
+    let air = v3(0.78, 0.82, 0.92)
+    let built = false
+    for k in 0..rows {
+        let y0 = at.y + f(k) * size * 0.62
+        let half = wide * (1.0 - 0.20 * f(k)) * 0.5
+        let x = at.x - half + r.sway(0.3)
+        while x < at.x + half {
+            let w = size * r.span(0.80, 1.35)
+            let h = size * r.span(0.46, 0.72)
+            let y = y0 + r.sway(0.09) * size - abs(x - at.x) * 0.03
+            let roof = size * r.span(0.34, 0.54)
+            let side = r.roll() < 0.62
+            let tall = tower && !built && k == 1 && abs(x + w * 0.5 - at.x) < w * 0.75
+            if tall { built = true; s.spire(mut r, v2(x + w * 0.5, y), size, far); x += w * 0.9; continue }
+            let c = r.roll()
+            let red = if c < 0.42 { v3(0.93, 0.58, 0.44) } else if c < 0.66 { v3(0.88, 0.50, 0.46) } else if c < 0.84 { v3(0.58, 0.66, 0.80) } else { v3(0.94, 0.74, 0.46) }
+            let line: Vec<V2> = if side { [v2(x, y), v2(x, y + h), v2(x - w * 0.05, y + h * 0.98), v2(x + w * 0.16, y + h + roof), v2(x + w * 0.90, y + h + roof * 0.97), v2(x + w * 1.05, y + h * 0.99), v2(x + w, y + h), v2(x + w, y)] } else { [v2(x, y), v2(x, y + h), v2(x - w * 0.06, y + h * 0.94), v2(x + w * 0.36, y + h + roof * 1.1), v2(x + w * 0.78, y + h * 0.95), v2(x + w * 0.72, y + h), v2(x + w * 0.72, y)] }
+            s.leave_patch(line, 0.10, r.seed() % 9000)
+            let paint_ = Mix { a: soak(red.lerp(air, far)), b: soak(red.lerp(v3(0.98, 0.80, 0.60), 0.4).lerp(air, far)), strong: 0.95 - 0.25 * far, rim: 0.65, wet: 0.05, run: 0.04, loose: 0.12, grain: 0.24, streak: 0.30, heeds: false, seed: r.seed() % 9000 + 30 }
+            let roof_line: Vec<V2> = if side { [line[2], line[3], line[4], line[5]] } else { [line[2], line[3], v2(x + w * 0.42, y + h + roof * 1.02), v2(x + w * 0.05, y + h * 0.92)] }
+            s.patch(roof_line, paint_)
+            if !side { s.patch([line[3], line[4], v2(x + w * 0.70, y + h * 0.90), v2(x + w * 0.35, y + h + roof * 0.96)], Mix { strong: 1.05 - 0.25 * far, seed: paint_.seed + 1, ..paint_ }) }
+            let dim = Mix { a: soak(v3(0.80, 0.76, 0.90)), b: soak(v3(0.86, 0.80, 0.86)), strong: 0.62 - 0.2 * far, rim: 0.35, wet: 0.10, run: 0.05, loose: 0.10, heeds: false, seed: r.seed() % 9000 + 30 }
+            if side { s.patch([v2(x + w * r.span(0.60, 0.72), y), v2(x + w * 0.66, y + h * 0.96), v2(x + w * 0.99, y + h * 0.96), v2(x + w * 0.99, y)], dim) } else { s.patch([v2(x + w * 0.02, y + h * 0.80), v2(x + w * 0.36, y + h + roof * 0.86), v2(x + w * 0.70, y + h * 0.84), v2(x + w * 0.70, y + h * 0.70), v2(x + w * 0.02, y + h * 0.66)], dim) }
+            let n: u64 = if side { 3 } else { 2 }
+            for i in 0..n {
+                let wx = x + (if side { w } else { w * 0.72 }) * (f(i) + 0.55 + r.sway(0.08)) / f(n)
+                let wy = y + h * r.span(0.46, 0.58)
+                s.pencil(mut r, [v2(wx, wy - 0.10 * h), v2(wx + 0.004, wy + 0.13 * h)], 27, size * 13.0, 0.62 - 0.2 * far)
+            }
+            let ink: u32 = 27
+            let p = 0.66 - 0.26 * far
+            s.pencil(mut r, [v2(line[0].x, line[0].y - 0.02), v2(line[1].x, line[1].y)], ink, 3.2, p)
+            s.pencil(mut r, [line[line.len() - 2], v2(line[line.len() - 1].x, line[line.len() - 1].y - 0.02)], ink, 3.4, p)
+            for i in 2..line.len() - 3 { let m = v2((line[i].x + line[i + 1].x) * 0.5 + r.sway(0.012), (line[i].y + line[i + 1].y) * 0.5 + r.sway(0.012)); s.pencil(mut r, [line[i], m, line[i + 1]], ink, 3.6, p) }
+            if side { s.pencil(mut r, [line[2], line[5]], ink, 2.8, p * 0.8) }
+            if side && r.roll() < 0.6 {
+                let cx = x + w * r.span(0.3, 0.74)
+                let cy = y + h + roof
+                s.leave_patch([v2(cx, cy - 0.06 * size), v2(cx, cy + 0.17 * size), v2(cx + 0.11 * size, cy + 0.17 * size), v2(cx + 0.11 * size, cy - 0.06 * size)], 0.04, 5)
+                s.pencil(mut r, [v2(cx, cy - 0.02), v2(cx, cy + 0.17 * size), v2(cx + 0.11 * size, cy + 0.17 * size), v2(cx + 0.11 * size, cy - 0.02)], ink, 2.9, p)
+                s.raise(v2(cx + 0.05 * size, cy), v2(cx + 0.05 * size, cy + 0.13 * size), 0.07 * size)
+            }
+            s.raise_line(line)
+            x += (if side { w } else { w * 0.72 }) + r.span(-0.02, 0.26) * size
+        }
+        if k + 1 < rows { s.further() }
+    }
+    for i in 0..keep.len() { s.next[i] = max(s.next[i], keep[i]) }
+    s.behind = base
+}
+
+fn Scenery.spire(mut s: Scenery, mut r: Dice, p: V2, size: f32, far: f32) {
+    let w = size * 0.24
+    let h = size * 1.75
+    let tip = v2(p.x + r.sway(0.03), p.y + h + size * 1.05)
+    let line = [v2(p.x - w, p.y), v2(p.x - w, p.y + h), v2(p.x - w * 1.25, p.y + h), tip, v2(p.x + w * 1.25, p.y + h), v2(p.x + w, p.y + h), v2(p.x + w, p.y)]
+    s.leave_patch(line, 0.08, 71)
+    s.patch([line[2], tip, line[4]], Mix { a: soak(v3(0.52, 0.72, 0.72)), b: soak(v3(0.60, 0.66, 0.82)), strong: 0.95 - 0.2 * far, rim: 0.6, wet: 0.05, run: 0.04, loose: 0.10, heeds: false, seed: r.seed() % 9000 })
+    s.patch([v2(p.x + w * 0.2, p.y), v2(p.x + w * 0.2, p.y + h), line[5], line[6]], Mix { a: soak(v3(0.80, 0.76, 0.90)), b: soak(v3(0.86, 0.80, 0.86)), strong: 0.6, rim: 0.3, wet: 0.1, run: 0.05, loose: 0.08, heeds: false, seed: r.seed() % 9000 })
+    s.pencil(mut r, [line[0], line[1]], 27, 3.2, 0.62)
+    s.pencil(mut r, [line[5], line[6]], 27, 3.5, 0.62)
+    s.pencil(mut r, [line[2], tip], 27, 3.4, 0.62)
+    s.pencil(mut r, [tip, line[4]], 27, 3.6, 0.62)
+    s.pencil(mut r, [line[2], line[4]], 27, 3.0, 0.55)
+    s.pencil(mut r, [v2(p.x, p.y + h * 0.70), v2(p.x, p.y + h * 0.84)], 27, size * 12.0, 0.6)
+    s.raise_line(line)
+}
+
+@derive(Copy)
+struct Flank { at: V2, high: f32, left: f32, right: f32, seed: u32 }
+
+fn Flank.up(q: Flank, x: f32) -> f32 {
+    let t = if x < q.at.x { (q.at.x - x) / q.left } else { (x - q.at.x) / q.right }
+    let own = unit(hash(q.seed + 3))
+    let body = std.f32.pow(max(1.0 - t, 0.0), 1.22)
+    let side = if x < q.at.x { 0.30 + 0.16 * own } else { 0.42 - 0.18 * own }
+    let shoulder = max(1.0 - abs(t - side) / 0.20, 0.0) * (if x < q.at.x { 0.13 } else { 0.10 })
+    let crag = (0.50 - abs(noise2(x * 0.55, 1.0, q.seed))) * 0.115 + (0.42 - abs(noise2(x * 1.5, 2.0, q.seed))) * 0.060 + (0.40 - abs(noise2(x * 3.9, 3.0, q.seed))) * 0.026
+    q.at.y + q.high * (body + shoulder + crag * min(t * 7.0, 1.0)) - q.high * t * 0.10
+}
+
+fn Scenery.rib(mut s: Scenery, mut r: Dice, side: Flank, x: f32, way: f32, long: f32, wide: f32, m: Mix, far: f32) {
+    let line: Vec<V2> = [v2(x, side.up(x) - 0.02)]
+    let n: u64 = 6
+    let p = line[0]
+    for i in 0..n {
+        p = v2(p.x + (way * r.span(0.5, 1.5) + r.sway(0.35)) * long / f(n) * 0.62, p.y - long / f(n) * r.span(0.75, 1.25))
+        line.push(v2(p.x, min(p.y, side.up(p.x) - 0.05)))
+    }
+    let shape: Vec<V2> = line.clone()
+    for i in 0..n * 2 {
+        let t = 1.0 - (f(i) + 0.5) / f(n * 2)
+        let k = umin((t * f(n)).to_u64(), n - 1)
+        let q = v2(mix(line[k].x, line[k + 1].x, t * f(n) - f(k)), mix(line[k].y, line[k + 1].y, t * f(n) - f(k)))
+        let w = wide * std.f32.pow(sin(PI * min(t * 0.86 + 0.10, 1.0)), 0.8) * (if i % 2 == 0 { r.span(0.95, 1.35) } else { r.span(0.40, 0.75) })
+        let e = v2(q.x + w, q.y - w * r.span(0.25, 0.60))
+        shape.push(v2(e.x, min(e.y, side.up(e.x) - 0.03)))
+    }
+    s.patch(shape, Mix { seed: r.seed() % 9000 + 50, ..m })
+    s.pencil(mut r, line, 28, 3.0, 0.50 - 0.18 * far)
+    let c = line[2 + (r.roll() * 2.0).to_u64()]
+    let tall = long * r.span(0.20, 0.32)
+    s.hatch(mut r, v2(c.x + wide * 0.45, c.y - wide * 0.25), wide * 0.95, tall, -0.55, 0.085, 28, 0.42 - 0.16 * far)
+}
+
+fn Scenery.mountain(mut s: Scenery, mut r: Dice, at: V2, high: f32, left: f32, right: f32, far: f32) {
+    let seed = r.seed() % 9000
+    let side = Flank { at, high, left, right, seed }
+    let n: u64 = 64
+    let edge = [v2(at.x - left + (left + right) * f(i) / f(n - 1), 0.0) for i in 0..n]
+    for i in 0..n { edge[i] = v2(edge[i].x, side.up(edge[i].x)) }
+    let tip = v2(at.x, side.up(at.x))
+    let crest: Vec<V2> = [tip]
+    let x = at.x
+    for i in 1..11 { x += (r.sway(0.07) + if i % 2 == 0 { -0.045 } else { 0.060 }) * high; crest.push(v2(x, at.y + high * (1.0 - f(i) / 10.5))) }
+    let shade: Vec<V2> = []
+    for p in crest { shade.push(p) }
+    for i in 0..n { let q = edge[n - 1 - i]; if q.x > at.x + 0.05 && q.y < tip.y - 0.02 { shade.push(q) } }
+    shade.push(tip)
+    let blue = Mix { a: soak(v3(0.60, 0.70, 0.90).lerp(v3(0.80, 0.84, 0.93), far)), b: soak(v3(0.72, 0.68, 0.89).lerp(v3(0.84, 0.82, 0.92), far)), strong: 0.50, rim: 0.60, wet: 0.20, run: 0.35, loose: 0.60, leafy: 0.25, grain: 0.36, streak: 0.24, tilt: -0.9, seed: seed + 40 }
+    s.patch(shade, Mix { a: soak(v3(0.76, 0.80, 0.93).lerp(v3(0.86, 0.88, 0.94), far)), b: soak(v3(0.86, 0.80, 0.90).lerp(v3(0.90, 0.87, 0.92), far)), strong: 0.62, ..blue })
+    let ribs = 4 + (left / 3.4).to_u64()
+    for i in 0..ribs {
+        let t = 0.035 + 0.80 * std.f32.pow((f(i) + r.span(0.2, 0.8)) / f(ribs), 1.25)
+        let way = r.span(-0.55, 0.35)
+        let long = high * r.span(0.20, 0.46) * (1.0 - 0.45 * t)
+        let wide = high * r.span(0.045, 0.095)
+        s.rib(mut r, side, at.x - left * t, way, long, wide, Mix { loose: 0.35, leafy: 0.22, wet: 0.16, run: 0.12, ..blue }, far)
+    }
+    let more = 4 + (right / 3.0).to_u64()
+    for i in 0..more {
+        let t = 0.03 + 0.78 * std.f32.pow((f(i) + r.span(0.2, 0.8)) / f(more), 1.2)
+        let way = r.span(0.15, 1.05)
+        let long = high * r.span(0.26, 0.54) * (1.0 - 0.45 * t)
+        let wide = high * r.span(0.070, 0.150)
+        s.rib(mut r, side, at.x + right * t, way, long, wide, Mix { strong: 0.58, loose: 0.35, leafy: 0.22, wet: 0.14, run: 0.12, ..blue }, far)
+    }
+    for i in 1..6 {
+        let c = crest[i]
+        let q = Flank { at: c, high: 0.0, left: 1.0e6, right: 1.0e6, seed: 0 }
+        let way = r.span(0.2, 0.8)
+        let long = high * r.span(0.14, 0.26)
+        let wide = high * r.span(0.06, 0.11)
+        s.rib(mut r, q, c.x, way, long, wide, Mix { strong: 0.60, loose: 0.35, leafy: 0.22, wet: 0.14, run: 0.12, ..blue }, far)
+    }
+    s.pencil(mut r, crest, 28, 3.6, 0.54 - 0.18 * far)
+    for i in 0..(left + right).to_u64() {
+        let x = at.x + r.span(-0.62 * left, 0.62 * right)
+        let y = side.up(x) - r.span(0.10, 0.30) * high
+        if y < at.y + 0.30 * high { continue }
+        let q = r.span(0.10, 0.28)
+        s.pencil(mut r, [v2(x, y), v2(x + q * 0.5, y - q * 0.9), v2(x + q * 0.35, y - q * 1.5)], 28, 3.4, 0.50 - 0.18 * far)
+        if i % 2 == 0 { s.pencil(mut r, [v2(x + q * 0.5, y + 0.04), v2(x + q, y - q * 0.7)], 28, 2.8, 0.44 - 0.18 * far) }
+    }
+    let wood: Vec<V2> = []
+    let line = max(at.y + high * 0.30, 15.4 + 0.10 * high)
+    let wx = at.x - left
+    while wx < at.x + right {
+        let thick = 0.5 + 0.5 * noise2(wx * 0.9, 7.0, seed)
+        let y = min(line + high * (0.13 * noise2(wx * 0.26, 3.0, seed) + 0.08 * noise2(wx * 0.9, 4.0, seed)), side.up(wx) - 0.10)
+        let h = r.span(0.10, 0.46) * (0.55 + 0.75 * thick)
+        let w = h * r.span(0.20, 0.34)
+        wood.push(v2(wx, y + r.span(0.0, 0.10)))
+        wood.push(v2(wx + w * 0.62, y + h * 0.46))
+        wood.push(v2(wx + w * r.span(0.92, 1.08), y + h))
+        wood.push(v2(wx + w * 1.40, y + h * 0.40))
+        wx += w * 2.0 + if r.roll() < 0.24 { r.span(0.10, 0.50) } else { r.sway(0.03) }
+        if r.roll() < 0.3 && thick > 0.4 { let x = wx + r.sway(0.3); let up = y + r.span(0.35, 0.95); let e = r.span(0.12, 0.22); if up + e < side.up(x) - 0.1 { s.patch([v2(x - e * 0.24, up), v2(x, up + e), v2(x + e * 0.26, up)], Mix { a: soak(v3(0.56, 0.72, 0.78).lerp(v3(0.78, 0.86, 0.92), far)), b: soak(v3(0.60, 0.69, 0.86).lerp(v3(0.82, 0.84, 0.93), far)), strong: 0.8, rim: 0.4, wet: 0.05, run: 0.03, loose: 0.08, seed: seed + 90 }) } }
+    }
+    let m = wood.len()
+    for i in 0..m { let q = wood[m - 1 - i]; if i % 4 == 0 { wood.push(v2(q.x, at.y - 1.5)) } }
+    s.patch(wood, Mix { a: soak(v3(0.56, 0.74, 0.76).lerp(v3(0.78, 0.86, 0.92), far)), b: soak(v3(0.60, 0.69, 0.86).lerp(v3(0.82, 0.84, 0.93), far)), strong: 0.66, rim: 0.60, wet: 0.10, run: 0.2, loose: 0.16, leafy: 0.26, grain: 0.32, fade: 5.0, seed: seed + 60 })
+    for i in 0..((left + right) * 0.9).to_u64() { let q = wood[(r.roll() * f(m - 1)).to_u64()]; let d = r.span(0.25, 0.9); if q.y > at.y + 1.0 { s.hatch(mut r, v2(q.x, q.y - d), 0.45, 0.32, 0.12, 0.08, 29, 0.36 - 0.14 * far) } }
+    s.pencil(mut r, edge, 28, 4.4, 0.64 - 0.22 * far)
+    let again: Vec<V2> = []
+    for q in edge { again.push(v2(q.x + r.sway(0.03), q.y - 0.03 + r.sway(0.03))) }
+    s.pencil(mut r, again, 27, 2.6, 0.34 - 0.12 * far)
+    s.raise_line(edge)
+}
+
+fn Scenery.cloud(mut s: Scenery, mut r: Dice, at: V2, wide: f32, high: f32) {
+    let rods: Vec<Rod> = []
+    let shade: Vec<Rod> = []
+    let deep: Vec<Rod> = []
+    let tops: Vec<V3> = []
+    let heaps = 2 + (wide / 6.0).to_u64()
+    let tall = r.span(0.30, 0.66)
+    for h in 0..heaps {
+        let t = (f(h) + 0.5 + r.sway(0.25)) / f(heaps)
+        let up = high * (1.0 - 1.25 * abs(t - tall)) * r.span(0.70, 1.0)
+        let half = wide / f(heaps) * r.span(0.55, 0.85)
+        let cx = at.x + (t - 0.5) * wide * 0.84
+        let n = 5 + (half * 1.2).to_u64()
+        for i in 0..n {
+            let a = PI * (f(i) + 0.5 + r.sway(0.3)) / f(n)
+            let rr = (0.20 + 0.16 * sin(a)) * min(up, half) * r.span(0.70, 1.25) + 0.10
+            let c = v2(cx + cos(a) * max(half - rr * 0.6, 0.1), at.y + max(sin(a) * up - rr, rr * 0.55))
+            rods.push(Rod { a: c, b: v2(mix(c.x, cx, 0.55), mix(c.y, at.y + rr * 0.5, 0.6)), r: rr })
+            tops.push(v3(c.x, c.y, rr))
+            for k in 0..3 {
+                let b = a + r.sway(1.0)
+                let q = rr * r.span(0.28, 0.50)
+                let e = v2(c.x + cos(b) * (rr - q * 0.35), c.y + sin(b) * (rr - q * 0.35))
+                if e.y > at.y + 0.10 * up { rods.push(Rod { a: e, b: v2(e.x + 0.02, e.y), r: q }); if k == 0 { tops.push(v3(e.x, e.y, q)) } }
+            }
+            let from = r.span(-1.9, -1.4)
+            for k in 0..4 {
+                let b0 = from + f(k) * 0.40
+                let b1 = b0 + 0.40
+                let w = rr * (0.10 + 0.11 * sin(PI * (f(k) + 0.5) / 4.0))
+                shade.push(Rod { a: v2(c.x + cos(b0) * rr * 0.72, c.y + sin(b0) * rr * 0.66), b: v2(c.x + cos(b1) * rr * 0.72, c.y + sin(b1) * rr * 0.66), r: w })
+            }
+        }
+        rods.push(Rod { a: v2(cx - half * 0.66, at.y + 0.26 * up), b: v2(cx + half * 0.66, at.y + 0.26 * up), r: 0.26 * up })
+        rods.push(Rod { a: v2(cx, at.y + 0.3 * up), b: v2(cx, at.y + 0.55 * up), r: 0.30 * min(up, half) })
+        shade.push(Rod { a: v2(cx - half * 0.7, at.y + 0.17 * up), b: v2(cx + half * 0.8, at.y + 0.14 * up), r: 0.12 * up + 0.05 })
+        deep.push(Rod { a: v2(cx - half * r.span(0.2, 0.6), at.y + 0.08 * up), b: v2(cx + half * r.span(0.4, 0.9), at.y + 0.07 * up), r: 0.06 * up + 0.05 })
+        let hx = cx + half * r.sway(0.35)
+        let hw = half * r.span(0.6, 1.0)
+        s.hatch(mut r, v2(hx, at.y + 0.16 * up), hw, 0.20 * up + 0.10, 0.9, 0.13, 28, 0.26)
+    }
+    for i in 0..3 { let x = at.x + r.sway(0.5) * wide; rods.push(Rod { a: v2(x, at.y + r.span(-0.10, 0.25)), b: v2(x + r.span(0.16, 0.34) * wide * (if r.roll() < 0.5 { -1.0 } else { 1.0 }), at.y + r.span(-0.12, 0.10)), r: r.span(0.10, 0.17) }) }
+    let gap = s.pooled(rods, Mix { loose: 0.42, leafy: 0.16, run: 0.10 + 0.05 * high, seed: r.seed() % 9000 })
+    s.bare.push(gap)
+    let gray = Mix { a: soak(v3(0.78, 0.82, 0.95)), b: soak(v3(0.92, 0.85, 0.89)), strong: 0.44, rim: 0.16, wet: 0.52, run: 0.10 + 0.05 * high, loose: 0.50, leafy: 0.2, grain: 0.34, streak: 0.14, heeds: false, seed: r.seed() % 9000 + 30 }
+    s.wash(shade, gray)
+    s.wash(deep, Mix { strong: 0.34, seed: gray.seed + 4, ..gray })
+    for q in tops {
+        if r.roll() > 0.72 { continue }
+        let from = r.span(0.5, 1.7)
+        let round = r.span(0.8, 1.9)
+        let k = r.span(0.95, 1.02)
+        s.pencil(mut r, [v2(q.x + cos(from + round * f(i) / 8.0) * q.z * k, q.y + sin(from + round * f(i) / 8.0) * q.z * k) for i in 0..9], 28, 3.2, 0.40)
+    }
+}
+
+fn wild_coast(x: f32) -> f32 {
+    let bay = if x < 106.0 { let t = sat((106.0 - x) / 34.0); 10.9 - 8.6 * std.f32.pow(t, 1.9) } else { 10.9 }
+    let cape = if x > 146.0 { let t = sat((x - 146.0) / 30.0); 10.9 - 4.6 * std.f32.pow(t, 1.3) } else { 10.9 }
+    let y = min(bay, cape)
+    y + sat((10.7 - y) * 2.0) * (0.22 * noise2(x * 0.5, 1.0, 304) + 0.10 * noise2(x * 1.7, 1.0, 305))
+}
+
+fn Scenery.sea(mut s: Scenery, mut r: Dice, x0: f32, x1: f32) {
+    s.hill(x0, x1, wild_coast, 40.0, Mix { a: soak(v3(0.46, 0.72, 0.84)), b: soak(v3(0.52, 0.82, 0.82)), strong: 0.60, rim: 0.55, wet: 0.06, run: 0.3, loose: 0.10, grain: 0.34, streak: 0.50, seed: 301 })
+    let marks: Vec<Rod> = []
+    let deep: Vec<Rod> = []
+    let y: f32 = 10.72
+    let q: f32 = 0.0
+    while y > -1.0 {
+        for i in 0..((x1 - x0) / (1.15 + q * 0.20)).to_u64() {
+            let x = r.span(x0 + 1.0, x1 - 1.0)
+            let long = r.span(0.25, 1.15) * (1.0 + q * 0.12)
+            let yy = y + r.sway(0.12) * (1.0 + q * 0.14)
+            if yy > wild_coast(x) - 0.12 || yy > wild_coast(x + long) - 0.12 || noise2(x * 0.16, yy * 0.9, 309) < -0.10 { continue }
+            let thick = r.span(0.012, 0.030) * (1.0 + q * 0.10)
+            let bent = r.sway(0.03)
+            let l: u32 = if r.roll() < 0.62 { 0 } else { 1 }
+            let whole = Rod { a: v2(x, yy), b: v2(x + long, yy + r.sway(0.012)), r: thick * 0.5 }
+            let half = Rod { a: v2(x + long * r.span(0.10, 0.22), yy + bent * 0.6), b: v2(x + long * r.span(0.76, 0.90), yy + bent * 0.6), r: thick * 0.78 }
+            let core = Rod { a: v2(x + long * r.span(0.26, 0.42), yy + bent), b: v2(x + long * r.span(0.56, 0.72), yy + bent), r: thick }
+            if l == 0 { marks.push(whole); marks.push(half); marks.push(core) } else { deep.push(whole); deep.push(half); deep.push(core) }
+        }
+        y -= 0.20 + q * 0.062
+        q += 1.0
+    }
+    let m = Mix { a: soak(v3(0.40, 0.64, 0.82)), b: soak(v3(0.42, 0.74, 0.78)), strong: 0.46, rim: 0.4, wet: 0.24, run: 0.07, loose: 0.10, leafy: 0.16, grain: 0.36, streak: 0.4, seed: 302 }
+    s.wash(marks, m)
+    s.wash(deep, Mix { a: soak(v3(0.52, 0.66, 0.90)), strong: 0.55, seed: 306, ..m })
+    for i in 0..((x1 - x0) / 2.6).to_u64() {
+        let x = r.span(x0 + 1.0, x1 - 2.0)
+        let u = r.roll()
+        let yw = 10.6 - u * u * 10.0
+        let w = r.span(0.4, 1.3) * (0.5 + u * 1.2)
+        if yw > wild_coast(x) - 0.2 || yw > wild_coast(x + w) - 0.2 { continue }
+        s.trace(mut r, [v2(x, yw), v2(x + w * 0.25, yw + 0.06 * w), v2(x + w * 0.5, yw), v2(x + w * 0.75, yw + 0.05 * w), v2(x + w, yw - 0.01)], 28, 3.0, 0.42)
+    }
+    s.ridge_line(mut r, x0, x1, wild_coast, 28, 3.2, 0.44, 1.6)
+    let n = ((x1 - x0) / 0.25).to_u64() + 1
+    let t = [wild_coast(x0 + f(i) * 0.25) + sat((10.75 - wild_coast(x0 + f(i) * 0.25)) * 1.4) * (0.16 + 0.10 * noise2(f(i) * 0.12, 1.0, 307)) - 0.02 for i in 0..n]
+    let l = [wild_coast(x0 + f(i) * 0.25) + 0.02 for i in 0..n]
+    s.land(x0, 0.25, t, l, Mix { a: soak(v3(0.96, 0.86, 0.68)), b: soak(v3(0.94, 0.80, 0.66)), strong: 0.7, rim: 0.5, wet: 0.1, run: 0.1, loose: 0.12, seed: 308 })
+    for i in 0..n { let x = x0 + f(i) * 0.25; for c in wild_cell(x)..wild_cell(x + 0.25) + 1 { s.next[c] = max(s.next[c], t[i]) } }
+}
+
+fn Scenery.sail(mut s: Scenery, mut r: Dice, p: V2, size: f32, c: V3) {
+    let lean = r.sway(0.08) * size
+    let mast = v2(p.x + lean, p.y + size)
+    let main = [v2(p.x + 0.03 * size, p.y + 0.16 * size), v2(mast.x + 0.02 * size, mast.y), v2(p.x + 0.48 * size, p.y + 0.18 * size)]
+    let jib = [v2(p.x - 0.04 * size, p.y + 0.18 * size), v2(mast.x - 0.02 * size, mast.y - 0.10 * size), v2(p.x - 0.34 * size, p.y + 0.20 * size)]
+    s.leave_patch(main, 0.05, 11)
+    s.leave_patch(jib, 0.05, 12)
+    s.patch(main, Mix { a: soak(c), b: soak(c.lerp(v3(1.0, 0.95, 0.86), 0.5)), strong: 0.62, rim: 0.4, wet: 0.25, run: 0.06, loose: 0.06, heeds: false, seed: r.seed() % 9000 })
+    s.patch([v2(p.x - 0.36 * size, p.y + 0.12 * size), v2(p.x + 0.46 * size, p.y + 0.12 * size), v2(p.x + 0.32 * size, p.y - 0.03 * size), v2(p.x - 0.24 * size, p.y - 0.03 * size)], Mix { a: soak(v3(0.70, 0.44, 0.40)), b: soak(v3(0.56, 0.44, 0.54)), strong: 0.95, rim: 0.4, wet: 0.05, run: 0.03, loose: 0.05, heeds: false, seed: r.seed() % 9000 })
+    s.pencil(mut r, [v2(p.x, p.y + 0.06 * size), mast], 27, 3.0, 0.62)
+    s.pencil(mut r, [main[1], v2(p.x + 0.34 * size, p.y + 0.52 * size), main[2], main[0]], 27, 2.8, 0.56)
+    s.pencil(mut r, [jib[1], jib[2], jib[0]], 27, 2.8, 0.52)
+}
+
+fn Scenery.sweeps(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, low: f32, high: f32, m: [Mix]) {
+    let rods: Vec<Rod> = []
+    let y = low
+    while y < high + 1.0 {
+        let a = x0 + r.sway(3.4)
+        let b = x1 + r.sway(3.4)
+        let x = a
+        while x < b { let to = min(x + r.span(10.0, 22.0), b); rods.push(Rod { a: v2(x, y + r.sway(0.12)), b: v2(to, y + r.sway(0.12)), r: 0.66 + r.sway(0.08) }); x = to - 0.4; if to >= b { break } }
+        y += 0.80
+    }
+    for q in m { s.wash(rods, Mix { dries: high - 5.5, gone: high, ..q }) }
+}
+
+fn wild_smooth(p: [V3]) -> Vec<V3> {
+    let out: Vec<V3> = []
+    for i in 0..p.len() - 1 {
+        let a = p[if i > 0 { i - 1 } else { 0 }]
+        let b = p[i]
+        let c = p[i + 1]
+        let d = p[umin(i + 2, p.len() - 1)]
+        for k in 0..9 {
+            let t = f(k) / 9.0
+            let t2 = t * t
+            let t3 = t2 * t
+            out.push(a.mul(-0.5 * t3 + t2 - 0.5 * t).add(b.mul(1.5 * t3 - 2.5 * t2 + 1.0)).add(c.mul(-1.5 * t3 + 2.0 * t2 + 0.5 * t)).add(d.mul(0.5 * t3 - 0.5 * t2)))
+        }
+    }
+    out.push(p[p.len() - 1])
+    out
+}
+
+fn Scenery.band(mut s: Scenery, mut r: Dice, points: [V3], water: bool, far: f32) {
+    let up: Vec<V2> = []
+    let low: Vec<V2> = []
+    let line = wild_smooth(points)
+    let n = line.len()
+    for i in 0..n {
+        let a = line[if i > 0 { i - 1 } else { 0 }]
+        let b = line[umin(i + 1, n - 1)]
+        let d = v2(b.x - a.x, b.y - a.y).norm()
+        let w = line[i].z * 0.5
+        let p = v2(line[i].x - d.y * w, line[i].y + d.x * w * 0.46)
+        let q = v2(line[i].x + d.y * w, line[i].y - d.x * w * 0.46)
+        if up.len() == 0 || (p.x - up[up.len() - 1].x) * d.x + (p.y - up[up.len() - 1].y) * d.y > 0.004 { up.push(p) }
+        if low.len() == 0 || (q.x - low[low.len() - 1].x) * d.x + (q.y - low[low.len() - 1].y) * d.y > 0.004 { low.push(q) }
+    }
+    let all: Vec<V2> = up.clone()
+    for i in 0..low.len() { all.push(low[low.len() - 1 - i]) }
+    s.leave_patch(all, 0.22, r.seed() % 9000)
+    if water { s.patch(all, Mix { a: soak(v3(0.56, 0.78, 0.88)), b: soak(v3(0.62, 0.86, 0.86)), strong: 0.66 - 0.2 * far, rim: 0.7, wet: 0.08, run: 0.08, loose: 0.22, grain: 0.3, streak: 0.4, heeds: false, seed: r.seed() % 9000 + 30 }) }
+    s.pencil(mut r, up, if water { 28 } else { 30 }, 3.0, 0.42 - 0.16 * far)
+    s.pencil(mut r, low, if water { 28 } else { 30 }, 3.3, 0.46 - 0.16 * far)
+}
+
+fn Scenery.mill(mut s: Scenery, mut r: Dice, p: V2, size: f32, far: f32) {
+    let w = size * 0.17
+    let h = size * 0.62
+    let body = [v2(p.x - w, p.y), v2(p.x - w * 0.66, p.y + h), v2(p.x + w * 0.66, p.y + h), v2(p.x + w, p.y)]
+    let cap = [v2(p.x - w * 0.86, p.y + h), v2(p.x - w * 0.30, p.y + h + size * 0.17), v2(p.x + w * 0.40, p.y + h + size * 0.15), v2(p.x + w * 0.88, p.y + h)]
+    s.leave_patch(body, 0.08, 21)
+    s.leave_patch(cap, 0.08, 22)
+    s.patch(cap, Mix { a: soak(v3(0.92, 0.56, 0.46)), b: soak(v3(0.86, 0.50, 0.50)), strong: 0.9 - 0.3 * far, rim: 0.6, wet: 0.05, run: 0.04, loose: 0.08, heeds: false, seed: r.seed() % 9000 })
+    s.patch([v2(p.x + w * 0.15, p.y), v2(p.x + w * 0.12, p.y + h), body[2], body[3]], Mix { a: soak(v3(0.80, 0.76, 0.90)), b: soak(v3(0.86, 0.80, 0.86)), strong: 0.6, rim: 0.3, wet: 0.1, run: 0.05, loose: 0.08, heeds: false, seed: r.seed() % 9000 })
+    s.pencil(mut r, [body[0], body[1]], 27, 3.6, 0.62 - 0.2 * far)
+    s.pencil(mut r, [body[2], body[3]], 27, 3.8, 0.62 - 0.2 * far)
+    s.pencil(mut r, [cap[0], cap[1], cap[2], cap[3], cap[0]], 27, 3.6, 0.62 - 0.2 * far)
+    s.pencil(mut r, [v2(p.x, p.y), v2(p.x, p.y + 0.12 * size)], 27, size * 11.0, 0.55 - 0.2 * far)
+    let hub = v2(p.x - w * 0.1, p.y + h + size * 0.05)
+    let turn = r.span(0.2, 1.3)
+    for i in 0..4 {
+        let a = turn + f(i) * PI * 0.5
+        let c = cos(a)
+        let d = sin(a)
+        let tip = v2(hub.x + c * size * 0.46, hub.y + d * size * 0.46)
+        let q = v2(-d * size * 0.085, c * size * 0.085)
+        let sail = [v2(hub.x + c * size * 0.10, hub.y + d * size * 0.10), tip, v2(tip.x + q.x, tip.y + q.y), v2(hub.x + c * size * 0.12 + q.x, hub.y + d * size * 0.12 + q.y)]
+        s.leave_patch(sail, 0.04, 23)
+        s.pencil(mut r, [hub, tip], 27, 3.8, 0.62 - 0.2 * far)
+        s.pencil(mut r, [sail[1], sail[2], sail[3], sail[0]], 27, 2.9, 0.52 - 0.2 * far)
+        for k in 1..4 { let t = f(k) / 4.0; let e = v2(mix(sail[0].x, sail[1].x, t), mix(sail[0].y, sail[1].y, t)); s.pencil(mut r, [e, v2(e.x + q.x, e.y + q.y)], 27, 2.6, 0.42 - 0.15 * far) }
+    }
+    s.raise_line([body[0], body[1], cap[1], cap[2], body[2], body[3]])
+}
+
+fn Scenery.viaduct(mut s: Scenery, mut r: Dice, x0: f32, x1: f32, y: f32, tall: f32, far: f32) {
+    let n = ((x1 - x0) / 1.15).to_u64()
+    let each = (x1 - x0) / f(n)
+    let deck = [v2(x0 - 0.3, y - 0.20), v2(x0 - 0.3, y), v2(x1 + 0.3, y + 0.03), v2(x1 + 0.3, y - 0.18)]
+    s.leave_patch(deck, 0.08, 31)
+    s.raise_line([deck[1], deck[2]])
+    let stone = Mix { a: soak(v3(0.90, 0.80, 0.70)), b: soak(v3(0.84, 0.76, 0.82)), strong: 0.62 - 0.2 * far, rim: 0.6, wet: 0.05, run: 0.06, loose: 0.08, grain: 0.36, heeds: false, seed: r.seed() % 9000 + 30 }
+    s.patch(deck, stone)
+    s.pencil(mut r, [deck[1], deck[2]], 27, 3.6, 0.62 - 0.2 * far)
+    s.pencil(mut r, [deck[0], deck[3]], 27, 3.0, 0.50 - 0.2 * far)
+    for i in 0..n + 1 {
+        let px = x0 + each * f(i)
+        let w = each * 0.15
+        let pier = [v2(px - w, y - 0.18), v2(px - w * 1.2, y - tall), v2(px + w * 1.2, y - tall), v2(px + w, y - 0.18)]
+        s.leave_patch(pier, 0.05, 32)
+        s.patch(pier, Mix { seed: stone.seed + i.to_u32(), ..stone })
+        s.pencil(mut r, [pier[0], pier[1]], 27, 3.0, 0.55 - 0.2 * far)
+        s.pencil(mut r, [pier[2], pier[3]], 27, 3.4, 0.60 - 0.2 * far)
+        if i == n { break }
+        let arch: Vec<V2> = []
+        for k in 0..9 { let a = PI * f(k) / 8.0; arch.push(v2(px + each * 0.5 - cos(a) * (each * 0.5 - w), y - 0.18 - (each * 0.5 - w) * (1.0 - sin(a)) - 0.02)) }
+        let fill: Vec<V2> = arch.clone()
+        fill.push(v2(px + each - w, y - 0.17))
+        fill.push(v2(px + w, y - 0.17))
+        s.leave_patch(fill, 0.03, 33)
+        s.patch(fill, Mix { seed: stone.seed + 40 + i.to_u32(), ..stone })
+        s.pencil(mut r, arch, 27, 3.1, 0.56 - 0.2 * far)
+        let air: Vec<V2> = arch.clone()
+        for k in 0..5 { let x = mix(px + each - w, px + w, f(k) / 4.0); air.push(v2(x, wild_far(x) + 0.03)) }
+        s.patch(air, Mix { a: soak(v3(0.60, 0.77, 0.94)), b: soak(v3(0.68, 0.76, 0.95)), strong: 0.50, rim: 0.5, wet: 0.06, run: 0.08, loose: 0.10, grain: 0.36, heeds: false, seed: 66 + i.to_u32() })
+    }
+    let x = mix(x0, x1, 0.30)
+    let red = v3(0.90, 0.48, 0.42)
+    for k in 0..4 {
+        let a = x + f(k) * 0.66
+        let h = if k == 0 { 0.26 } else { 0.30 }
+        let car = [v2(a, y + 0.06), v2(a, y + 0.06 + h), v2(a + 0.58, y + 0.07 + h), v2(a + 0.58, y + 0.06)]
+        s.leave_patch(car, 0.03, 34)
+        let c = if k == 0 { v3(0.42, 0.58, 0.60) } else if k == 2 { v3(0.96, 0.78, 0.48) } else { red }
+        s.patch(car, Mix { a: soak(c), b: soak(c.lerp(v3(1.0, 0.9, 0.8), 0.25)), strong: 0.85 - 0.2 * far, rim: 0.5, wet: 0.05, run: 0.03, loose: 0.03, heeds: false, seed: r.seed() % 9000 })
+        s.pencil(mut r, [car[0], car[1], car[2], car[3], car[0]], 27, 3.2, 0.60 - 0.2 * far)
+        if k > 0 { for q in 0..3 { let wx = a + 0.13 + 0.16 * f(q); s.pencil(mut r, [v2(wx, y + 0.19), v2(wx, y + 0.29)], 27, 9.0, 0.5) } } else { s.pencil(mut r, [v2(a + 0.12, y + 0.30), v2(a + 0.12, y + 0.46)], 27, 9.0, 0.62); s.raise(v2(a + 0.12, y + 0.3), v2(a + 0.12, y + 0.44), 0.05) }
+        s.raise_line([car[1], car[2]])
+    }
+    let puffs: Vec<Rod> = []
+    for k in 0..6 { let t = f(k); puffs.push(Rod { a: v2(x + 0.14 + t * 0.34, y + 0.62 + t * 0.12 + r.sway(0.04)), b: v2(x + 0.24 + t * 0.36, y + 0.66 + t * 0.13), r: 0.10 + 0.036 * t }) }
+    s.leave(puffs, 0.2, 0.7, 35)
+    for q in puffs { let from = r.span(0.2, 1.4); s.pencil(mut r, [v2(q.a.x + cos(from + f(i) * 0.3) * q.r, q.a.y + sin(from + f(i) * 0.3) * q.r) for i in 0..7], 27, 2.8, 0.36) }
+}
+
+fn Scenery.balloon(mut s: Scenery, mut r: Dice, p: V2, size: f32, a: V3, b: V3) {
+    let line: Vec<V2> = []
+    for i in 0..25 { let t = TAU * f(i) / 25.0 - PI * 0.5; let k = if sin(t) < 0.0 { 1.0 + 0.30 * sin(t) * sin(t) } else { 1.0 }; line.push(v2(p.x + cos(t) * size * 0.40 * (if sin(t) < -0.2 { 1.0 - 0.42 * (-sin(t) - 0.2) } else { 1.0 }), p.y + sin(t) * size * 0.44 * k)) }
+    s.leave_patch(line, 0.05, 41)
+    for i in 0..6 {
+        let l = -1.0 + f(i) / 3.0
+        let h = l + 1.0 / 3.0
+        let gore: Vec<V2> = []
+        for k in 0..9 { let v = -0.98 + 1.96 * f(k) / 8.0; let half = sqrt(max(1.0 - v * v, 0.0)) * (if v < -0.2 { 1.0 - 0.42 * (-v - 0.2) } else { 1.0 }); gore.push(v2(p.x + half * std.f32.sin(l * 1.45) * size * 0.40, p.y + v * size * 0.44 * (if v < 0.0 { 1.0 + 0.30 * v * v } else { 1.0 }))) }
+        for k in 0..9 { let v = 0.98 - 1.96 * f(k) / 8.0; let half = sqrt(max(1.0 - v * v, 0.0)) * (if v < -0.2 { 1.0 - 0.42 * (-v - 0.2) } else { 1.0 }); gore.push(v2(p.x + half * std.f32.sin(h * 1.45) * size * 0.40, p.y + v * size * 0.44 * (if v < 0.0 { 1.0 + 0.30 * v * v } else { 1.0 }))) }
+        let c = if i % 2 == 0 { a } else { b }
+        s.patch(gore, Mix { a: soak(c), b: soak(c.lerp(v3(0.80, 0.70, 0.86), 0.10 * f(i))), strong: 0.62 + 0.06 * f(i), rim: 0.5, wet: 0.06, run: 0.05, loose: 0.06, heeds: false, seed: r.seed() % 9000 })
+        if i > 0 { s.pencil(mut r, [gore[k] for k in 0..9], 27, 2.7, 0.40) }
+    }
+    line.push(line[0])
+    s.pencil(mut r, line, 27, 3.4, 0.58)
+    let y = p.y - size * 0.80
+    let w = size * 0.085
+    let box_ = [v2(p.x - w, y), v2(p.x - w * 0.85, y - size * 0.12), v2(p.x + w * 0.85, y - size * 0.12), v2(p.x + w, y)]
+    s.leave_patch(box_, 0.03, 42)
+    s.patch(box_, Mix { a: soak(v3(0.86, 0.64, 0.42)), b: soak(v3(0.78, 0.56, 0.44)), strong: 0.8, rim: 0.4, wet: 0.05, run: 0.03, loose: 0.03, heeds: false, seed: r.seed() % 9000 })
+    s.pencil(mut r, [box_[0], box_[1], box_[2], box_[3], box_[0]], 27, 3.0, 0.58)
+    for i in 0..3 { let t = f(i) - 1.0; s.pencil(mut r, [v2(p.x + t * w, y), v2(p.x + t * size * 0.17, p.y - size * 0.50)], 27, 2.6, 0.46) }
+}
+
+fn Scenery.sheep(mut s: Scenery, mut r: Dice, at: V2, many: u64, spread_: f32) {
+    for i in 0..many {
+        let p = v2(at.x + r.sway(spread_), at.y + r.sway(spread_ * 0.22))
+        let q = r.span(0.075, 0.105)
+        let way: f32 = if r.roll() < 0.5 { -1.0 } else { 1.0 }
+        s.leave([Rod { a: v2(p.x - q * 0.7, p.y + q), b: v2(p.x + q * 0.7, p.y + q * 1.05), r: q }], 0.02, 0.30, r.seed() % 9000)
+        s.pencil(mut r, [v2(p.x + cos(f(k) * 0.9) * q * (1.75 + 0.12 * f(k % 2)), p.y + q + sin(f(k) * 0.9) * q * 1.08) for k in 0..8], 27, 2.8, 0.52)
+        s.pencil(mut r, [v2(p.x + way * q * 1.7, p.y + q * 1.1), v2(p.x + way * q * 2.1, p.y + q * 0.8)], 27, 7.5, 0.66)
+        for k in 0..2 { let x = p.x + (f(k) - 0.5) * q * 1.7; s.pencil(mut r, [v2(x, p.y + 0.02), v2(x, p.y - q * 0.75)], 27, 3.0, 0.6) }
+    }
+}
+fn wild_west(x: f32) -> f32 { 1.0 - step(-98.0, -46.0, x) }
+fn wild_cliff(x: f32, at: f32) -> f32 { let t = x + 0.9 * noise2(x * 0.7, 1.0, 52) - at; 40.0 * step(0.0, 9.0, t) + sat(t * 0.8) * 1.1 }
+fn wild_near(x: f32) -> f32 { mix(5.9, 7.2, wild_west(x)) - wild_cliff(x, 74.0) + 1.3 * noise2(x * 0.055, 1.0, 41) + 0.42 * noise2(x * 0.17, 1.0, 42) }
+fn wild_mid(x: f32) -> f32 { mix(9.6, 10.4, wild_west(x)) - wild_cliff(x, 86.5) + 1.7 * noise2(x * 0.042, 1.0, 43) + 0.45 * noise2(x * 0.14, 1.0, 44) }
+fn wild_plain(x: f32) -> f32 { mix(12.2, 13.0, wild_west(x)) - wild_cliff(x, 97.0) + 1.4 * noise2(x * 0.052, 1.0, 45) + 0.35 * noise2(x * 0.21, 1.0, 46) }
+
+fn wild_far(x: f32) -> f32 {
+    let bank = step(-41.0, -29.0, x) * (1.0 - step(-27.6, -25.0, x)) + step(-14.6, -12.0, x) * (1.0 - step(-9.0, 2.0, x))
+    mix(wild_plain(x), wild_plain(-19.6) + 0.72 + 0.05 * noise2(x * 0.9, 1.0, 55), bank)
+}
+fn wild_blue(x: f32) -> f32 { mix(mix(14.2, 14.8, wild_west(x)), 9.6, step(76.0, 116.0, x)) + 1.4 * noise2(x * 0.06, 1.0, 47) + 0.5 * noise2(x * 0.2, 1.0, 48) + 0.18 * noise2(x * 0.8, 1.0, 53) }
+fn wild_cape(x: f32) -> f32 { 4.0 + 9.0 * step(147.5, 153.0, x + 0.8 * noise2(x * 0.8, 1.0, 54)) - 1.4 * step(156.0, 176.0, x) + 0.9 * noise2(x * 0.16, 1.0, 49) + 0.3 * noise2(x * 0.6, 1.0, 50) }
+
+fn wild_along(mut r: Dice, x0: f32, x1: f32, each: f32, top: (f32) -> f32, deep: f32) -> Vec<V2> {
+    let l: Vec<V2> = []
+    let x = x0
+    while x < x1 { l.push(v2(x, top(x) - deep + r.sway(0.16))); x += each * r.span(0.6, 1.5) }
+    l
+}
+
+fn Scenery.grove(mut s: Scenery, mut r: Dice, sort: u32, x: f32, long: (f32, f32), each: f32, top: (f32) -> f32, deep: (f32, f32), high: (f32, f32), kind: u32, far: f32) {
+    let to = x + r.span(long.0, long.1)
+    let low = r.span(deep.0, deep.1)
+    let at = wild_along(mut r, x, to, each, top, low)
+    let h = r.span(high.0, high.1)
+    match sort { 0 => s.crowns(mut r, at, h, kind, far), 1 => s.poplars(mut r, at, h, far), _ => s.firs(mut r, at, h, far) }
+}
+fn wild_isle(x: f32) -> f32 { 10.2 + 2.1 * max(1.0 - abs(x - 113.0) / 5.6, 0.0) + 1.3 * max(1.0 - abs(x - 118.6) / 3.8, 0.0) + 0.24 * noise2(x * 0.9, 1.0, 51) }
+
+pub fn scenery() -> Scenery {
+    let s = Scenery.new()
+    let r = dice(12)
+    s.band(mut r, [v3(-13.3, wild_near(-13.3) + 0.06, 0.34), v3(-12.5, wild_near(-12.5) - 0.62, 0.42), v3(-13.6, wild_near(-13.6) - 1.15, 0.52), v3(-16.3, wild_near(-16.3) - 1.60, 0.62), v3(-17.2, wild_near(-17.2) - 2.10, 0.72), v3(-15.2, wild_near(-15.2) - 2.75, 0.90), v3(-12.7, wild_near(-12.7) - 3.40, 1.10), v3(-12.3, wild_near(-12.3) - 4.20, 1.35), v3(-14.2, 1.0, 1.7), v3(-15.0, -1.0, 2.2)], true, 0.0)
+    s.grove(mut r, 0, -15.0, (1.2, 1.4), 0.40, wild_near, (0.05, 0.15), (0.70, 0.85), 1, 0.05)
+    s.grove(mut r, 0, -12.8, (1.0, 1.2), 0.40, wild_near, (0.05, 0.15), (0.60, 0.75), 0, 0.05)
+    s.band(mut r, [v3(-52.0, wild_near(-52.0) + 0.1, 0.22), v3(-50.4, 5.4, 0.26), v3(-53.0, 4.6, 0.32), v3(-55.4, 3.9, 0.40), v3(-52.2, 2.8, 0.54), v3(-49.0, 1.6, 0.70), v3(-51.0, 0.0, 0.95)], false, 0.0)
+    s.band(mut r, [v3(6.0, wild_near(6.0) + 0.1, 0.22), v3(8.4, 5.3, 0.28), v3(6.0, 4.4, 0.36), v3(3.6, 3.4, 0.46), v3(7.0, 2.0, 0.64), v3(9.0, 0.0, 0.95)], false, 0.0)
+    for q in [(-160.0f32, 1.0f32), (-146.0, 1.9), (-66.5, 1.2), (-45.0, 1.3), (-8.0, 1.4), (13.5, 1.1), (36.0, 1.5), (62.0, 1.2)] { s.sheep(mut r, v2(q.0, wild_near(q.0) - q.1), 7, 1.7) }
+    for x in [-164.0f32, -157.0, -119.0, -73.0, -47.0, -20.0, -9.0, 10.5, 35.0, 57.0, 68.0] { let kind: u32 = (r.roll() * 3.0).to_u32(); s.grove(mut r, 0, x, (2.0, 7.0), 0.78, wild_near, (0.0, 0.9), (0.90, 1.40), kind, 0.05) }
+    for x in [-166.0f32, -151.0, -145.5, -133.0, -128.5, -108.0, -87.0] { s.grove(mut r, 2, x, (4.0, 8.0), 0.55, wild_near, (0.0, 0.7), (1.3, 2.1), 0, 0.05) }
+    for x in [-66.0f32, -30.0, 16.0, 47.0] { s.grove(mut r, 1, x, (2.0, 5.0), 0.62, wild_near, (0.1, 0.4), (1.4, 1.9), 0, 0.05) }
+    s.grove(mut r, 0, -58.0, (5.0, 6.0), 0.95, wild_near, (0.2, 0.4), (0.95, 1.10), 4, 0.0)
+    s.grove(mut r, 0, 1.4, (3.0, 4.0), 0.95, wild_near, (0.1, 0.4), (0.95, 1.10), 5, 0.0)
+    s.hill(WILD_LEFT, 84.0, wild_near, 11.0, Mix { a: soak(v3(0.72, 0.86, 0.58)), b: soak(v3(0.86, 0.86, 0.56)), strong: 0.62, rim: 0.65, wet: 0.10, run: 0.6, loose: 0.6, grain: 0.30, streak: 0.22, tilt: 0.2, fade: 14.0, seed: 61 })
+    s.tufts(mut r, WILD_LEFT, 74.0, wild_near, 5.0)
+    s.slopes(mut r, WILD_LEFT, 80.0, wild_near, 3.4, 4.6, 29, 0.42)
+    s.ridge_line(mut r, WILD_LEFT, 84.0, wild_near, 29, 4.4, 0.56, 1.6)
+    s.ridge_line(mut r, WILD_LEFT, 84.0, wild_near, 27, 2.6, 0.34, 5.0)
+    s.further()
+    for q in [v3(84.6, 4.4, 1.15), v3(82.6, 5.0, 0.7), v3(90.0, 7.2, 0.72), v3(94.4, 8.5, 0.5), v3(99.6, 9.0, 0.95), v3(103.0, 9.95, 0.40), v3(106.2, 9.3, 1.0), v3(112.0, 10.2, 0.42), v3(121.5, 9.9, 0.5), v3(127.0, 9.1, 0.9), v3(133.6, 7.0, 1.7), v3(138.4, 9.7, 0.6), v3(142.4, 8.0, 1.2), v3(144.6, 10.1, 0.45), v3(146.0, 5.0, 2.0), v3(153.0, 7.2, 0.9), v3(156.6, 4.4, 1.5)] { s.sail(mut r, v2(q.x, q.y), q.z, if q.z > 1.0 { v3(0.97, 0.76, 0.62) } else if q.z > 0.7 { v3(0.98, 0.88, 0.62) } else { v3(0.86, 0.86, 0.94) }) }
+    s.sea(mut r, 72.0, WILD_RIGHT)
+    s.further()
+    s.village(mut r, v2(-69.5, wild_mid(-69.5) - 1.15), 3, 4.6, 0.62, 0.08, true)
+    s.village(mut r, v2(-10.6, wild_mid(-10.6) - 1.25), 3, 4.6, 0.60, 0.08, true)
+    s.village(mut r, v2(37.6, wild_mid(37.6) - 1.0), 2, 3.2, 0.56, 0.10, false)
+    s.village(mut r, v2(79.4, wild_coast(82.2) + 0.45), 3, 4.6, 0.56, 0.06, true)
+    s.mill(mut r, v2(-47.4, wild_mid(-47.4) - 0.15), 1.7, 0.10)
+    s.mill(mut r, v2(11.6, wild_mid(11.6) - 0.15), 1.6, 0.10)
+    s.mill(mut r, v2(7.4, wild_mid(7.4) - 0.45), 1.35, 0.14)
+    s.band(mut r, [v3(-52.6, wild_mid(-52.6) + 0.05, 0.10), v3(-50.6, wild_mid(-50.6) - 0.7, 0.13), v3(-53.4, wild_mid(-53.4) - 1.5, 0.16), v3(-54.6, wild_mid(-54.6) - 2.3, 0.20), v3(-52.0, wild_mid(-52.0) - 3.3, 0.26)], false, 0.1)
+    s.band(mut r, [v3(-17.6, wild_mid(-17.6) + 0.05, 0.12), v3(-16.0, wild_mid(-16.0) - 0.45, 0.15), v3(-15.2, wild_mid(-15.2) - 0.95, 0.18), v3(-16.4, wild_mid(-16.4) - 1.50, 0.21), v3(-17.4, wild_mid(-17.4) - 2.00, 0.24), v3(-16.0, wild_mid(-16.0) - 2.60, 0.28), v3(-13.7, wild_mid(-13.7) - 3.05, 0.31), v3(-13.4, wild_near(-13.4) - 0.40, 0.34)], true, 0.1)
+    s.sheep(mut r, v2(-57.0, wild_mid(-57.0) - 1.0), 6, 1.2)
+    for x in [-164.0f32, -141.0, -119.0, -104.0, -76.0, -43.0, -4.6, 13.4, 27.0, 62.0, 71.0] { let kind: u32 = (r.roll() * 3.0).to_u32(); s.grove(mut r, 0, x, (1.5, 5.5), 0.6, wild_mid, (-0.1, 0.9), (0.62, 1.0), kind, 0.18) }
+    for x in [-62.0f32, -22.0, 3.0, 66.0] { s.grove(mut r, 1, x, (1.4, 3.6), 0.42, wild_mid, (0.0, 0.3), (0.95, 1.30), 0, 0.18) }
+    for x in [-160.0f32, -150.0, -132.0, -96.0] { s.grove(mut r, 2, x, (4.0, 10.0), 0.42, wild_mid, (0.0, 0.8), (0.9, 1.5), 0, 0.20) }
+    s.fields(mut r, -112.0, 84.0, wild_mid, [0.10, 0.62, 1.35, 2.35, 3.60], 0.10)
+    s.hill(WILD_LEFT, 96.0, wild_mid, 7.0, Mix { a: soak(v3(0.80, 0.89, 0.66)), b: soak(v3(0.90, 0.89, 0.64)), strong: 0.46, rim: 0.7, wet: 0.10, run: 0.5, loose: 0.55, grain: 0.28, streak: 0.18, fade: 9.0, seed: 62 })
+    s.ridge_line(mut r, WILD_LEFT, 96.0, wild_mid, 29, 4.0, 0.54, 1.6)
+    s.ridge_line(mut r, WILD_LEFT, 96.0, wild_mid, 27, 2.4, 0.30, 5.0)
+    s.slopes(mut r, WILD_LEFT, -108.0, wild_mid, 2.6, 4.0, 29, 0.38)
+    s.further()
+    s.viaduct(mut r, -26.4, -13.2, wild_plain(-19.6) + 0.75, 2.2, 0.20)
+    for i in 0..33 { let x = -165.0 + 8.4 * f(i) + r.sway(3.0); if x > 93.0 || x > -30.0 && x < -11.0 { continue }; let kind: u32 = if r.roll() < 0.6 { 1 } else { 0 }; s.grove(mut r, 0, x, (1.5, 7.0), 0.42, wild_far, (-0.05, 0.9), (0.44, 0.66), kind, 0.42) }
+    s.fields(mut r, -98.0, 94.0, wild_far, [0.20, 0.70, 1.40, 2.20], 0.42)
+    s.hill(WILD_LEFT, 106.0, wild_far, 6.0, Mix { a: soak(v3(0.70, 0.85, 0.76)), b: soak(v3(0.74, 0.85, 0.84)), strong: 0.55, rim: 0.65, wet: 0.12, run: 0.5, loose: 0.5, grain: 0.32, streak: 0.16, fade: 6.0, seed: 63 })
+    s.ridge_line(mut r, WILD_LEFT, 106.0, wild_far, 29, 3.6, 0.44, 2.2)
+    s.slopes(mut r, WILD_LEFT, -94.0, wild_far, 1.8, 4.6, 28, 0.32)
+    s.further()
+    s.grove(mut r, 0, 152.6, (12.0, 13.0), 0.75, wild_cape, (0.10, 0.4), (0.60, 0.80), 1, 0.2)
+    s.village(mut r, v2(157.0, wild_coast(157.0) + 0.45), 2, 3.6, 0.50, 0.12, false)
+    s.hill(146.0, WILD_RIGHT, wild_cape, 12.0, Mix { a: soak(v3(0.76, 0.86, 0.62)), b: soak(v3(0.92, 0.82, 0.66)), strong: 0.60, rim: 0.7, wet: 0.08, run: 0.4, loose: 0.6, grain: 0.3, streak: 0.2, tilt: 1.2, fade: 9.0, seed: 64 })
+    s.ridge_line(mut r, 146.0, WILD_RIGHT, wild_cape, 29, 4.0, 0.54, 1.5)
+    s.slopes(mut r, 148.0, WILD_RIGHT, wild_cape, 5.0, 2.2, 29, 0.40)
+    s.further()
+    s.hill(107.0, 123.0, wild_isle, 3.0, Mix { a: soak(v3(0.66, 0.74, 0.90)), b: soak(v3(0.76, 0.74, 0.90)), strong: 0.60, rim: 0.6, wet: 0.08, run: 0.3, loose: 0.35, grain: 0.34, seed: 65 })
+    s.ridge_line(mut r, 107.4, 122.6, wild_isle, 28, 3.4, 0.42, 1.2)
+    s.hill(WILD_LEFT, 112.0, wild_blue, 5.0, Mix { a: soak(v3(0.60, 0.77, 0.94)), b: soak(v3(0.69, 0.76, 0.95)), strong: 0.58, rim: 0.60, wet: 0.14, run: 0.6, loose: 0.55, grain: 0.36, streak: 0.14, fade: 5.0, seed: 66 })
+    s.ridge_line(mut r, WILD_LEFT, 112.0, wild_blue, 28, 3.4, 0.42, 2.6)
+    s.slopes(mut r, WILD_LEFT, 104.0, wild_blue, 1.2, 5.4, 28, 0.28)
+    s.further()
+    for q in [(v2(-122.0, 11.0), 8.4f32, 11.5f32, 13.0f32), (v2(-153.0, 10.0), 11.0, 15.0, 13.5), (v2(-99.0, 11.5), 6.4, 11.0, 12.5)] { s.mountain(mut r, q.0, q.1, q.2, q.3, 0.08); s.further() }
+    for q in [(v2(-138.5, 11.0), 13.0f32, 15.0f32, 14.0f32), (v2(-111.0, 12.0), 10.2, 11.0, 14.0), (v2(-164.0, 11.0), 8.6, 9.0, 10.0), (v2(-84.0, 12.0), 6.0, 11.0, 15.0)] { s.mountain(mut r, q.0, q.1, q.2, q.3, 0.45); s.further() }
+    s.leave([Rod { a: v2(-157.4, 22.4), b: v2(-157.4, 22.42), r: 1.05 }], 0.25, 0.1, 77)
+    s.wash([Rod { a: v2(-157.4, 22.4), b: v2(-157.4, 22.42), r: 1.02 }], Mix { a: soak(v3(1.0, 0.90, 0.58)), b: soak(v3(1.0, 0.84, 0.60)), strong: 0.75, rim: 0.5, wet: 0.1, run: 0.2, loose: 0.25, heeds: false, seed: 78 })
+    for i in 0..13 { let a = TAU * f(i) / 13.0 + r.sway(0.08); let k = r.span(1.30, 1.42); let e = r.span(1.65, 2.15); s.pencil(mut r, [v2(-157.4 + cos(a) * k, 22.4 + sin(a) * k), v2(-157.4 + cos(a) * e, 22.4 + sin(a) * e)], 30, 4.2, 0.42) }
+    s.balloon(mut r, v2(-55.6, 17.6), 2.6, v3(0.96, 0.62, 0.52), v3(1.0, 0.90, 0.66))
+    s.balloon(mut r, v2(-20.4, 21.8), 1.7, v3(0.62, 0.76, 0.90), v3(0.98, 0.94, 0.86))
+    s.balloon(mut r, v2(79.0, 19.6), 2.3, v3(0.98, 0.82, 0.48), v3(0.94, 0.66, 0.66))
+    for q in [(-78.0f32, 17.4f32, 10.0f32, 3.0f32), (-63.0, 20.4, 8.0, 2.2), (-44.0, 17.0, 11.0, 3.6), (-31.0, 21.4, 7.0, 1.8), (-7.0, 16.6, 14.0, 4.6), (10.0, 21.2, 8.0, 2.0), (30.0, 19.6, 11.0, 3.2), (50.0, 16.6, 12.0, 3.8), (66.0, 20.6, 8.0, 2.2), (90.0, 14.6, 15.0, 5.0), (110.0, 17.6, 9.0, 2.4), (131.0, 13.4, 20.0, 8.0), (151.0, 18.6, 10.0, 2.8), (-118.0, 22.4, 7.0, 1.6), (-148.0, 23.2, 7.0, 1.5)] { s.cloud(mut r, v2(q.0, q.1), q.2, q.3) }
+    let blue = Mix { a: soak(v3(0.58, 0.79, 0.97)), b: soak(v3(0.68, 0.79, 0.97)), strong: 0.72, rim: 0.32, wet: 0.36, run: 0.55, loose: 1.5, grain: 0.36, streak: 0.36, seed: 71 }
+    s.sweeps(mut r, WILD_LEFT, WILD_RIGHT, 10.6, 27.0, [
+        Mix { a: soak(v3(0.99, 0.87, 0.72)), b: soak(v3(0.72, 0.82, 0.95)), strong: 0.62, x1: -72.0, ..blue },
+        Mix { x0: -72.0, x1: 88.0, ..blue },
+        Mix { a: soak(v3(0.56, 0.82, 0.93)), b: soak(v3(0.72, 0.79, 0.96)), x0: 88.0, ..blue }
+    ])
+    for i in 0..34 {
+        let p = v2(r.span(-150.0, 160.0), r.span(17.0, 24.0))
+        let w = r.span(0.10, 0.22)
+        let line = [v2(p.x - w, p.y + w * r.span(0.2, 0.7)), v2(p.x - w * 0.4, p.y + w * 0.6), p, v2(p.x + w * 0.45, p.y + w * 0.62), v2(p.x + w * 1.05, p.y + w * r.span(0.1, 0.6))]
+        s.trace(mut r, line, 27, 3.4, 0.55)
+    }
+    s
+}

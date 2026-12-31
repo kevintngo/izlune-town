@@ -1,0 +1,198 @@
+namespace town
+
+fn or_own(place: Xf, big: f32, p: V3) -> V3 {
+    let d = p.sub(place.o)
+    v3(d.dot(place.x), d.dot(place.y), d.dot(place.z)).mul(1.0 / big)
+}
+
+fn or_mouth(who: Who, pose: Pose) -> V3 {
+    let h = who.body.head_size()
+    stand_up(who.body, pose).head.point(v3(0.0, -0.33 * h, 0.40 * h))
+}
+
+fn Kit.or_thieves(mut k: Kit, t: f32, stage: Stage) {
+    let w = sin(t * TAU)
+    let cake = v3(OR_DEN, OR_FLAT, -0.72)
+    k.look = CHINA
+    k.dye = 0
+    k.turned(cake.x, cake.y + 0.004, cake.z, [v2(0.0, 0.0), v2(0.085, 0.0), v2(0.135, 0.014), v2(0.130, 0.019), v2(0.082, 0.007), v2(0.0, 0.006)], 26)
+    let y = cake.y + 0.012
+    let gap: f32 = 0.95
+    let from: f32 = 0.10
+    let r: f32 = 0.098
+    let plan: Vec<V2> = [v2(0.0, 0.0)]
+    for i in 0..25 { let a = from + gap * 0.5 + (TAU - gap) * f(i) / 24.0; plan.push(v2(sin(a) * r, -cos(a) * r)) }
+    let b = k.put(shift(cake.x, y, cake.z).then(turn_x(PI * 0.5)))
+    for q in [(0.0f32, 0.026f32, OR_SPONGE, 0u32), (0.026, 0.036, OR_FRUIT, 0), (0.036, 0.060, OR_SPONGE, 0), (0.060, 0.078, OR_LINEN, BLUSH)] { k.look = q.2; k.dye = q.3; k.prism(plan, -q.1, -q.0) }
+    k.at = b
+    k.dye = 0
+    for i in 0..6 { let a = from + gap * 0.5 + (TAU - gap) * (f(i) + 0.5) / 6.0; k.or_cherry(v3(cake.x + sin(a) * r * 0.72, y + 0.090, cake.z + cos(a) * r * 0.72), 0.0155, 0.010 * sin(a)) }
+    for i in 0..2 {
+        let m: f32 = if i == 0 { -1.0 } else { 1.0 }
+        let who = stage.folk[if i == 0 { OR_THIEF } else { OR_MATE }]
+        let big = who.body.tall / TALL
+        let bite = if i == 0 { between_(t, 0.30, 0.78, 0.14) } else { between_(t + 0.5 - std.f32.floor(t + 0.5), 0.30, 0.78, 0.14) }
+        let place = shift(OR_DEN + 0.205 * m, OR_FLAT + 0.030, -1.56).then(turn_y(-0.10 * m)).then(turn_x(PI * 0.5 - 0.20))
+        let base = Pose {
+            face: if bite > 0.7 { .Glad } else if i == 0 { .Wow } else { .Laugh }, chest: v3(0.0, -0.30 - 0.02 * w, 0.0), head: v3(-0.26 * m + 0.10 * m * w, -0.90 + 0.05 * bite, 0.06 * m * w), foot_l: v3(0.050, 0.075, 0.0), foot_r: v3(-0.050, 0.075, 0.0),
+        }
+        let mouth = or_mouth(who, base)
+        let rest = or_own(place, big, v3(OR_DEN + 0.335 * m, OR_FLAT + 0.024, -0.86))
+        let take = or_own(place, big, v3(OR_DEN + 0.125 * m, OR_FLAT + 0.105, -0.80))
+        let eat = mouth.add(v3(0.030 * m, 0.010, 0.050))
+        let hand = take.lerp(eat, bite).add(v3(0.0, 0.050 * sin(PI * bite), 0.0))
+        let busy = reach(hand, v3(0.9, -0.4, 0.3), v3(-0.35 * m, 0.55, -0.55), v3(0.0, 0.2, -1.0), 1)
+        let calm = reach(rest, v3(1.0, -0.3, 0.2), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), 2)
+        let q = k.or_actor(who, if i == 0 { base.arms(busy, calm) } else { base.arms(calm, busy) }, place)
+        let back = k.put(q.1)
+        let g = grip_at(q.0, if i == 0 { 0 } else { 1 })
+        k.look = OR_SPONGE
+        k.dye = 0
+        k.ball(g.add(v3(0.0, 0.020, -0.004)), v3(0.030, 0.026, 0.026), 9)
+        k.look = OR_LINEN
+        k.dye = BLUSH
+        k.ball(g.add(v3(0.0, 0.030, -0.018)), v3(0.031, 0.022, 0.018), 9)
+        k.dye = 0
+        k.at = back
+    }
+}
+
+fn Kit.or_dog(mut k: Kit, t: f32, dye: u32, pale: u32, l: V3, r: V3, hop: f32) {
+    let w = sin(t * TAU)
+    let wag = sin(t * TAU * 4.0)
+    let hip = v3(0.0, 0.165 + hop, -0.020)
+    let chest = v3(0.012 * w, 0.345 + hop, 0.020)
+    k.look = FABRIC
+    k.dye = dye
+    k.tube(curve([hip.add(v3(0.0, -0.045, 0.0)), hip, hip.lerp(chest, 0.5).add(v3(0.0, 0.0, 0.006)), chest, chest.add(v3(0.0, 0.055, 0.004))], 4), [0.052, 0.078, 0.092, 0.099, 0.101, 0.099, 0.096, 0.094, 0.093, 0.094, 0.095, 0.096, 0.095, 0.092, 0.084, 0.070, 0.048], 16)
+    k.dye = pale
+    k.ball(chest.add(v3(0.0, -0.035, 0.052)), v3(0.066, 0.092, 0.054), 14)
+    for i in 0..2 {
+        let m: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let step_ = max(w * m, 0.0)
+        k.look = FABRIC
+        k.dye = dye
+        let foot = v3(0.062 * m, 0.022 + 0.030 * step_ + hop, 0.020)
+        k.ball(hip.add(v3(0.060 * m, -0.030, 0.012)), v3(0.046, 0.068, 0.062), 11)
+        k.tube([hip.add(v3(0.066 * m, -0.055, 0.0)), foot.add(v3(0.0, 0.020, -0.012))], [0.036, 0.026], 9)
+        k.dye = pale
+        k.ball(foot.add(v3(0.0, 0.0, 0.016)), v3(0.032, 0.022, 0.052), 10)
+        k.dye = dye
+        let paw = if i == 0 { l } else { r }
+        let arm = chest.add(v3(0.066 * m, 0.010, 0.020))
+        k.tube(curve([arm, arm.lerp(paw, 0.5).add(v3(0.018 * m, -0.022, 0.0)), paw], 3), [0.038, 0.036, 0.033, 0.030, 0.027, 0.026, 0.025], 10)
+        k.dye = pale
+        k.ball(paw, v3(0.029, 0.026, 0.030), 10)
+    }
+    k.look = FABRIC
+    k.dye = dye
+    let root = hip.add(v3(0.0, -0.010, -0.075))
+    k.tube(curve([root, root.add(v3(0.025 * wag, 0.030, -0.070)), root.add(v3(0.085 * wag, 0.125, -0.095))], 4), [0.022, 0.028, 0.034, 0.037, 0.037, 0.034, 0.027, 0.017, 0.006], 10)
+    let h = chest.add(v3(0.010 * w, 0.170, 0.026))
+    let nod = k.put(shift(h.x, h.y, h.z).then(turn_z(0.14 * w)).then(turn_x(-0.16)))
+    k.ball(V3 {}, v3(0.114, 0.100, 0.102), 20)
+    for m in [1.0f32, -1.0] { k.ball(v3(0.044 * m, -0.034, 0.040), v3(0.056, 0.046, 0.050), 12) }
+    k.dye = pale
+    k.ball(v3(0.0, -0.036, 0.086), v3(0.046, 0.034, 0.044), 13)
+    k.ball(v3(0.0, 0.032, 0.072), v3(0.018, 0.052, 0.034), 10)
+    k.look = PETAL
+    k.dye = PINK
+    k.ball(v3(0.0, -0.072, 0.100), v3(0.018, 0.026, 0.010), 9)
+    k.look = FABRIC
+    k.dye = dye
+    let flap = 0.016 * sin(t * TAU * 2.0 + 0.8)
+    for m in [1.0f32, -1.0] { k.tube(curve([v3(0.070 * m, 0.072, -0.010), v3(0.126 * m, 0.066 + flap, 0.0), v3((0.150 + abs(flap)) * m, 0.002 + flap * 1.6, 0.010), v3((0.142 + abs(flap)) * m, -0.056 + flap * 2.4, 0.018)], 3), [0.022, 0.030, 0.035, 0.038, 0.040, 0.041, 0.040, 0.036, 0.030, 0.014], 10) }
+    k.muzzle(V3 {}, 0.046, 0.012, 0.096, 6.4, false, 0.0155, 0.128, -0.030)
+    k.at = nod
+    k.look = LEATHER
+    k.dye = CRIMSON
+    k.tube([chest.add(v3(0.0, 0.070, 0.004)), chest.add(v3(0.0, 0.094, 0.008))], [0.080, 0.078], 16)
+}
+
+fn Kit.or_jiggers(mut k: Kit, t: f32, stage: Stage) {
+    let w = sin(t * TAU)
+    let up = abs(w)
+    let who = stage.folk[OR_SKIPPER]
+    let big = who.body.tall / TALL
+    let c = v3(OR_JIG.x + 0.030 * w, or_lawn(OR_JIG.x, OR_JIG.z), OR_JIG.z)
+    let place = shift(c.x - 0.235, c.y, c.z).then(turn_y(0.86))
+    let his = shift(c.x + 0.235, c.y, c.z + 0.01).then(turn_y(-0.86))
+    let l = max(w, 0.0)
+    let r = max(-w, 0.0)
+    let near = v3(c.x + 0.012, c.y + 0.440 + 0.055 * w, c.z + 0.085)
+    let far = v3(c.x - 0.006, c.y + 0.440 - 0.055 * w, c.z - 0.085)
+    let pose = Pose {
+        hips: v3(0.0, 0.020 * up - 0.012, 0.0), hip_turn: v3(0.08 * w, 0.0, 0.03 * w), chest: v3(-0.06 * w, 0.04, -0.05 * w), head: v3(-0.10, 0.10, 0.08 * w),
+        foot_l: v3(0.062, ANKLE + 0.090 * l, 0.060 * l), foot_r: v3(-0.062, ANKLE + 0.090 * r, 0.060 * r), tip: v2(0.25 * l, 0.25 * r), wind: v3(0.0, 0.014 * up, -0.02), beat: t * TAU, face: .Laugh,
+        left: reach(or_own(place, big, far.add(v3(-0.050, 0.004, 0.0))), v3(0.9, -0.7, 0.0), v3(0.0, -0.1, 1.0), v3(-0.5, -0.8, 0.0), 1), right: reach(or_own(place, big, near.add(v3(-0.050, 0.004, 0.0))), v3(0.9, -0.7, 0.0), v3(0.0, -0.1, 1.0), v3(0.5, -0.8, 0.0), 1),
+    }
+    let _ = k.or_actor(who, pose, place)
+    let b = k.put(his)
+    k.or_dog(t, NUT, WHITE, or_own(his, 1.0, near), or_own(his, 1.0, far), 0.012 * up)
+    k.at = b
+}
+const OR_JIG: V3 = V3 { x: -2.62, y: 0.0, z: -0.62 }
+
+fn Kit.or_shaker(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[OR_SHAKER]
+    let big = who.body.tall / TALL
+    let hard = between_(t, 0.04, 0.62, 0.10)
+    let s = sin(t * TAU * 6.0) * hard
+    let seat = or_at(1.03, 3.205, -3.16)
+    let place = shift(seat.x, seat.y, seat.z).then(turn_y(-1.22))
+    let line = curve([or_at(0.84, 3.06, -3.02), or_at(0.915, 3.24, -2.97), or_at(0.875, 3.40 + 0.006 * s, -2.93), or_at(0.62, 3.56 + 0.024 * s, -2.91), or_at(0.28, 3.60 + 0.052 * s, -2.90), or_at(-0.02, 3.50 + 0.080 * s, -2.90), or_at(-0.22, 3.33 + 0.100 * s, -2.90)], 5)
+    let n = line.len()
+    let grip = line[8]
+    let pose = Pose {
+        hips: v3(0.0, 0.066 - HIPS * who.body.leg(), 0.0), hip_turn: v3(0.0, 0.0, 0.0), chest: v3(0.22, 0.08 + 0.03 * s, 0.0), head: v3(0.46, 0.14 + 0.05 * s, 0.05 * s), face: if hard > 0.4 { .Laugh } else { .Glad },
+        foot_l: v3(0.225, -0.205 + 0.012 * s, 0.045 + 0.030 * s), foot_r: v3(-0.215, -0.200 - 0.012 * s, 0.040 - 0.030 * s), tip: v2(-0.35, -0.35), out_: v2(0.15, 0.15), knees: v3(0.80, 0.55, 0.45), beat: t * TAU,
+        left: reach(or_own(place, big, grip.add(v3(0.030, 0.0, 0.020))), v3(0.7, -0.8, 0.0), v3(-0.1, 0.5, 0.8), v3(-0.6, -0.4, 0.0), 1), right: reach(v3(-0.150, 0.060, -0.030), v3(1.0, -0.1, -0.6), v3(0.0, -0.8, 0.5), v3(0.0, -0.4, -1.0), 0),
+    }
+    let _ = k.or_actor(who, pose, place)
+    k.look = OR_BARK
+    k.dye = 0
+    k.tube(line, [mix(0.036, 0.013, f(i) / f(n - 1)) for i in 0..n], 8)
+    k.dice = dice(91)
+    let sun = v3(-0.10, 0.30, 0.95).norm()
+    for i in 0..14 {
+        let g = mix(0.46, 1.0, f(i) / 13.0)
+        let at = umin((g * f(n - 1)).to_u64(), n - 2)
+        let o = line[at].lerp(line[at + 1], g * f(n - 1) - f(at))
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let e = o.add(v3(k.dice.sway(0.05), m * k.dice.span(0.045, 0.110) - 0.012 * s * g, 0.040 + 0.012 * f(i % 3)))
+        k.look = OR_BARK
+        k.tube([o, e.add(v3(0.0, 0.0, -0.01))], [0.0135, 0.0105], 5)
+        k.or_rosette(e, v3(k.dice.sway(0.3), 0.22 * m, 1.0).norm(), k.dice.span(0.150, 0.195), if i % 3 == 0 { OR_CREAM } else { OR_SNOW }, if m < 0.0 { OR_PINK } else { OR_BLUSH })
+        if i % 3 != 1 { k.or_bloom(e.add(v3(0.0, 0.0, 0.040)), sun.add(v3(k.dice.sway(0.3), k.dice.sway(0.3), 0.0)).norm(), 0.140, 0) }
+    }
+    k.look = OR_LEAF
+    for i in 0..3 { k.dye = if i == 1 { OLIVE } else { SAGE }; let o = line[11 + i * 6]; k.leaf(o.add(v3(0.0, 0.0, 0.03)), v3(0.5 - 0.6 * f(i), 0.9, 0.2).norm(), v3(-0.2, 0.2, 1.0).norm(), 0.150, 0.062) }
+    k.dye = 0
+}
+
+fn Kit.or_bassist(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[OR_BASS]
+    let w = sin(t * TAU)
+    let beat = sin(t * TAU * 2.0)
+    let pluck = max(sin(t * TAU * 4.0), 0.0)
+    let foot = v3(-0.010, 0.095, 0.275)
+    let top = v3(0.305 + 0.012 * w, 1.270, 0.050)
+    let at = foot.lerp(top, 0.60)
+    let neck = foot.lerp(top, 0.83 + 0.035 * sin(t * TAU + 0.8))
+    let pose = Pose {
+        hips: v3(-0.020 + 0.010 * w, -0.008 - 0.006 * abs(beat), 0.0), hip_turn: v3(0.10, 0.02, -0.02 * w), chest: v3(0.10, 0.12 + 0.02 * beat, -0.05 - 0.03 * w), head: v3(0.12 + 0.10 * w, 0.02 + 0.05 * beat, 0.08 * w), face: .Glad,
+        foot_l: v3(0.120, ANKLE, -0.040), foot_r: v3(-0.105, ANKLE + 0.012 * max(beat, 0.0), 0.030), tip: v2(0.0, 0.10 * max(beat, 0.0)), out_: v2(0.35, 0.25), beat: t * TAU,
+        left: reach(neck.add(v3(0.022, -0.030, 0.040)), v3(1.0, -0.4, 0.0), v3(-0.75, 0.45, 0.2), v3(-0.3, 0.0, -0.9), 1), right: reach(at.add(v3(-0.055 - 0.025 * pluck, -0.030, 0.105 + 0.012 * pluck)), v3(0.9, -0.5, 0.1), v3(0.75, -0.40, 0.25), v3(0.2, -0.3, -0.9), 0),
+    }
+    let q = k.or_actor(who, pose, shift(OR_BASSET.x, OR_FLAT, OR_BASSET.z).then(turn_y(0.10)))
+    let b = k.put(q.1)
+    let long = top.sub(foot).len()
+    let c = k.put(bone(foot, top, v3(0.0, 0.25, 1.0), 1.0))
+    k.fiddle(long / 0.985, RUST)
+    k.look = IRON
+    k.dye = 0
+    k.rod(v3(0.0, 0.01, 0.0), v3(0.0, -0.095, 0.0), 0.0135, 6)
+    k.at = c
+    k.at = b
+}
+const OR_BASSET: V3 = V3 { x: -4.02, y: 0.0, z: -2.00 }

@@ -1,0 +1,309 @@
+namespace town
+
+fn Kit.bi_paper(mut k: Kit, lay: Lay, w: f32, h: f32, ground: V3, one: u32, two: u32, three: u32, ink: u32) -> u32 {
+    k.stuff(Look { lay, w, h, bevel: 0.0, rough: 0.0, pale: 0.96, mixed: 0.04, wash: ground, pair: one, net: two, spot: three, pitch: 9.5, ink, line: 0.75, most: 0.18 })
+}
+
+fn Kit.bi_tiles(mut k: Kit, lay: Lay, w: f32, h: f32, ground: V3, one: u32, two: u32, three: u32, ink: u32) -> u32 {
+    k.stuff(Look { lay, w, h, bevel: 0.007, rough: 0.02, pale: 0.96, mixed: 0.08, motley: 0.30, wash: ground, pair: one, net: two, spot: three, pitch: 9.5, ink, line: 0.75, most: 0.26 })
+}
+
+fn Kit.bi_glowcap(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, r: f32, lean: f32, cap_dye: u32, glow_dye: u32, power_: f32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    let b = k.put(shift(x, y, z))
+    k.look = CHINA
+    k.dye = BI_IVORY
+    let line = curve([v3(0.0, -0.01, 0.0), v3(lean * 0.10, tall * 0.35, 0.0), v3(lean * 0.55, tall * 0.75, 0.0), v3(lean, tall + 0.10 * r, 0.0)], 5)
+    k.tube(line, [mix(r * 0.30, r * 0.15, power(f(i) / f(line.len() - 1), 0.6)) for i in 0..line.len()], 14)
+    let tilt = k.put(shift(lean, tall, 0.0).then(turn_x(-0.34)).then(turn_z(-lean * 0.55)))
+    k.turned(0.0, -r * 0.62, 0.0, [v2(r * 0.16, 0.10 * r), v2(r * 0.34, 0.0), v2(r * 0.33, 0.02 * r), v2(r * 0.17, 0.16 * r)], 18)
+    k.dye = cap_dye
+    k.lathe([v2(r * 0.985, 0.0), v2(r, 0.035 * r), v2(r * 0.945, 0.24 * r), v2(r * 0.76, 0.46 * r), v2(r * 0.44, 0.62 * r), v2(r * 0.18, 0.675 * r), v2(0.0, 0.685 * r)], 32)
+    k.dye = BI_IVORY
+    for i in 0..9 {
+        let a = 0.35 + f(i) * 2.40
+        let e = 0.22 + 0.62 * bi_fract(f(i) * 0.618)
+        let q = v3(sin(a) * r * e, 0.0, abs(cos(a)) * r * e)
+        let h = 0.685 * r * sqrt(max(1.0 - e * e, 0.0)) * 1.02
+        k.ball(v3(q.x, h, q.z), v3(r * 0.075, r * 0.035, r * 0.075).mul(d.span(0.8, 1.35)), 9)
+    }
+    k.look = BI_GLOWING
+    k.dye = glow_dye
+    k.lathe([v2(r * 0.14, 0.12 * r), v2(r * 0.55, 0.075 * r), v2(r * 0.97, 0.004)], 32)
+    for i in 0..30 { let a = f(i) / 30.0 * TAU; k.touch([v3(sin(a) * r * 0.17, 0.115 * r - 0.003, cos(a) * r * 0.17), v3(sin(a) * r * 0.55, 0.072 * r - 0.003, cos(a) * r * 0.55), v3(sin(a) * r * 0.94, 0.004, cos(a) * r * 0.94)], 1.0, 16, 2, 0.55) }
+    if power_ > 0.0 { k.lamp(v3(0.0, -0.30 * r, 0.10), power_, 0.07, 1.6, v3(1.0, 0.90, 0.66)) }
+    k.at = tilt
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+fn bi_fract(x: f32) -> f32 { x - std.f32.floor(x) }
+
+fn Kit.bi_dandelion(mut k: Kit, x: f32, top: f32, z: f32, drop: f32, r: f32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    let c = v3(x, top - drop, z)
+    k.look = BI_FUR
+    k.dye = BI_FRESH
+    k.tube([v3(x, top + 0.02, z), v3(x + 0.004, top - drop * 0.5, z), v3(x, top - drop + 0.02, z)], [0.011], 8)
+    k.look = BI_GLOWING
+    k.dye = BI_GLOW_WARM
+    k.ball(c, v3(0.036, 0.034, 0.036), 12)
+    let n: u64 = 74
+    for i in 0..n {
+        let v = 1.0 - 2.0 * (f(i) + 0.5) / f(n)
+        let a = f(i) * 2.39996
+        let s = sqrt(max(1.0 - v * v, 0.0))
+        let e = v3(cos(a) * s, v, sin(a) * s)
+        if e.z < -0.55 { continue }
+        let p = c.add(e.mul(r))
+        k.faint_mark([c.add(e.mul(0.034)), p], 0.9, 1, 0.75)
+        let u = e.cross(v3(0.0, 1.0, 0.1)).norm()
+        let w = e.cross(u)
+        for j in 0..5 { let b = f(j) / 5.0 * TAU + d.roll(); let g = u.mul(cos(b)).add(w.mul(sin(b))); k.faint_mark([p, p.add(g.mul(0.036)).add(e.mul(0.022))], 1.1, 1, 0.95) }
+    }
+    k.lamp(c.add(v3(0.0, -0.06, 0.16)), 2.0, 0.12, 2.6, v3(1.0, 0.92, 0.74))
+    k.look = look
+    k.dye = dye
+}
+fn bi_sagging(a: V3, b: V3, sag: f32, u: f32) -> V3 { a.lerp(b, u).add(v3(0.0, -sag * 4.0 * u * (1.0 - u), 0.0)) }
+
+fn Kit.bi_glowworms(mut k: Kit, a: V3, b: V3, sag: f32, n: u64) {
+    let look = k.look
+    let dye = k.dye
+    k.mark([bi_sagging(a, b, sag, f(i) / 16.0) for i in 0..17], 1.1, 7)
+    k.look = BI_GLOWING
+    for i in 0..n {
+        let p = bi_sagging(a, b, sag, (f(i) + 0.5) / f(n)).add(v3(0.0, -0.022, 0.0))
+        k.dye = [BI_GLOW_GREEN, BI_GLOW_WARM, BI_GLOW_GREEN][i % 3]
+        k.ball(p, v3(0.0165, 0.0210, 0.0165), 9)
+        k.touch([p.add(v3(-0.007, 0.015, 0.012)), p.add(v3(0.007, 0.015, 0.012))], 1.6, 7, 1, 1.0)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_fiddle(mut k: Kit, s: f32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    let half: Vec<V3> = curve([v3(0.0, 0.0, 0.0), v3(0.115, 0.012, 0.0), v3(0.172, 0.085, 0.0), v3(0.155, 0.175, 0.0), v3(0.100, 0.245, 0.0), v3(0.104, 0.315, 0.0), v3(0.142, 0.385, 0.0), v3(0.128, 0.470, 0.0), v3(0.060, 0.520, 0.0), v3(0.0, 0.528, 0.0)], 3)
+    let out: Vec<V2> = []
+    for p in half { out.push(v2(p.x * s, p.y * s)) }
+    for i in 1..half.len() - 1 { let p = half[half.len() - 1 - i]; out.push(v2(-p.x * s, p.y * s)) }
+    k.look = PAINTED
+    k.dye = dye_
+    k.prism(out, -0.055 * s, 0.035 * s)
+    k.dye = EBONY
+    k.box(-0.022 * s, 0.30 * s, 0.036 * s, 0.022 * s, 0.86 * s, 0.062 * s)
+    k.box(-0.030 * s, 0.03 * s, 0.036 * s, 0.030 * s, 0.13 * s, 0.056 * s)
+    k.look = PAINTED
+    k.dye = dye_
+    k.box(-0.018 * s, 0.52 * s, 0.0, 0.018 * s, 0.94 * s, 0.036 * s)
+    k.ball(v3(0.0, 0.965 * s, 0.022 * s), v3(0.030 * s, 0.038 * s, 0.040 * s), 9)
+    for e in [1.0f32, -1.0] {
+        k.touch([v3(0.052 * e * s, 0.270 * s, 0.040 * s), v3(0.066 * e * s, 0.225 * s, 0.040 * s), v3(0.060 * e * s, 0.180 * s, 0.040 * s), v3(0.074 * e * s, 0.140 * s, 0.040 * s)], 1.7, 25, 2, 1.0)
+        k.rod(v3(0.0, 0.90 * s, 0.018 * s), v3(0.052 * e * s, 0.905 * s, 0.018 * s), 0.012 * s, 5)
+        k.mark([v3(0.008 * e * s, 0.12 * s, 0.066 * s), v3(0.007 * e * s, 0.86 * s, 0.070 * s)], 0.7, 1)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_bow(mut k: Kit, a: V3, b: V3) {
+    k.look = OAK
+    k.dye = CHESTNUT
+    let up = v3(0.0, 0.010, 0.010)
+    k.tube([a, a.lerp(b, 0.5).add(up), b], [0.0062, 0.0058, 0.0050], 6)
+    k.mark([a.add(v3(0.0, -0.010, 0.004)), b.add(v3(0.0, -0.006, 0.004))], 1.0, 1)
+}
+
+fn Kit.bi_spool(mut k: Kit, x: f32, y: f32, z: f32, h: f32, r: f32, thread: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = OAK
+    k.dye = BLOND
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r, 0.0), v2(r, h * 0.13), v2(r * 0.72, h * 0.22), v2(r * 0.72, h * 0.23)], 20)
+    k.turned(x, y, z, [v2(r * 0.72, h * 0.77), v2(r * 0.72, h * 0.78), v2(r, h * 0.87), v2(r, h), v2(0.0, h)], 20)
+    k.look = WOOL
+    k.dye = thread
+    k.turned(x, y, z, [v2(r * 0.72, h * 0.20), v2(r * 0.86, h * 0.26), v2(r * 0.88, h * 0.50), v2(r * 0.86, h * 0.74), v2(r * 0.72, h * 0.80)], 20)
+    for i in 0..4 { let e = h * (0.32 + 0.12 * f(i)); k.touch([v3(x + sin(a) * r * 0.885, y + e, z + cos(a) * r * 0.885) for a in [-1.2f32, -0.6, 0.0, 0.6, 1.2]], 0.8, 25, 2, 0.45) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_button(mut k: Kit, x: f32, y: f32, z: f32, r: f32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = CHINA
+    k.dye = dye_
+    let t = r * 0.16
+    k.turned(x, y - t, z, [v2(0.0, 0.0), v2(r * 0.92, 0.0), v2(r, t * 0.4), v2(r * 0.97, t), v2(r * 0.80, t * 1.02), v2(r * 0.74, t * 0.72), v2(0.0, t * 0.70)], 26)
+    for a in [0.8f32, 2.37, 3.94, 5.51] { k.touch([v3(x + sin(a) * r * 0.24 - 0.004, y - t * 0.27, z + cos(a) * r * 0.24), v3(x + sin(a) * r * 0.24 + 0.004, y - t * 0.27, z + cos(a) * r * 0.24)], 2.6, 25, 1, 0.9) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_strawberry(mut k: Kit, s: f32, leaves: bool) {
+    let look = k.look
+    let dye = k.dye
+    k.look = BI_CLAYEY
+    k.dye = BI_BERRY
+    let prof: Vec<V2> = [v2(0.0, -2.15 * s), v2(0.22 * s, -2.05 * s), v2(0.55 * s, -1.60 * s), v2(0.86 * s, -1.00 * s), v2(s, -0.50 * s), v2(0.92 * s, -0.14 * s), v2(0.55 * s, 0.03 * s), v2(0.0, 0.05 * s)]
+    k.lathe(prof, 24)
+    for i in 0..7 {
+        let v = -0.28 - 0.25 * f(i)
+        let r = through(bi_prof_up(prof), -v * s) * 1.01
+        for j in 0..6 { let a = -1.25 + 0.50 * f(j) + (if i % 2 == 0 { 0.25 } else { 0.0 }); k.touch([v3(sin(a) * r, v * s, cos(a) * r), v3(sin(a) * r * 0.99, v * s - 0.13 * s, cos(a) * r * 0.99)], 1.5, 3, 1, 0.95) }
+    }
+    k.touch([v3(-0.50 * s, -0.42 * s, 0.86 * s), v3(-0.62 * s, -0.80 * s, 0.68 * s)], 2.4, 1, 1, 0.7)
+    if leaves {
+        k.look = BI_CLAYEY
+        k.dye = BI_FRESH
+        for i in 0..7 {
+            let a = f(i) / 7.0 * TAU + 0.2
+            let u = v3(sin(a), 0.0, cos(a))
+            let w = v3(cos(a), 0.0, -sin(a))
+            k.sheet(4, 5, { p, q => let g = 0.22 * s * sin(sqrt(q) * PI * 0.98 + 0.02); u.mul(q * 0.95 * s).add(w.mul((p - 0.5) * 2.0 * g)).add(v3(0.0, 0.10 * s - 0.30 * s * q * q + 0.05 * s, 0.0)) })
+        }
+        k.tube([v3(0.0, 0.05 * s, 0.0), v3(0.06 * s, 0.32 * s, 0.0), v3(0.20 * s, 0.50 * s, 0.0)], [0.10 * s, 0.075 * s, 0.075 * s], 7)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn bi_prof_up(p: [V2]) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..p.len() { let q = p[p.len() - 1 - i]; out.push(v2(-q.y, q.x)) }
+    out
+}
+
+fn Kit.bi_carrot(mut k: Kit, l: f32, r: f32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    k.look = BI_CLAYEY
+    k.dye = BI_CARROT
+    let line: Vec<V3> = []
+    let rad: Vec<f32> = []
+    for i in 0..13 { let u = f(i) / 12.0; line.push(v3(0.012 * sin(u * 5.0), u * l, 0.0)); rad.push(r * power(u, 0.62) * (if i == 12 { 0.80 } else { 1.0 }) + 0.004) }
+    k.tube(line, rad, 16)
+    k.ball(v3(line[12].x, l, 0.0), v3(r * 0.78, r * 0.20, r * 0.78), 12)
+    for i in 0..9 { let u = 0.18 + 0.085 * f(i); let e = r * power(u, 0.62) * 1.01; let a = d.span(-1.0, 0.7); k.touch([v3(0.012 * sin(u * 5.0) + sin(a + 0.35 * f(j)) * e, u * l + 0.004 * f(j % 2), cos(a + 0.35 * f(j)) * e) for j in 0..4], 1.3, 16, 1, 0.85) }
+    for i in 0..7 {
+        let a = f(i) * 2.4
+        let q = v3(sin(a) * 0.35, 1.0, cos(a) * 0.30).norm()
+        let from = v3(line[12].x + sin(a) * r * 0.25, l + 0.005, cos(a) * r * 0.25)
+        k.look = BI_CLAYEY
+        k.dye = [BI_FRESH, BI_SOFT, BI_LIME][i % 3]
+        let e = from.add(q.mul(l * d.span(0.20, 0.34)))
+        k.tube([from, from.lerp(e, 0.5).add(v3(0.0, 0.01, 0.0)), e], [0.0085, 0.0065, 0.0045], 6)
+        for j in 0..4 { let p = from.lerp(e, 0.45 + 0.18 * f(j)); k.ball(p.add(v3((if j % 2 == 0 { 0.017 } else { -0.017 }), 0.008, 0.006)), v3(0.020, 0.014, 0.010), 7) }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_nut(mut k: Kit, m: Xf, s: f32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    let b = k.put(m)
+    k.look = BI_CLAYEY
+    k.dye = BI_HAZEL_PALE
+    k.lathe([v2(0.0, -0.94 * s), v2(0.36 * s, -0.92 * s), v2(0.62 * s, -0.78 * s), v2(0.74 * s, -0.66 * s)], 18)
+    k.dye = dye_
+    k.lathe([v2(0.73 * s, -0.67 * s), v2(0.92 * s, -0.36 * s), v2(s, 0.0), v2(0.93 * s, 0.42 * s), v2(0.66 * s, 0.82 * s), v2(0.30 * s, 1.03 * s), v2(0.0, 1.16 * s)], 20)
+    for i in 0..5 { let a = -1.1 + 0.52 * f(i); k.touch([v3(sin(a) * 0.80 * s, -0.55 * s, cos(a) * 0.80 * s), v3(sin(a) * 1.01 * s, 0.0, cos(a) * 1.01 * s), v3(sin(a) * 0.62 * s, 0.87 * s, cos(a) * 0.62 * s)], 0.9, 7, 2, 0.42) }
+    k.touch([v3(-0.52 * s, 0.42 * s, 0.80 * s), v3(-0.66 * s, 0.10 * s, 0.78 * s)], 2.3, 1, 1, 0.75)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_jar(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, jam: u32, cloth_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = CHINA
+    k.dye = jam
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.88, 0.0), v2(r, h * 0.08), v2(r, h * 0.70), v2(r * 0.78, h * 0.82)], 16)
+    k.look = BI_SOFT_CLOTH
+    k.dye = cloth_
+    k.turned(x, y, z, [v2(r * 1.10, h * 0.74), v2(r * 0.84, h * 0.84), v2(r * 0.86, h * 0.98), v2(0.0, h)], 16)
+    k.touch([v3(x - r * 0.45, y + h * 0.60, z + r * 0.90), v3(x - r * 0.50, y + h * 0.20, z + r * 0.88)], 2.0, 1, 1, 0.9)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_stick(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = OAK
+    k.dye = BLOND
+    k.box(x0, y - 0.018, z, x1, y, z + deep)
+    k.look = GOLD
+    k.dye = 0
+    for x in [x0 + 0.05, x1 - 0.05] { k.ball(v3(x, y - 0.026, z + deep - 0.008), v3(0.009, 0.012, 0.009), 7) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_ruler(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = OAK
+    k.dye = BI_HONEYCOMB
+    k.box(x0, y - 0.024, z0, x1, y, z1)
+    let n = ((x1 - x0) / 0.022).to_u64()
+    for i in 1..n { let x = x0 + (x1 - x0) * f(i) / f(n); k.touch([v3(x, y - 0.001, z1 + 0.002), v3(x, y - (if i % 5 == 0 { 0.020 } else { 0.011 }), z1 + 0.002)], 1.0, 25, 1, 0.95) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_die(mut k: Kit, x: f32, y: f32, z: f32, s: f32, turn: f32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    let b = k.put(shift(x, y, z).then(turn_y(turn)))
+    let h = s * 0.5
+    k.look = CHINA
+    k.dye = dye_
+    k.carve(v3(-h * 1.1, -0.01, -h * 1.1), v3(h * 1.1, s * 1.1, h * 1.1), s * 0.09, { p => soft_box(p, v3(0.0, h, 0.0), v3(h * 0.80, h * 0.80, h * 0.80), h * 0.20) })
+    for q in [v2(-0.24, -0.24), v2(0.24, 0.24), v2(0.0, 0.0), v2(0.24, -0.24), v2(-0.24, 0.24)] { k.touch([v3(q.x * s - 0.002, h + q.y * s, h + 0.003), v3(q.x * s + 0.002, h + q.y * s, h + 0.003)], 2.6, 25, 1, 1.0) }
+    for q in [v2(-0.22, -0.22), v2(0.0, 0.0), v2(0.22, 0.22)] { for e in [1.0f32, -1.0] { k.touch([v3(e * (h + 0.003), h + q.y * s, q.x * s - 0.002), v3(e * (h + 0.003), h + q.y * s, q.x * s + 0.002)], 2.4, 25, 1, 1.0) } }
+    k.touch([v3(-0.003, s + 0.003, 0.0), v3(0.003, s + 0.003, 0.0)], 2.4, 2, 1, 1.0)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_book(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = dye_
+    k.box(x, y, z, x + w, y + h, z + d)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_shade(mut k: Kit, x: f32, y: f32, z: f32, drop: f32, r: f32, dye_: u32, power_: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.mark([v3(x, y + 0.03, z), v3(x, y - drop, z)], 1.6, 25)
+    k.look = CHINA
+    k.dye = dye_
+    k.turned(x, y - drop, z, [v2(r, -r * 0.75), v2(r * 0.90, -r * 0.52), v2(r * 0.50, -r * 0.16), v2(r * 0.18, 0.0), v2(r * 0.16, r * 0.18), v2(0.0, r * 0.20)], 22)
+    k.look = BI_GLOWING
+    k.dye = BI_GLOW_WARM
+    k.turned(x, y - drop, z, [v2(0.0, -r * 0.70), v2(r * 0.94, -r * 0.72)], 22)
+    k.ball(v3(x, y - drop - r * 0.78, z), v3(r * 0.34, r * 0.34, r * 0.34), 11)
+    k.lamp(v3(x, y - drop - r * 1.6, z + 0.10), power_, 0.06, 2.0, v3(1.0, 0.88, 0.66))
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_steam(mut k: Kit, x: f32, y: f32, z: f32, h: f32) {
+    for i in 0..3 { let g = (f(i) - 1.0) * h * 0.22; k.faint_mark(curve([v3(x + g, y, z), v3(x + g + h * 0.10, y + h * 0.30, z), v3(x + g - h * 0.08, y + h * 0.62, z), v3(x + g + h * 0.10, y + h * (0.88 + 0.12 * f(i % 2)), z)], 4), 1.8, 1, 0.75) }
+}

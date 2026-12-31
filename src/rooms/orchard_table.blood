@@ -1,0 +1,221 @@
+namespace town
+
+const OR_ENDS: f32 = 2.72
+const OR_NEAR: f32 = -1.22
+const OR_FAR: f32 = -2.18
+const OR_TOP: f32 = 0.757
+const OR_DEN: f32 = -1.10
+const OR_WAY: f32 = 0.46
+
+fn or_hem(x: f32) -> f32 {
+    let d = abs(x - OR_DEN)
+    if d < OR_WAY { return 0.648 - 0.030 * cos(d / OR_WAY * PI * 0.5) }
+    0.318 + 0.330 * power(max(1.0 - (d - OR_WAY) / 0.20, 0.0), 1.6)
+}
+
+fn Kit.or_pot(mut k: Kit, p: V3, prof: [V2], tall: f32, wide: f32, nu: u64, nv: u64) {
+    let look = k.look
+    let dye = k.dye
+    k.skin(nu, nv, { _, _ => (look, dye) }, { u, v => v2(u * TAU * wide, v * tall) }, { u, v => let r = max(through(prof, v), 0.0) * wide; v3(p.x + sin(u * TAU) * r, p.y + v * tall, p.z + cos(u * TAU) * r) })
+}
+
+fn Kit.or_round(mut k: Kit, p: V3, r: f32) {
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    let up = v3(0.0, 1.0, 0.0)
+    for i in 0..14 { let a = f(i) / 14.0 * TAU; let b = f(i + 1) / 14.0 * TAU; k.tri(p, p.add(v3(sin(a) * r, 0.0, cos(a) * r)), p.add(v3(sin(b) * r, 0.0, cos(b) * r)), up, up, up, o, o, o) }
+}
+
+fn Kit.or_cloth(mut k: Kit) {
+    k.look = OAK
+    k.dye = 0
+    k.box(-OR_ENDS + 0.02, OR_TOP - 0.045, OR_FAR + 0.02, OR_ENDS - 0.02, OR_TOP - 0.012, OR_NEAR - 0.02)
+    for q in [(-2.94f32, -2.10f32), (-1.44, 2.80)] { k.box(q.0, OR_FLAT + 0.240, -2.66, q.1, OR_FLAT + 0.284, -2.38) }
+    for x in [-2.55f32, 2.55] { for z in [-1.36f32, -2.04] { k.box(x - 0.03, 0.22, z - 0.03, x + 0.03, OR_TOP - 0.04, z + 0.03) } }
+    k.look = OR_LINEN
+    k.skin(230, 16, { _, v => (OR_LINEN, if v > 0.86 && v < 0.90 { LEMON } else { 0 }) }, { u, v => v2(v * 0.45, u * 5.4) }, { u, v =>
+        let x = mix(-OR_ENDS - 0.012, OR_ENDS + 0.012, u)
+        let d = abs(x - OR_DEN) - OR_WAY
+        let g = 0.5 + 0.5 * sin(x * 10.5 + 1.5 * sin(x * 2.3 + 0.7))
+        let gathered = step(0.34, 0.0, abs(d))
+        let fold = g * g * (0.012 + 0.052 * v) + gathered * (0.020 + 0.020 * v) * sin(x * 46.0)
+        v3(x, mix(OR_TOP + 0.002, or_hem(x) + 0.008 * sin(x * 21.0) * v, v), OR_NEAR + 0.006 + fold)
+    })
+    k.sheet(24, 2, { u, v => v3(mix(OR_ENDS, -OR_ENDS, u), mix(OR_TOP, 0.30, v), OR_FAR - 0.012) })
+    k.sheet(24, 2, { u, v => v3(mix(-OR_ENDS, OR_ENDS, u), mix(OR_TOP, 0.30, v), OR_FAR - 0.006) })
+    for m in [-1.0f32, 1.0] {
+        k.sheet(14, 6, { u, v => v3((OR_ENDS + 0.014 + 0.024 * v * (0.5 + 0.5 * sin(u * 14.0))) * m, mix(OR_TOP + 0.002, 0.318, v), if m > 0.0 { mix(OR_NEAR + 0.006, OR_FAR - 0.012, u) } else { mix(OR_FAR - 0.012, OR_NEAR + 0.006, u) }) })
+    }
+    k.sheet(40, 8, { u, v => v3(mix(-OR_ENDS - 0.012, OR_ENDS + 0.012, u), OR_TOP + 0.002 + 0.002 * sin(u * 60.0) * sin(v * 9.0), mix(OR_NEAR + 0.008, OR_FAR - 0.012, v)) })
+    for x in [-1.80f32, -0.02, 1.78] { k.faint_mark([v3(x, OR_TOP + 0.009, OR_NEAR), v3(x + 0.01, OR_TOP + 0.009, -1.7), v3(x, OR_TOP + 0.009, OR_FAR)], 1.3, 8, 0.45) }
+    let pins: [f32; 6] = [-2.66, -1.62, -0.56, 0.52, 1.60, 2.66]
+    for i in 0..5 { k.mu_green_swag(v3(pins[i], OR_TOP - 0.022, OR_NEAR + 0.075), v3(pins[i + 1], OR_TOP - 0.022, OR_NEAR + 0.075), 0.150, 15, 0.078, WHITE) }
+    k.dye = 0
+    for i in 0..6 { k.bow(v3(pins[i], OR_TOP - 0.018, OR_NEAR + 0.090), v3(0.0, 0.0, 1.0), 0.088, LEMON) }
+}
+
+fn Kit.or_cherry(mut k: Kit, p: V3, r: f32, lean: f32) {
+    k.look = OR_FRUIT
+    k.dye = 0
+    k.ball(p, v3(r, r * 0.94, r), 10)
+    k.touch([p.add(v3(0.0, r * 0.9, 0.0)), p.add(v3(lean * 0.4, r * 2.2, 0.0)), p.add(v3(lean, r * 3.2, 0.0))], 1.6, 6, 2, 0.95)
+    k.touch([p.add(v3(-r * 0.45, r * 0.35, r * 0.85)), p.add(v3(-r * 0.30, r * 0.55, r * 0.82))], 2.0, 1, 1, 0.9)
+}
+
+fn Kit.or_cake(mut k: Kit, x: f32, z: f32) {
+    let b = k.put(shift(x, OR_TOP + 0.004, z))
+    k.look = CHINA
+    k.dye = 0
+    k.or_pot(v3(0.0, 0.0, 0.0), [v2(0.0, 0.42), v2(0.12, 0.38), v2(0.35, 0.16), v2(0.75, 0.14), v2(1.0, 0.40)], 0.060, 0.19, 18, 8)
+    k.lathe([v2(0.0, 0.058), v2(0.200, 0.058), v2(0.206, 0.072), v2(0.0, 0.074)], 30)
+    let y: f32 = 0.074
+    for i in 0..3 {
+        let r = [0.158f32, 0.116, 0.076][i]
+        let h = [0.125f32, 0.110, 0.092][i]
+        k.look = OR_LINEN
+        k.dye = if i == 1 { BLUSH } else { 0 }
+        k.turned(0.0, y, 0.0, [v2(0.0, 0.0), v2(r, 0.0), v2(r, h - 0.014), v2(r - 0.014, h), v2(0.0, h)], 30)
+        k.look = OR_LINEN
+        k.dye = if i == 1 { 0 } else { BLUSH }
+        k.sheet(54, 5, { u, v =>
+            let a = u * TAU
+            let low = h * (0.36 + 0.20 * sin(a * [6.0f32, 5.0, 4.0][i] + f(i)) + 0.07 * sin(a * 11.0))
+            let q = r * mix(0.76, 1.0, min(v * 2.0, 1.0)) + 0.005
+            v3(sin(a) * q, y + h + 0.005 - low * max(v * 2.0 - 1.0, 0.0), cos(a) * q)
+        })
+        k.dye = 0
+        let n = (r * TAU / 0.040).to_u64()
+        for g in 0..n { let a = f(g) / f(n) * TAU; if cos(a) < -0.2 { continue }; k.ball(v3(sin(a) * (r + 0.008), y + 0.014, cos(a) * (r + 0.008)), v3(0.018, 0.016, 0.018), 7) }
+        let m = [9u64, 7, 4][i]
+        for g in 0..m { let a = (f(g) + 0.5) / f(m) * TAU; if cos(a) < -0.5 { continue }; k.or_cherry(v3(sin(a) * (r - 0.026), y + h + 0.018, cos(a) * (r - 0.026)), 0.0165, 0.014 * sin(a * 3.0)) }
+        y += h
+    }
+    k.dye = 0
+    for q in [(-0.022f32, 0.012f32, 0.075f32), (0.026, 0.020, 0.070)] { k.or_bloom(v3(q.0, y + 0.030 + q.1, 0.015), v3(q.0 * 9.0, 0.45, 0.85).norm(), q.2, 0) }
+    k.at = b
+}
+
+fn Kit.or_jar(mut k: Kit, x: f32, z: f32, r: f32, h: f32, cap: u32) {
+    let b = k.put(shift(x, OR_TOP + 0.004, z))
+    let shape: Vec<V2> = [v2(0.0, 0.86), v2(0.06, 1.0), v2(0.74, 1.0), v2(0.90, 0.80), v2(1.0, 0.78)]
+    k.look = OR_FRUIT
+    k.dye = 0
+    k.or_pot(v3(0.0, 0.004, 0.0), shape, h * 0.80, r, 18, 8)
+    for i in 0..7 { let a = -0.95 + 0.62 * f(i % 4) + 0.3 * f(i / 4); let y = h * [0.16f32, 0.42][i / 4]; let c = v3(sin(a) * r * 1.02, y, cos(a) * r * 1.02); k.touch([c.add(v3(cos(f(q) * 1.05) * r * 0.26 * cos(a), sin(f(q) * 1.05) * r * 0.26, 0.0)) for q in 0..7], 1.2, 10, 2, 0.75) }
+    k.touch([v3(-r * 0.62, h * 0.14, r * 0.84), v3(-r * 0.66, h * 0.40, r * 0.82), v3(-r * 0.60, h * 0.64, r * 0.84)], 3.4, 1, 3, 0.95)
+    k.look = FABRIC
+    k.dye = cap
+    k.skin(28, 4, { _, _ => (FABRIC, cap) }, { u, v => v2(u, v) }, { u, v => let a = u * TAU; let q = r * mix(0.0, 1.20, v) * (1.0 + 0.10 * v * v * sin(a * 9.0)); v3(sin(a) * q, h * (0.94 - 0.30 * v * v * v), cos(a) * q) })
+    k.look = PAINTED
+    k.dye = WHITE
+    k.turned(0.0, h * 0.78, 0.0, [v2(r * 0.86, 0.0), v2(r * 0.94, 0.005), v2(r * 0.86, 0.010)], 16)
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.or_jug(mut k: Kit, x: f32, z: f32, h: f32, turn: f32, look: u32, dye: u32) {
+    let b = k.put(shift(x, OR_TOP + 0.004, z).then(turn_y(turn)))
+    let r = h * 0.40
+    k.look = look
+    k.dye = dye
+    let shape: Vec<V2> = [v2(0.0, 0.66), v2(0.05, 0.74), v2(0.34, 1.0), v2(0.66, 0.70), v2(0.84, 0.56), v2(1.0, 0.68)]
+    k.skin(22, 14, { _, _ => (look, dye) }, { u, v => v2(u * TAU * r, v * h) }, { u, v =>
+        let a = u * TAU
+        let lip = step(0.86, 1.0, v) * power(max(cos(a - PI * 0.5), 0.0), 6.0)
+        let q = through(shape, v) * r * (1.0 + 0.34 * lip)
+        v3(sin(a) * q, v * h + 0.012 * lip, cos(a) * q)
+    })
+    k.tube(curve([v3(-r * 0.62, h * 0.86, 0.0), v3(-r * 1.32, h * 0.88, 0.0), v3(-r * 1.50, h * 0.58, 0.0), v3(-r * 0.94, h * 0.36, 0.0)], 5), [0.0125], 7)
+    k.touch([v3(-r * 0.40, h * 0.20, r * 0.88), v3(-r * 0.46, h * 0.38, r * 0.90), v3(-r * 0.36, h * 0.56, r * 0.74)], 3.0, 1, 3, 0.9)
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.or_candle(mut k: Kit, x: f32, z: f32, s: f32) {
+    let y = OR_TOP + 0.004
+    k.look = WAX
+    k.dye = 0
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(s * 0.24, 0.0), v2(s * 0.24, s * 0.55), v2(0.0, s * 0.56)], 10)
+    k.look = OR_GLASS
+    k.turned(x, y, z, [v2(0.0, -0.001), v2(s * 0.40, 0.0), v2(s * 0.42, s * 0.05), v2(0.0, s * 0.06)], 14)
+    let ring: Vec<V3> = [v3(x + sin(f(i) / 16.0 * TAU) * s * 0.44, y + s * 1.12, z + cos(f(i) / 16.0 * TAU) * s * 0.44) for i in 0..17]
+    k.mark(ring, 1.3, 9)
+    for m in [-1.0f32, 1.0] { k.mark([v3(x + s * 0.41 * m, y + s * 0.03, z), v3(x + s * 0.44 * m, y + s * 1.12, z)], 1.4, 9) }
+    k.flame(v3(x, y + s * 0.62, z), 0.020)
+}
+
+fn Kit.or_cover(mut k: Kit, x: f32, z: f32, kind: u64, drink: u32) {
+    let y = OR_TOP + 0.006
+    k.look = CHINA
+    k.dye = 0
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.058, 0.0), v2(0.094, 0.012), v2(0.090, 0.015), v2(0.055, 0.005), v2(0.0, 0.004)], 22)
+    if kind == 0 {
+        let b = k.put(shift(x + 0.005, y + 0.008, z).then(turn_y(0.7)))
+        for q in [(0.0f32, 0.022f32, 0u32), (0.022, 0.032, CHERRY), (0.032, 0.056, 0), (0.056, 0.066, BLUSH)] { k.look = if q.2 == CHERRY { OR_FRUIT } else { OR_LINEN }; k.dye = if q.2 == BLUSH { BLUSH } else { 0 }; k.look = if q.2 == 0 { OR_SPONGE } else { k.look }; k.box(-0.038, q.0, -0.026, 0.038, q.1, 0.026) }
+        k.dye = 0
+        k.or_cherry(v3(0.0, 0.080, 0.0), 0.0145, 0.012)
+        k.at = b
+    } else if kind == 1 { let b = k.put(shift(x, y + 0.004, z)); k.bake_of(3, 0.85); k.at = b }
+    k.look = OR_GLASS
+    k.dye = 0
+    let gx = x + 0.150
+    k.turned(gx, y, z + 0.02, [v2(0.0, 0.0), v2(0.024, 0.0), v2(0.030, 0.080), v2(0.0, 0.080)], 12)
+    k.look = PAINTED
+    k.dye = drink
+    k.turned(gx, y + 0.003, z + 0.02, [v2(0.0, 0.0), v2(0.0262, 0.0), v2(0.0305, 0.052), v2(0.0, 0.052)], 12)
+    k.dye = 0
+}
+
+fn Kit.or_feast(mut k: Kit) {
+    k.or_cake(0.735, -1.58)
+    let y = OR_TOP + 0.004
+    k.look = OAK
+    k.box(-0.68, y, -1.56, -0.14, y + 0.018, -1.36)
+    let b = k.put(shift(-0.45, y + 0.018, -1.46).then(turn_y(0.12)))
+    k.bake_of(2, 1.05)
+    k.at = b
+    b = k.put(shift(-0.205, y + 0.018, -1.45).then(turn_y(-0.3)))
+    k.bake_of(3, 1.15)
+    k.at = b
+    k.or_jar(1.32, -1.46, 0.062, 0.165, LEMON)
+    k.or_jar(1.50, -1.64, 0.056, 0.140, WHITE)
+    k.or_jar(-2.42, -1.44, 0.060, 0.155, LEMON)
+    k.or_jug(-1.88, -1.58, 0.225, 0.35, OR_LINEN, LEMON)
+    k.or_jug(2.02, -1.52, 0.210, -2.6, CHINA, 0)
+    k.or_jug(0.24, -1.50, 0.180, 0.2, OR_LINEN, LEMON)
+    k.look = CHINA
+    k.or_pot(v3(-1.36, y, -1.60), [v2(0.0, 0.50), v2(0.10, 0.44), v2(0.30, 0.16), v2(0.80, 0.16), v2(1.0, 0.5)], 0.105, 0.105, 16, 9)
+    k.turned(-1.36, y + 0.102, -1.60, [v2(0.0, 0.0), v2(0.130, 0.004), v2(0.136, 0.018), v2(0.0, 0.012)], 24)
+    for i in 0..9 {
+        let a = f(i) * 2.4
+        let far = 0.090 * sqrt(f(i) / 8.0)
+        let p = v3(-1.36 + sin(a) * far, y + 0.140 + 0.050 * (1.0 - far / 0.090), -1.60 + cos(a) * far)
+        k.look = OR_LINEN
+        k.dye = if i % 3 == 1 { BLUSH } else { 0 }
+        k.ball(p, v3(0.036, 0.030, 0.036), 9)
+        if i < 5 { k.or_cherry(p.add(v3(0.0, 0.034, 0.004)), 0.0120, 0.008) }
+    }
+    k.dye = 0
+    for q in [(-2.18f32, -1.68f32), (-0.92, -1.42), (-0.02, -1.72), (1.12, -1.80), (1.76, -1.42), (2.40, -1.66)] { k.or_candle(q.0, q.1, 0.095) }
+    for q in [(-1.62f32, -1.80f32, 0.0f32), (2.26, -1.84, 1.0)] {
+        k.look = OR_GLASS
+        k.or_pot(v3(q.0, y, q.1), [v2(0.0, 0.8), v2(0.08, 1.0), v2(0.50, 0.9), v2(0.70, 0.40), v2(1.0, 0.36)], 0.120, 0.036, 12, 8)
+        for m in [-1.0f32, 0.35] {
+            let line = curve([v3(q.0, y + 0.09, q.1), v3(q.0 + 0.03 * m, y + 0.19, q.1 + 0.01), v3(q.0 + 0.10 * m, y + 0.29, q.1 + 0.02)], 4)
+            k.look = OR_BARK
+            k.tube(line, [0.0085], 5)
+            for j in 0..4 { k.or_bloom(line[8 - j * 2].add(v3(0.018 * if j % 2 == 0 { 1.0 } else { -1.0 }, 0.006, 0.020)), v3(0.4 * if j % 2 == 0 { 1.0 } else { -1.0 }, 0.3, 0.9).norm(), 0.068, if j == 2 { BLUSH } else { 0 }) }
+        }
+    }
+    for i in 0..OR_SEATS.len() { let q = OR_SEATS[i]; k.or_cover(q, -2.03, [2u64, 0, 1, 0, 0, 1, 0, 0][i], [LEMON, BLUSH, LEMON, YELLOW, YELLOW, BLUSH, LEMON, LEMON][i]) }
+    let d = dice(77)
+    k.look = OR_FLOWER
+    for i in 0..26 {
+        let p = v3(d.sway(2.55), y + 0.004, d.span(-2.10, -1.28))
+        let a = d.roll() * TAU
+        k.dye = if i % 3 == 0 { 0 } else { BLUSH }
+        k.leaf(p, v3(cos(a), 0.0, sin(a)), v3(0.0, 1.0, 0.0), 0.040, 0.034)
+    }
+    k.dye = 0
+}
+const OR_SEATS: [f32; 8] = [-2.48, -1.78, -1.06, -0.36, 0.34, 1.06, 1.76, 2.46]

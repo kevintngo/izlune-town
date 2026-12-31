@@ -1,0 +1,133 @@
+namespace town
+
+const EM_RIM: f32 = 2.87
+fn disc(r: f32, n: u64) -> Vec<V2> { [v2(r * cos(f(i) * TAU / f(n)), r * sin(f(i) * TAU / f(n))) for i in 0..n] }
+
+fn em_bow(r: f32, y0: f32, n: u64) -> Vec<V2> {
+    let a = std.f32.asin(y0 / r)
+    let out: Vec<V2> = [v2(r * cos(mix(PI - a, TAU + a, f(i) / f(n))), r * sin(mix(PI - a, TAU + a, f(i) / f(n)))) for i in 0..n + 1]
+    for i in 1..n { let t = f(i) / f(n); out.push(v2(mix(r * cos(a), -r * cos(a), t), y0 + 0.34 * sin(t * PI))) }
+    out
+}
+
+fn Kit.em_room(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, wall: u32, floor: u32) {
+    k.look = PAINTED
+    k.dye = wall
+    k.box(x0, y0, 0.06, x1, y1, 0.10)
+    k.dye = floor
+    k.box(x0, y0, 0.10, x1, y0 + 0.10, 0.30)
+}
+
+pub fn icon() -> Room {
+    let k = Kit.new(1)
+    let all = k.put(Xf { x: RIGHT, y: UP, z: EYE.mul(-1.0) })
+    k.look = AIR
+    k.dye = MORNING
+    k.prism(disc(2.70, 72), -0.30, -0.24)
+    k.look = PAINTED
+    k.dye = SAGE
+    k.prism(em_bow(2.69, -1.62, 40), -0.24, -0.06)
+    k.look = PAINTED
+    k.dye = CREAM
+    for q in [(-1.92f32, 0.62f32, 0.30f32), (-1.62, 0.72, 0.22), (-2.18, 0.56, 0.18), (2.02, 1.00, 0.26), (1.76, 0.94, 0.18), (2.26, 0.92, 0.16)] { let b = k.put(shift(q.0, q.1, -0.24)); k.prism(disc(q.2, 24), 0.0, 0.01 + 0.02 * q.2); k.at = b }
+    k.look = PAINTED
+    k.dye = LAPIS
+    k.prism_ring(2.66, EM_RIM, -0.20, 0.30, 96)
+    k.look = GILT
+    k.dye = 0
+    k.prism_ring(2.63, 2.68, -0.20, 0.36, 96)
+    for i in 0..24 { let a = TAU * f(i) / 24.0; let b = k.put(shift(2.775 * cos(a), 2.775 * sin(a), 0.30)); k.star_plate(0.0, 0.0, 0.058, 5, 0.02); k.at = b }
+
+    let l: f32 = -1.36
+    let r: f32 = 1.36
+    let y0: f32 = -1.72
+    let y1: f32 = -0.66
+    let y2: f32 = 0.40
+    k.em_room(l, y0, 0.0, y1, BUTTER, WALNUT)
+    k.em_room(0.0, y0, r, y1, TEAL, HONEY)
+    k.em_room(l, y1, 0.0, y2, ROSE, CREAM)
+    k.em_room(0.0, y1, r, y2, SKYBLUE, CORAL)
+    k.look = PAINTED
+    k.dye = PLUM
+    k.prism([v2(r, y2), v2(0.0, 1.84), v2(l, y2)], 0.06, 0.10)
+    k.dye = HONEY
+    k.box(l + 0.10, y2, 0.10, r - 0.10, y2 + 0.09, 0.30)
+    k.dye = CREAM
+    k.box(-1.22, y0 + 0.10, 0.12, -0.84, y0 + 0.62, 0.30)
+    k.dye = CRIMSON
+    k.box(-1.14, y0 + 0.18, 0.30, -0.92, y0 + 0.38, 0.32)
+    k.dye = GRAPHITE
+    k.box(-1.07, y0 + 0.62, 0.14, -0.98, y1 - 0.04, 0.22)
+    k.dye = WALNUT
+    k.box(-0.68, y0 + 0.40, 0.14, -0.12, y0 + 0.47, 0.34)
+    for x in [-0.62f32, -0.24] { k.box(x, y0 + 0.10, 0.18, x + 0.06, y0 + 0.40, 0.24) }
+    k.look = LAMP_GLASS
+    k.dye = 0
+    k.ball(v3(-0.40, y1 - 0.30, 0.20), v3(0.10, 0.10, 0.08), 14)
+    k.look = PAINTED
+    k.dye = CREAM
+    for j in 0..3 { k.box(0.16, y0 + 0.36 + 0.26 * f(j), 0.12, 1.22, y0 + 0.40 + 0.26 * f(j), 0.28) }
+    let spines: [u32; 7] = [CORAL, CREAM, MUSTARD, ROSE, IVORY, ORANGE, LEMON]
+    for j in 0..4 { for i in 0..8 {
+        if (i * 5 + j * 3) % 11 == 0 { continue }
+        k.dye = spines[(i * 3 + j * 2) % 7]
+        let low = if j == 0 { y0 + 0.10 } else { y0 + 0.14 + 0.26 * f(j) }
+        let x = 0.20 + 0.125 * f(i)
+        k.box(x, low, 0.13, x + 0.105, low + 0.17 + 0.035 * f((i * 7 + j) % 3) * 0.6, 0.26)
+    } }
+    k.dye = WALNUT
+    k.box(-1.24, y1 + 0.10, 0.12, -1.16, y1 + 0.62, 0.34)
+    k.box(-0.20, y1 + 0.10, 0.12, -0.13, y1 + 0.42, 0.34)
+    k.dye = CREAM
+    k.box(-1.16, y1 + 0.18, 0.12, -0.20, y1 + 0.32, 0.34)
+    k.ball(v3(-0.99, y1 + 0.38, 0.24), v3(0.15, 0.09, 0.09), 14)
+    k.dye = COBALT
+    k.box(-0.82, y1 + 0.17, 0.11, -0.20, y1 + 0.38, 0.36)
+    k.dye = CREAM
+    k.box(0.36, y1 + 0.40, 0.10, 0.98, y1 + 0.94, 0.14)
+    k.look = AIR
+    k.dye = YELLOW
+    for i in 0..2 { for j in 0..2 { k.box(0.41 + 0.28 * f(i), y1 + 0.45 + 0.235 * f(j), 0.14, 0.65 + 0.28 * f(i), y1 + 0.655 + 0.235 * f(j), 0.15) } }
+    k.look = PAINTED
+    k.dye = CLAY
+    k.prism([v2(1.06, y1 + 0.10), v2(1.24, y1 + 0.10), v2(1.29, y1 + 0.30), v2(1.01, y1 + 0.30)], 0.14, 0.30)
+    k.dye = GROVE
+    for q in [(1.15f32, 0.62f32, 0.17f32), (1.05, 0.46, 0.12), (1.24, 0.46, 0.12)] { k.ball(v3(q.0, y1 + q.1, 0.22), v3(q.2 * 0.8, q.2, 0.07), 12) }
+    k.look = AIR
+    k.dye = YELLOW
+    let moon = k.put(shift(0.0, 0.90, 0.10)); k.prism(disc(0.35, 34), 0.0, 0.02); k.at = moon
+    k.look = PAINTED
+    k.dye = EBONY
+    let cat = k.put(shift(0.0, y2 + 0.09, 0.22).then(scale(1.32, 1.32, 1.0)))
+    k.ball(v3(0.0, 0.125, 0.0), v3(0.105, 0.135, 0.06), 16)
+    k.ball(v3(0.02, 0.315, 0.02), v3(0.090, 0.078, 0.06), 14)
+    for s in [1.0f32, -1.0] { k.prism([v2(0.02 + s * 0.055 + 0.032, 0.355), v2(0.02 + s * 0.062, 0.445), v2(0.02 + s * 0.055 - 0.032, 0.355)], 0.0, 0.05) }
+    k.tube([v3(-0.07, 0.03, 0.03), v3(-0.18, 0.025, 0.04), v3(-0.25, 0.07, 0.04), v3(-0.25, 0.14, 0.04)], [0.026, 0.026, 0.022, 0.014], 8)
+    k.at = cat
+    k.look = PAINTED
+    k.dye = WALNUT
+    for x in [l - 0.05, -0.045, r - 0.045] { k.box(x, y0 - 0.02, 0.10, x + 0.095, y2 + 0.04, 0.40) }
+    for y in [y0 - 0.06, y1 - 0.045, y2 - 0.045] { k.box(l - 0.10, y, 0.10, r + 0.10, y + 0.095, 0.42) }
+    k.look = TILES
+    k.dye = CORAL
+    for s in [1.0f32, -1.0] {
+        let slab: Vec<V2> = [v2(s * 0.0, 1.82), v2(s * 1.62, 0.20), v2(s * 1.74, 0.32), v2(s * 0.0, 2.08)]
+        k.prism(if s > 0.0 { slab } else { [slab[3 - i] for i in 0..4] }, 0.08, 0.46)
+    }
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(0.62, 1.30, 0.0, 0.88, 1.94, 0.20)
+    k.dye = CORAL
+    k.box(0.58, 1.92, -0.02, 0.92, 2.00, 0.24)
+    k.dye = IVORY
+    for q in [(0.80f32, 2.10f32, 0.075f32), (0.92, 2.22, 0.10), (1.10, 2.32, 0.13)] { let b = k.put(shift(q.0, q.1, -0.10)); k.prism(disc(q.2, 24), 0.0, 0.02 + 0.1 * q.2); k.at = b }
+    for q in [(-1.98f32, -1.10f32, 0.46f32, GROVE), (2.02, -1.16, 0.42, AMBER)] {
+        k.dye = WALNUT
+        k.box(q.0 - 0.05, -1.74, 0.0, q.0 + 0.05, q.1, 0.08)
+        k.dye = q.3
+        k.ball(v3(q.0, q.1 + 0.16, 0.10), v3(q.2, q.2 * 1.18, 0.20), 18)
+    }
+    k.at = all
+    let day = Daylight { lamps: k.lamps.clone() }
+    Room { kit: k, looks: all_looks(), paints: dyes(), day, hand: Hand {}, tint: Tint {}, left: 3.0, right: 3.0, top: 3.0, bottom: 3.0 }
+}

@@ -1,0 +1,143 @@
+namespace town
+
+fn bi_drifter_at() -> V3 { bi_at(0.05, 4.98, -1.40) }
+fn bi_kerchief(x: f32, z: f32, a: f32) -> V3 { v3(x * 0.350 * (1.0 - 0.10 * z * z), 0.165 * (1.0 - 0.58 * (x * x + z * z)) - 0.090 * x * x * z * z + 0.008 * sin(a * 2.0 + x * 4.0) * abs(x), z * 0.290 * (1.0 - 0.10 * x * x)) }
+
+fn Kit.bi_drifter(mut k: Kit, t: f32) {
+    let a = t * TAU
+    let b = k.put(shift(0.035 * sin(a), 0.020 * cos(a * 2.0), 0.0).then(turn_z(0.12 * sin(a + 0.5))).then(turn_y(0.34)).then(scale(0.92, 0.92, 0.92)))
+    k.cloth(30, 30, 1.0, 0, { u, v =>
+        let n = (u * 9.999).to_u64() % 2 + (v * 9.999).to_u64() % 2
+        (BI_CANVAS, [BI_SNOW, BI_CORAL_PALE, BI_TANGERINE][n])
+    }, { u, v => bi_kerchief(u * 2.0 - 1.0, v * 2.0 - 1.0, a) })
+    let low = v3(0.0, -1.020, 0.0)
+    for i in 0..4 {
+        let x: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let z: f32 = if i < 2 { 1.0 } else { -1.0 }
+        let q = bi_kerchief(x * 0.985, z * 0.985, a)
+        k.look = BI_SOFT_CLOTH
+        k.dye = BI_TANGERINE
+        k.ball(q, v3(0.017, 0.019, 0.017), 8)
+        k.mark([q, q.lerp(low.add(v3(0.142 * x, 0.390, 0.084)), 0.55).add(v3(0.012 * x, 0.0, 0.0)), low.add(v3(0.142 * x, 0.390, 0.084))], 1.5, 7)
+    }
+    let kick = 0.022 * sin(a * 2.0)
+    k.bi_mouse_at(low.x, low.y, low.z, -0.10, 1.16, BiMouse { dress: BI_OVERALLS, one: BI_DENIM, two: BI_SNOW, fur: BI_MOUSE_GRAY, belly: BI_SNOW, hat: BI_ACORN, left: v3(0.124, 0.330, 0.078), right: v3(-0.124, 0.330, 0.078), foot_l: v3(0.044, -0.030 + kick, 0.030), foot_r: v3(-0.040, -0.036 - kick, 0.006), nod: 0.18, aside: 0.20 * sin(a), mouth: 1, tail: 1.0, up: -0.10 + 0.03 * sin(a) })
+    k.look = BI_SOFT_CLOTH
+    k.dye = BI_HONEYCOMB
+    k.tube([low.add(v3(0.060 * sin(f(i) / 14.0 * TAU), 0.284, 0.006 + 0.056 * cos(f(i) / 14.0 * TAU))) for i in 0..15], [0.0145], 8)
+    k.sheet(12, 3, { u, v => low.add(v3(-0.055 - 0.190 * u, 0.284 + 0.060 * u + 0.018 * sin(u * 6.0 - a) + 0.042 * (v - 0.5), -0.030 - 0.030 * u)) })
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.bi_nest(mut k: Kit) {
+    let look = k.look
+    let t = bi_near()[5]
+    let h = 6.05 / t.tall()
+    let c = t.at(h)
+    let o = v3(c.x - 0.40, c.y + 0.13, c.z + 0.10)
+    k.look = BI_BRANCH
+    k.dye = 0
+    k.tube(curve([t.at(h - 0.012), v3(mix(c.x, o.x, 0.45), o.y - 0.125, o.z - 0.02), v3(o.x + 0.02, o.y - 0.062, o.z), v3(o.x - 0.17, o.y + 0.010, o.z)], 5), [0.060, 0.050, 0.042, 0.034], 9)
+    let b = k.put(shift(o.x, o.y + 0.012, o.z).then(scale(1.25, 1.25, 1.25)))
+    k.look = BI_ROOT
+    k.dye = BI_NUTTY
+    k.lathe([v2(0.0, -0.046), v2(0.070, -0.040), v2(0.126, 0.000), v2(0.150, 0.046), v2(0.140, 0.060), v2(0.122, 0.046), v2(0.0, 0.016)], 26)
+    let d = dice(77)
+    for i in 0..15 {
+        let g = d.span(-1.5, 1.5)
+        let y = d.span(-0.020, 0.056)
+        let long = d.span(0.24, 0.52)
+        let r = mix(0.100, 0.156, sat((y + 0.03) / 0.08))
+        k.look = BI_CLAYEY
+        k.dye = [BI_HAZEL_PALE, BI_ROOTY, BI_HAZEL][i % 3]
+        k.tube([v3(sin(g + long * (f(j) - 1.5)) * (r + 0.007 * f(j % 2)), y + 0.012 * d.sway(1.0), cos(g + long * (f(j) - 1.5)) * (r + 0.007 * f(j % 2))) for j in 0..4], [0.0068], 5)
+    }
+    for i in 0..3 {
+        let x = (f(i) - 1.0) * 0.092
+        let y = 0.112 + 0.026 * f(i % 2)
+        let lean = (f(i) - 1.0) * -0.16
+        let m = k.put(shift(x, y, 0.040 - 0.03 * f(i % 2)).then(turn_z(lean)))
+        k.look = BI_FUR
+        k.dye = BI_BUTTERY
+        k.ball(v3(0.0, 0.0, 0.0), v3(0.056, 0.062, 0.050), 15)
+        k.look = BI_CLAYEY
+        k.dye = BI_TANGERINE
+        k.flat([v3(-0.012, -0.044, 0.050), v3(0.020, -0.010, 0.053), v3(-0.012, 0.024, 0.052), v3(-0.044, -0.010, 0.052)])
+        k.dye = BI_TOMATO
+        k.flat([v3(-0.012, -0.030, 0.056), v3(0.007, -0.010, 0.058), v3(-0.012, 0.010, 0.056), v3(-0.031, -0.010, 0.057)])
+        k.look = BI_GLOWING
+        k.dye = BI_MIDNIGHT
+        for s in [1.0f32, -1.0] { k.ball(v3(-0.010 + 0.030 * s, 0.027, 0.0400), v3(0.0085, 0.0100, 0.0060), 9) }
+        k.look = BI_FUR
+        k.dye = BI_HONEYCOMB
+        for j in 0..3 { k.tube([v3(-0.006 + 0.006 * f(j), 0.054, 0.004), v3(-0.020 + 0.020 * f(j), 0.088 + 0.010 * f(j % 2), 0.004)], [0.0080, 0.0015], 5) }
+        k.at = m
+    }
+    k.at = b
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_bird_house(mut k: Kit) {
+    let look = k.look
+    let t = bi_near()[6]
+    let h = 5.10 / t.tall()
+    let c = t.on(h, 0.0, 0.0)
+    let b = k.put(shift(c.x, c.y, c.z - 0.02).then(turn_y(-0.22)).then(turn_z(-0.03)).then(scale(1.30, 1.30, 1.30)))
+    k.look = BI_CLAYEY
+    k.dye = BI_BELL_MIST
+    k.box(-0.095, 0.0, 0.0, 0.095, 0.200, 0.140)
+    k.prism([v2(-0.095, 0.200), v2(0.095, 0.200), v2(0.0, 0.290)], 0.0, 0.140)
+    k.dye = BI_TANGERINE
+    k.prism([v2(-0.132, 0.158), v2(0.0, 0.284), v2(0.0, 0.312), v2(-0.146, 0.172)], -0.012, 0.168)
+    k.prism([v2(0.132, 0.158), v2(0.146, 0.172), v2(0.0, 0.312), v2(0.0, 0.284)], -0.012, 0.168)
+    for x in [-0.048f32, 0.0, 0.048] { k.touch([v3(x, 0.008, 0.142), v3(x + 0.002, 0.070, 0.142)], 1.0, 12, 2, 0.6) }
+    k.look = BI_GLOWING
+    k.dye = BI_MIDNIGHT
+    k.flat([v3(0.042 * cos(f(j) / 18.0 * TAU), 0.150 + 0.042 * sin(f(j) / 18.0 * TAU), 0.143) for j in 0..18])
+    k.look = BI_CUTWOOD
+    k.dye = 0
+    k.tube([v3(0.0, 0.080, 0.135), v3(0.0, 0.080, 0.205)], [0.0085], 7)
+    k.look = BI_FUR
+    k.dye = BI_LEMON
+    k.ball(v3(0.004, 0.128, 0.146), v3(0.030, 0.024, 0.020), 11)
+    k.dye = BI_SNOW
+    k.ball(v3(0.004, 0.150, 0.152), v3(0.029, 0.026, 0.024), 12)
+    k.dye = BI_KETTLE
+    k.ball(v3(0.004, 0.164, 0.151), v3(0.027, 0.015, 0.024), 11)
+    k.touch([v3(-0.022, 0.154, 0.170), v3(0.004, 0.152, 0.1775), v3(0.030, 0.154, 0.170)], 2.0, 12, 1, 1.0)
+    for s in [1.0f32, -1.0] { k.touch([v3(0.004 + 0.012 * s, 0.155, 0.1765), v3(0.004 + 0.012 * s, 0.151, 0.1765)], 3.2, 25, 1, 1.0) }
+    k.look = BI_CLAYEY
+    k.dye = BI_HONEYCOMB
+    k.tube([v3(0.004, 0.145, 0.172), v3(0.004, 0.142, 0.192)], [0.0070, 0.0010], 6)
+    k.at = b
+    k.look = look
+    k.dye = 0
+}
+fn bi_near_heart(t: BiTree, x: f32, y: f32, off: f32) -> V3 { t.on((2.62 + y) / t.tall(), -0.10 + x / 0.20, off) }
+
+fn Kit.bi_carved_heart(mut k: Kit) {
+    let look = k.look
+    let t = bi_near()[3]
+    let line: Vec<V2> = []
+    for i in 0..41 {
+        let a = -f(i) / 40.0 * TAU
+        line.push(v2(16.0 * power(abs(sin(a)), 3.0) * (if sin(a) < 0.0 { -1.0 } else { 1.0 }) * 0.0056, (13.0 * cos(a) - 5.0 * cos(a * 2.0) - 2.0 * cos(a * 3.0) - cos(a * 4.0)) * 0.0056))
+    }
+    k.look = BI_CUTWOOD
+    k.dye = BI_CORAL_PALE
+    k.flat([bi_near_heart(t, line[i].x, line[i].y, 0.006) for i in 0..40])
+    k.touch([bi_near_heart(t, q.x, q.y, 0.009) for q in line], 3.4, 25, 2, 0.95)
+    k.touch([bi_near_heart(t, -0.142, -0.058, 0.009), bi_near_heart(t, -0.075, -0.034, 0.009)], 2.8, 25, 2, 0.95)
+    k.touch([bi_near_heart(t, 0.072, 0.024, 0.009), bi_near_heart(t, 0.140, 0.050, 0.009)], 2.8, 25, 2, 0.95)
+    for s in [1.0f32, -1.0] { k.touch([bi_near_heart(t, 0.144, 0.051, 0.009), bi_near_heart(t, 0.118, 0.043 + 0.026 * s, 0.009)], 2.6, 25, 0, 0.95); k.touch([bi_near_heart(t, -0.142 + 0.018 * s, -0.058 + 0.006 * s, 0.009), bi_near_heart(t, -0.166 + 0.018 * s, -0.050 + 0.006 * s, 0.009)], 1.8, 25, 0, 0.95) }
+    k.look = look
+    k.dye = 0
+}
+
+fn Kit.bi_high_finds(mut k: Kit) {
+    k.bi_nest()
+    k.bi_bird_house()
+    k.bi_carved_heart()
+}

@@ -1,0 +1,181 @@
+namespace town
+
+const WM_CX: f32 = 0.80
+const WM_AXIS: f32 = -0.95
+const WM_KITCHEN: f32 = 0.70
+const WM_MEAL: f32 = 3.05
+const WM_STONES: f32 = 5.40
+const WM_CLOSED: f32 = 7.86
+const WM_CURB: f32 = 10.52
+const WM_WIND: f32 = 12.15
+const WM_SAILS: f32 = 1.02
+const WM_REACH: f32 = 4.16
+const WM_POLE: f32 = 0.125
+const WM_ROUND: [f32; 3] = [2.36, 2.06, 1.80]
+const WM_FLOORS: [f32; 3] = [WM_KITCHEN, WM_MEAL, WM_STONES]
+const WM_EYE: V3 = V3 { x: 0.0, y: 3.30, z: 9.0 }
+const WM_LIME: u32 = 108
+const WM_BLUE: u32 = 109
+const WM_SLATE: u32 = 110
+const WM_OAK: u32 = 111
+const WM_GRASS: u32 = 113
+const WM_WHEAT: u32 = 114
+const WM_STEMS: u32 = 115
+const WM_STUBBLE: u32 = 116
+const WM_EAR: u32 = 117
+const WM_STRAW: u32 = 118
+const WM_FAR: u32 = 119
+const WM_BASE: u32 = 120
+const WM_NIGHT: u32 = 121
+const WM_DELFT: u32 = 122
+const WM_CHECKS: u32 = 123
+const WM_SKYBOARD: u32 = 124
+const WM_GREENWALL: u32 = 125
+const WM_GRIT: u32 = 126
+const WM_FLOUR: u32 = 127
+const WM_STARS: u32 = 128
+const WM_PLUM: u32 = 129
+const WM_RASP: u32 = 130
+const WM_POWDER: u32 = 131
+const WM_MINTY: u32 = 132
+const WM_GILD: u32 = 133
+const WM_POPPY: u32 = 134
+const WM_CREAM: u32 = 135
+const WM_LEAFY: u32 = 136
+const WM_MASS: u32 = 137
+const WM_TILED: u32 = 138
+const WM_STOCK: u32 = 139
+const WM_LATH: u32 = 140
+const WM_CLOTH: u32 = 141
+const WM_CHALK: u32 = 142
+
+fn Kit.wm_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.03, wash: v3(0.985, 0.965, 0.925), pitch: 9.5, ink: 8, line: 0.95, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.14, 0.29, 0.80), lined: false, ink: 17, edge: 17, line: 0.30 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.21, h: 0.175, pale: 0.94, bevel: 0.012, mixed: 0.20, motley: 0.55, wash: v3(0.40, 0.53, 0.76), pitch: 7.5, ink: 8, most: 0.62 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.05, motley: 0.25, wash: v3(0.94, 0.71, 0.38), pitch: 7.5, ink: 7, most: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.955, 0.84, 0.64), pitch: 7.5, ink: 7, line: 0.8, most: 0.30, thin: 0.4 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.10, wash: v3(0.71, 0.80, 0.50), lined: false, ink: 6, edge: 6, line: 0.7 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.05, wash: v3(0.99, 0.80, 0.37), lined: false, ink: 7, edge: 7, line: 0.5 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.0, wash: v3(0.92, 0.68, 0.30), lined: false, ink: 7, edge: 7, line: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.10, wash: v3(0.98, 0.88, 0.60), lined: false, ink: 7, edge: 7, line: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.79, 0.33), lined: false, ink: 7, edge: 7, line: 0.42 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(0.98, 0.82, 0.44), pitch: 5.0, ink: 7, edge: 7, line: 0.75, most: 0.50 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.87, 0.55), lined: false, ink: 7, edge: 7, line: 0.40 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.44, h: 0.21, pale: 0.96, bevel: 0.020, mixed: 0.16, motley: 0.9, rough: 0.05, wash: v3(0.84, 0.82, 0.79), pitch: 9.0, ink: 8, most: 0.40 })
+    let _ = k.stuff(Look { lay: .Plank, upright: true, w: 2.4, h: 0.16, bevel: 0.006, pale: 0.96, mixed: 0.12, motley: 0.4, wash: v3(0.24, 0.35, 0.66), pitch: 8.5, ink: 8, most: 0.55 })
+    let _ = k.tiling(.Flowered, 0.22, 0.22, WHITE, LAPIS, SKYBLUE, COBALT)
+    let _ = k.tiling(.Tiles, 0.24, 0.24, WHITE, SKYBLUE, DUSK, 0)
+    let _ = k.stuff(Look { lay: .Plank, upright: true, w: 2.6, h: 0.17, bevel: 0.006, pale: 1.0, mixed: 0.10, motley: 0.3, along: true, wash: v3(0.58, 0.73, 0.93), pitch: 15.0, ink: 8, line: 0.8, most: 0.17 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.0, wash: v3(0.50, 0.70, 0.60), pitch: 15.0, ink: 6, line: 0.8, most: 0.18, tinted: true })
+    let _ = k.stuff(Look { pale: 0.97, rough: 0.35, wash: v3(0.80, 0.79, 0.78), pitch: 7.5, ink: 8, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.12, wash: v3(1.0, 0.985, 0.95), lined: false, ink: 7, edge: 7, line: 0.5 })
+    let _ = k.stuff(Look { lay: .Stars, w: 0.60, h: 0.66, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.05, wash: v3(0.74, 0.18, 0.38), pair: YELLOW, net: BUTTER, spot: 0, pitch: 8.5, ink: 10, most: 0.30 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.0, wash: v3(0.42, 0.18, 0.38), pitch: 8.0, ink: 12, line: 0.9, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.74, 0.08, 0.28), pitch: 7.5, ink: 10, line: 0.85, most: 0.32 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.99, 0.79, 0.80), pitch: 8.0, ink: 10, line: 0.8, most: 0.28 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.66, 0.89, 0.77), pitch: 8.0, ink: 9, line: 0.8, most: 0.28 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.20, wash: v3(1.0, 0.77, 0.30), pitch: 7.5, ink: 7, edge: 7, line: 0.85, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.84, 0.12, 0.08), pitch: 7.5, ink: 10, line: 0.85, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.99, 0.95, 0.86), pitch: 8.0, ink: 7, line: 0.85, most: 0.28 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.62, 0.74, 0.40), lined: false, ink: 6, edge: 6, line: 0.46, ember: v3(0.46, 0.52, 0.20) })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.56, 0.68, 0.36), lined: false, ink: 6, edge: 6, line: 0.30, ember: v3(0.40, 0.46, 0.20) })
+    let _ = k.tiling(.Tiles, 0.36, 0.36, MAUVE, PLUM, PLUM, 0)
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.84, 0.12, 0.08), lined: false, ink: 10, edge: 0, line: 0.9 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.94, 0.71, 0.38), lined: false, ink: 7, edge: 7, line: 0.75 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.925, 0.79), lined: false, ink: 7, edge: 0, line: 0.85, thin: 0.4 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.97, 0.94), pitch: 16.0, ink: 8, line: 0.8, most: 0.13 })
+}
+fn wm_in(x: f32, y: f32, z: f32) -> V3 { v3(WM_CX + x, y, z) }
+fn wm_half(y: f32) -> f32 { let s = sat((y - 0.62) / 9.9); 1.62 + 1.03 * power(1.0 - s, 1.6) }
+
+pub fn windmill() -> Room {
+    let k = Kit.new(133)
+    k.east = stands("windmill")
+    k.wm_stuff()
+    k.cut_ground(-5.6, 5.6, -5.0, FLAGS, 0, [wm_vault_hole(0.0), wm_den_hole()], 43)
+    k.wm_vault()
+    k.wm_den()
+    k.wm_tower()
+    k.wm_cap()
+    k.wm_field()
+    k.wm_cart()
+    k.wm_gallery()
+    k.wm_stoop()
+    k.wm_lunch()
+    let fronts: Vec<Front> = wm_rooms()
+    fronts.push(wm_vault_front())
+    fronts.push(wm_den_front())
+    fronts.push(Front { x0: -14.0, y0: 0.0, x1: 14.0, y1: 17.0, eye: WM_EYE, mood: v3(0.62, 0.70, 0.92), half: 4.6 })
+    k.as_room(morning(), 5.6, 5.6, 17.0, 5.6, fronts)
+}
+
+pub fn windmill_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i {
+        0 => k.wm_sails(t)
+        1 => k.wm_head(t)
+        2 => k.wm_tray(t)
+        3 => k.wm_pass(t)
+        4 => k.wm_stone_works(t)
+        5 => k.wm_deck(t)
+        6 => k.wm_drum()
+        7 => k.wm_canopy(t)
+        8 => k.wm_lier(t)
+        _ => { if i >= 10 && i < 15 { k.wm_rider(i - 10, t, stage) } else if i >= 20 && i < 38 { k.wm_soul(i - 20, t, stage) } else if i >= 40 && i < 44 { k.wm_flock_of(i - 40, t) } else if i == 44 { k.wm_horse(t) } else if i == 45 { k.wm_den_ride(t) } else if i == 46 { k.wm_owls(t) } }
+    }
+}
+
+pub fn windmill_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(133)
+    let shots: Vec<Shot> = [Shot { who: 0, part: 1, t: f(q) / 24.0 } for q in 0..24]
+    let at = v3(WM_CX, WM_WIND + LEAN * WM_SAILS - WM_KEEL, WM_SAILS)
+    let track: Vec<Beat> = [Beat { cel: (i / 2).to_u32(), at } for i in 0..48]
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 135.0, airy: true })
+    s.part(1, wm_in(0.0, WM_WIND, WM_AXIS), 8, 2, DOTS)
+    s.part(2, wm_in(0.0, WM_KITCHEN + 0.5, WM_AXIS), 8, 2, DOTS)
+    s.part(3, wm_in(0.0, WM_MEAL, WM_AXIS), 8, 2, DOTS)
+    s.part(4, wm_in(0.0, WM_STONES, WM_AXIS), 8, 2, DOTS)
+    for p in wm_people() { let _ = s.who(p.0, p.1) }
+    s.part(5, v3(WM_CX, WM_DECK, WM_RIDE_Z - WM_DISK), 8, 2, DOTS)
+    s.part(6, v3(WM_CX, WM_DECK, WM_RIDE_Z + 0.7), 1, 24, DOTS)
+    s.part(7, v3(WM_CX, WM_HEM, WM_RIDE_Z + WM_DISK), 8, 2, DOTS)
+    s.part(8, v3(WM_CX, WM_LIER, WM_AXIS), 8, 2, DOTS)
+    for i in 0..5 { s.wm_mount(i) }
+    for j in 0..15 { s.wm_own(j) }
+    s.stay(WM_MOTHER, wm_in(-0.50, WM_KITCHEN, -1.66), 0.22, Doing { act: .Stand, hold: .Loaf, side: 1.0, dye: CRIMSON }, 8, 4)
+    for j in [17u64, 16, 15] { s.wm_own(j) }
+    let p = wm_cart_at().point(v3(0.34, 1.38, -0.10))
+    s.stay(WM_PIPER, p.add(v3(0.0, -0.44, 0.0)), 0.22, Doing { act: .Flute, high: 0.44, far: 1.0 }, 12, 4)
+    for i in 0..4 { s.part((40 + i).to_u32(), wm_goose_at(i).0, [10u64, 12, 14, 12][i], [6u64, 4, 3, 4][i], DOTS) }
+    s.part(44, wm_cart_at().point(v3(0.0, 0.0, 1.66)), 12, 5, DOTS)
+    s.part(45, v3(WM_REEL.x, WM_VAULT, WM_REEL.z), 12, 2, FINER)
+    s.part(46, wm_in(-0.30, WM_WIND - 0.70, WM_AXIS + 0.12), 16, 3, FINER)
+    s.stay(0, v3(-0.62, 0.0, 0.44), 0.55, Doing { act: .Dog, far: 1.0, gait: 0.0, high: 0.95, side: -1.0, dye: CHESTNUT }, 10, 5)
+    s.stay(0, wm_in(-0.78, WM_STONES + 0.002, 0.16), 0.35, Doing { act: .Cat, far: 1.0, gait: 0.0, high: 1.25, side: -1.0, dye: ORANGE }, 8, 6)
+    s
+}
+
+fn Stage.wm_own(mut s: Stage, j: u64) {
+    let how = wm_how(j)
+    s.part((20 + j).to_u32(), wm_place(j).1, how.0, how.1, if j < 15 { DOTS } else { FINER })
+}
+
+fn Stage.wm_mount(mut s: Stage, i: u64) {
+    let long: u64 = 192
+    let from = i * long / 5
+    let holds: Vec<u64> = []
+    for _ in 0..10 { holds.push(5) }
+    for _ in 0..8 { holds.push(12) }
+    for q in 0..9 { holds.push(if q == 8 { 6 } else { 5 }) }
+    let shots: Vec<Shot> = []
+    let list: Vec<Beat> = []
+    let b: u64 = 0
+    for h in holds {
+        let mid = (f(b) + f(h) * 0.5) / f(long)
+        shots.push(Shot { who: (10 + i).to_u32(), part: 1, t: mid, at: wm_ring_at(mid) })
+        for q in 0..h { if b + q < long { list.push(Beat { cel: (shots.len() - 1).to_u32(), at: wm_ring_at((f(b + q) + 0.5) / f(long)) }) } }
+        b += h
+    }
+    let track: Vec<Beat> = [list[(q + from) % list.len()] for q in 0..list.len()]
+    s.actors.push(Actor { shots, track, fixed: true, ppm: 170.0 })
+}

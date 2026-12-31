@@ -1,0 +1,113 @@
+namespace town
+
+const MS_PAINTED: u64 = 14
+const MS_GUEST: u64 = 15
+const MS_UPSIDE: u64 = 16
+const MS_GUEST_AT: V3 = V3 { x: 5.66, y: 0.45, z: -2.52 }
+const MS_GUEST_TURN: f32 = 0.80
+fn ms_thirst(t: f32) -> f32 { step(0.14, 0.32, t) * step(0.90, 0.74, t) }
+
+fn ms_guest_pose(t: f32) -> Pose {
+    let s = sin(t * TAU)
+    Pose { chest: v3(0.05, -0.03, -0.02), head: v3(0.30 + 0.06 * s, -0.12, 0.05), face: .Calm, ..stand(t, 1.0).arms(
+        reach(v3(0.045, 0.560, -0.150), v3(0.9, -0.2, -0.6), v3(-0.8, -0.2, -0.1), v3(0.0, 0.1, -1.0), 0),
+        reach(v3(-0.300, 0.770, 0.095), v3(0.7, -0.9, -0.1), v3(-0.62, 0.10, 0.72), v3(0.65, 0.0, 0.5), 1)) }
+}
+
+fn ms_cup_at(who: Who, t: f32) -> V3 {
+    let big = who.body.tall / TALL
+    let q = stand_up(who.body, ms_guest_pose(t))
+    let h = grip_at(q, 1)
+    ms_at(MS_GUEST_AT.x, MS_GUEST_AT.y, MS_GUEST_AT.z, MS_GUEST_TURN).then(scale(big, big, big)).point(h.add(v3(-0.030, 0.045, 0.030)))
+}
+
+fn Kit.ms_trim(mut k: Kit, from: (u64, u64), y: f32, z: f32) {
+    let tris: Vec<Tri> = []
+    for i in 0..k.tris.len() {
+        let t = k.tris[i]
+        if i < from.0 || min(t.a.y, min(t.b.y, t.c.y)) > y || max(t.a.z, max(t.b.z, t.c.z)) < z { tris.push(t) }
+    }
+    k.tris = tris
+    let marks: Vec<Mark> = []
+    for i in 0..k.marks.len() {
+        let m = k.marks[i]
+        if i < from.1 || m.count == 0 { marks.push(m); continue }
+        let p = k.dots[m.from.to_u64()]
+        let q = k.dots[(m.from + m.count - 1).to_u64()]
+        if min(p.y, q.y) > y || max(p.z, q.z) < z { marks.push(m) }
+    }
+    k.marks = marks
+}
+
+fn Kit.ms_guest(mut k: Kit, t: f32, stage: Stage) {
+    let c = ms_cup_at(stage.folk[MS_GUEST], t)
+    k.look = CHINA
+    k.dye = WHITE
+    let b = k.put(shift(c.x, c.y - 0.120, c.z))
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.036, 0.0), v2(0.034, 0.012), v2(0.052, 0.035), v2(0.064, 0.085), v2(0.068, 0.120), v2(0.062, 0.120), v2(0.0, 0.108)], 22)
+    k.dye = COBALT
+    k.turned(0.0, 0.0, 0.0, [v2(0.0655, 0.084), v2(0.0680, 0.086), v2(0.0690, 0.102), v2(0.0660, 0.103)], 22)
+    k.look = MS_FLAT
+    k.dye = CORAL
+    k.flat([v3(cos(f(i) / 18.0 * TAU) * 0.060, 0.1105, -sin(f(i) / 18.0 * TAU) * 0.060) for i in 0..18])
+    k.at = b
+}
+
+fn Kit.ms_painted_lady(mut k: Kit, t: f32, stage: Stage) {
+    let a = ms_thirst(t)
+    let s = sin(t * TAU)
+    let sip = step(0.34, 0.40, t) * step(0.72, 0.66, t)
+    let who = stage.folk[MS_PAINTED]
+    let big = who.body.tall / TALL
+    let foot = v3(MS_LADY.x + 0.02, 0.735, -MS_DEEP - 0.215)
+    let place = ms_at(foot.x, foot.y, foot.z, 0.12 + 0.16 * a)
+    let edge = (MS_LADY.y - MS_LADY_H + 0.030 - foot.y) / big
+    let cup = ms_cup_at(stage.folk[MS_GUEST], t)
+    let p = Pose {
+        hips: v3(0.0, 0.0, 0.06 * a), hip_turn: v3(0.0, 0.40 * a, -0.03 * a), chest: v3(0.03 * s * (1.0 - a), 0.42 * a - 0.03, -0.05 * a), head: v3(-0.16 * (1.0 - a) + 0.18 * a, mix(-0.02, -0.38, a), 0.08 - 0.04 * a),
+        face: if sip > 0.4 { .Glad } else { .Calm }, foot_l: v3(0.056, ANKLE, -0.012), foot_r: v3(-0.088, ANKLE, 0.046), out_: v2(0.30, 0.30), beat: t * TAU,
+        left: reach(v3(mix(0.036, 0.215, a), mix(0.655, edge + 0.030, a), mix(0.135, 0.285, a)), v3(0.9, -0.3, -0.2), v3(mix(-0.8, -0.35, a), -0.25, mix(0.35, 0.90, a)), v3(0.0, mix(0.3, -0.9, a), mix(-1.0, 0.3, a)), 0),
+        right: reach(v3(mix(-0.090, -0.205, a), mix(0.800, edge + 0.030, a), mix(0.170, 0.285, a)), v3(0.9, -0.4, -0.2), v3(mix(0.55, 0.35, a), mix(0.60, -0.25, a), mix(0.40, 0.90, a)), v3(mix(0.3, 0.0, a), mix(0.1, -0.9, a), mix(-0.9, 0.3, a)), if a < 0.5 { 1 } else { 0 }),
+    }
+    let had = (k.tris.len(), k.marks.len())
+    let q = k.person(who, p, place)
+    k.ms_trim(had, MS_LADY.y - MS_LADY_H + 0.004, -MS_DEEP - 0.03)
+    let w = place.then(scale(big, big, big))
+    let mouth = w.point(q.head.point(v3(0.0, -0.115, 0.190)))
+    let hand = w.point(grip_at(q, 1))
+    let from = hand.add(v3(0.0, 0.10, 0.02)).lerp(mouth, a)
+    let to = hand.add(v3(0.0, -0.20, 0.02)).lerp(cup.add(v3(0.0, -0.03, 0.0)), a).add(v3(0.0, 0.34 * sin(PI * power(a, 0.7)), 0.16 * sin(PI * a)))
+    let mid = from.lerp(to, 0.45).add(v3(0.0, 0.055 * a, 0.03 * a))
+    let line = curve([from, mid, to], 7)
+    k.look = MS_FLAT
+    k.dye = WHITE
+    k.tube(line, [0.0115], 7)
+    k.dye = CRIMSON
+    for i in 0..7 { let e = 0.06 + 0.135 * f(i); let g = e * f(line.len() - 1); let j = umin(g.to_u64(), line.len() - 2); let c = line[j].lerp(line[j + 1], g - f(j)); let d = line[j + 1].sub(line[j]).norm(); k.tube([c.go(d, -0.012), c.go(d, 0.012)], [0.0128], 7) }
+}
+
+fn Kit.ms_upside(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let c = cos(t * TAU)
+    let who = stage.folk[MS_UPSIDE]
+    let hip = HIPS * who.body.leg()
+    let p = Pose {
+        chest: v3(0.0, -0.04, 0.02 * s), head: v3(0.10 * s, -1.02 + 0.03 * c, 0.05 * s), face: .Laugh,
+        foot_l: v3(0.080 + 0.030 * s, hip + 0.045 + 0.02 * c, 0.345), foot_r: v3(-0.080 + 0.030 * s, hip + 0.045 - 0.02 * c, 0.345), tip: v2(1.15 + 0.2 * s, 1.15 - 0.2 * s), out_: v2(0.12, 0.12), knees: v3(0.0, 1.0, 0.3),
+        left: reach(v3(0.330, hip + 0.450 + 0.02 * s, -0.175), v3(0.9, 0.2, 0.3), v3(0.45, 0.40, -0.80), v3(0.0, 0.9, 0.3), 0), right: reach(v3(-0.330, hip + 0.450 - 0.02 * s, -0.175), v3(0.9, 0.2, 0.3), v3(-0.45, 0.40, -0.80), v3(0.0, 0.9, 0.3), 0), beat: t * TAU,
+    }
+    let big = who.body.tall / TALL
+    let place = shift(MS_SEAT.x, MS_SEAT.y + 0.290 + 0.085, MS_SEAT.z).then(turn_y(-0.62)).then(shift(0.0, 0.0, 0.310 - hip * big)).then(turn_x(PI * 0.5)).then(turn_y(PI))
+    let _ = k.ms_body(stage, MS_UPSIDE, p, place)
+}
+
+fn ms_gallery_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = MS_GROUND
+    let g = collared(gentleman(8, PETROL, CREAM, NAVY), 1, WHITE)
+    let man = s.dress((g.0, Wear { beard: .No, ..g.1 }))
+    s.stay(man, v3(3.84, y, -1.02), 0.90, Doing { act: .Folded }, 16, 4)
+    let lady_ = s.dress(haired(lady(6, MINT, CREAM), .Bun, RAVEN))
+    s.stay(lady_, v3(4.50, y, -0.84), -0.80, Doing { act: .Point }, 20, 3)
+    let tired = s.dress(haired(grandpa(4, SKYBLUE, UMBER), .Swept, SILVER))
+    s.stay(tired, v3(MS_SEAT.x + 0.235, y, MS_SEAT.z + 0.275), 0.62, Doing { act: .Doze, high: 0.290 }, 12, 4)
+}

@@ -1,0 +1,122 @@
+namespace town
+
+fn Kit.st_purse(mut k: Kit, stage: Stage, t: f32) {
+    let sorry = between_(t, 0.62, 0.98, 0.10)
+    let g = sin(t * TAU * 4.0)
+    let turn = sin(t * TAU)
+    let p = Pose {
+        hips: v3(0.012 * turn, -0.006, 0.0), hip_turn: v3(0.10 * turn, 0.0, 0.0), chest: v3(0.16 * turn * (1.0 - sorry), mix(0.12, -0.03, sorry), 0.04 * turn), head: v3(mix(0.20 * turn, -0.20, sorry), mix(0.20, -0.06, sorry), 0.10 * sorry), face: if sorry > 0.5 { .Laugh } else { .Down }, beat: t * TAU,
+        ..stand(t, 1.0).arms(
+            arm_so(mix(0.010, 0.255, sorry), mix(0.770 + 0.016 * g, 0.700, sorry), mix(0.155, 0.150, sorry), v3(mix(-0.9, 0.45, sorry), mix(0.3, 0.05, sorry), mix(0.1, 0.8, sorry)), v3(0.0, mix(0.0, 0.9, sorry), mix(-1.0, 0.2, sorry)), if sorry > 0.5 { 0 } else { 2 }),
+            arm_so(mix(-0.150, -0.255, sorry), mix(0.545 - 0.016 * g, 0.700, sorry), mix(0.105, 0.150, sorry), v3(mix(0.35, -0.45, sorry), mix(-0.9, 0.05, sorry), mix(0.1, 0.8, sorry)), v3(mix(0.8, 0.0, sorry), mix(0.0, 0.9, sorry), mix(-0.3, 0.2, sorry)), 0)) }
+    let _ = k.st_pose(stage, ST_PURSE, p, shift(-5.36, ST_FLOOR, -1.68).then(turn_y(-0.22)))
+}
+
+fn Kit.st_shine(mut k: Kit, stage: Stage, t: f32) {
+    let y = ST_FLOOR
+    k.somebody(stage, ST_SHINED, sitting(.Talk, 0.42, 0.0, 0), t, shift(-6.44, y, -0.84).then(turn_y(0.86)))
+    k.folk = false
+    let g = sin(t * TAU * 3.0)
+    let p = Pose { hip_turn: v3(0.0, 0.08, 0.0), chest: v3(0.10 * g, 0.16, 0.0), head: v3(0.12 + 0.08 * g, -0.04, 0.05), face: .Glad,
+        ..kneeling(t).arms(arm_so(0.075 + 0.050 * g, 0.440, 0.330, v3(-0.4, -0.35, 0.8), v3(-0.2, -0.9, 0.0), 1), arm_so(-0.055 + 0.055 * g, 0.450, 0.330, v3(0.4, -0.35, 0.8), v3(0.2, -0.9, 0.0), 1)) }
+    let q = k.st_pose(stage, ST_SHINER, p, shift(-5.86, y, -0.80).then(turn_y(-0.78)))
+    let h = q.1.point(q.0.hand[1].point(v3(0.0, 0.055, 0.02)))
+    k.look = ST_PAINT
+    k.dye = NUT
+    k.box(h.x - 0.050, h.y - 0.045, h.z - 0.03, h.x + 0.050, h.y - 0.012, h.z + 0.03)
+    k.dye = 0
+}
+
+fn Kit.st_shine_things(mut k: Kit) {
+    let y = ST_FLOOR
+    let b = k.put(shift(-6.44, y, -0.84).then(turn_y(0.86)))
+    k.look = ST_OAK
+    k.dye = CHERRY
+    k.box(-0.24, 0.0, -0.22, 0.24, 0.36, 0.13)
+    k.box(-0.25, 0.36, -0.23, 0.25, 0.392, 0.15)
+    k.box(-0.24, 0.39, -0.24, 0.24, 1.10, -0.19)
+    for s in [-1.0f32, 1.0] { k.box(s * 0.23 - 0.025, 0.39, -0.20, s * 0.23 + 0.025, 0.60, 0.12) }
+    k.look = ST_PAINT
+    k.dye = CRIMSON
+    k.box(-0.20, 0.392, -0.19, 0.20, 0.420, 0.13)
+    k.box(-0.20, 0.50, -0.195, 0.20, 1.02, -0.165)
+    k.look = ST_OAK
+    k.dye = NUT
+    k.box(-0.15, 0.0, 0.17, 0.15, 0.17, 0.38)
+    k.at = b
+    let c = k.put(shift(-5.42, y, -0.44).then(turn_y(-0.2)))
+    k.box(-0.15, 0.0, -0.10, 0.15, 0.16, 0.10)
+    k.look = ST_BRASS
+    k.dye = 0
+    k.tube(curve([v3(-0.13, 0.16, 0.0), v3(-0.10, 0.30, 0.0), v3(0.10, 0.30, 0.0), v3(0.13, 0.16, 0.0)], 4), [0.0145], 6)
+    k.look = ST_PAINT
+    for i in 0..3 { k.dye = [MIDNIGHT, RUST, CREAM][i]; k.turned(-0.09 + 0.09 * f(i), 0.16, 0.03, [v2(0.0, 0.0), v2(0.032, 0.0), v2(0.032, 0.045), v2(0.0, 0.050)], 12) }
+    k.at = c
+    k.dye = 0
+}
+
+fn Kit.st_dreamers(mut k: Kit, stage: Stage, t: f32) {
+    k.somebody(stage, ST_SNORER, sitting(.Doze, 0.29, 0.0, 0), t, shift(-1.80, ST_FLOOR, -0.86).then(turn_y(0.10)))
+    k.somebody(stage, ST_NAP, Doing { act: .Sleep, high: 0.32, on: .Bed, side: -1.0 }, t, shift(-0.38, ST_FLOOR, -0.88))
+    k.folk = false
+}
+
+fn Kit.st_keeper(mut k: Kit, stage: Stage, t: f32) {
+    let a = t * TAU
+    let p = Pose { chest: v3(-0.12, -0.04, 0.05), head: v3(0.10 * sin(a), -0.16, 0.05), face: .Glad, beat: a,
+        ..planted(t).arms(on_hip(), arm_so(-0.070 + 0.055 * cos(a * 2.0), 1.010 + 0.075 * sin(a * 2.0), 0.265, v3(0.15, 0.75, 0.6), v3(0.0, 0.5, 0.8), 2)) }
+    let q = k.st_pose(stage, ST_MINDER, p, shift(0.45, 2.92, -3.04).then(turn_y(-1.02)))
+    let h = q.1.point(q.0.hand[1].point(v3(0.0, 0.045, 0.02)))
+    k.look = FABRIC
+    k.dye = CREAM
+    k.sheet(6, 6, { u, v => h.add(v3(-0.045 + 0.02 * v, 0.06 - 0.17 * v, 0.075 - 0.15 * u + 0.012 * sin(v * 7.0 + u * 4.0))) })
+    k.dye = 0
+}
+
+fn Kit.st_leaver(mut k: Kit, stage: Stage, t: f32) {
+    let g = sin(t * TAU * 2.0)
+    let p = Pose { head: v3(-0.10, -0.08 + 0.02 * sin(t * TAU), 0.08), chest: v3(-0.10, -0.03, 0.07), face: .Laugh, beat: t * TAU,
+        right: reach(v3(-0.392 - 0.030 * g, 1.030 - 0.022 * abs(g), 0.070), v3(0.9, -0.7, 0.1), v3(-0.42 - 0.34 * g, 1.0, 0.05), v3(0.0, 0.0, 1.0), 2), ..stand(t, 1.0) }
+    let _ = k.st_pose(stage, ST_LEAVER, p, shift(1.42, ST_FLOOR - 0.60, -0.70).then(turn_y(-0.40)))
+}
+
+fn Kit.st_pigeons(mut k: Kit, t: f32) {
+    for q in [(-2.30f32, 0.0f32, 0.9f32), (-2.08, 0.35, -0.7), (-1.30, 0.6, 0.6), (0.62, 0.2, -0.9), (0.86, 0.75, 0.5)] {
+        let u = t + q.1
+        u = u - std.f32.floor(u)
+        k.sitting_dove(q.0, 5.08, -1.10, 0.90, q.2 + 0.35 * sin(u * TAU), 0.55 * max(sin(u * TAU * 2.0), 0.0) * step(0.5, 0.55, u))
+    }
+    k.dye = 0
+}
+
+fn Kit.st_crowd(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i {
+        60 => k.st_purse(stage, t)
+        61 => k.st_shine(stage, t)
+        62 => k.st_dreamers(stage, t)
+        63 => k.st_pigeons(t)
+        64 => k.st_second(t)
+        65 => k.st_keeper(stage, t)
+        66 => k.st_leaver(stage, t)
+        _ => {}
+    }
+}
+
+fn Stage.st_hall_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let y = ST_FLOOR
+    let seller = s.dress(haired(collared(maid(2, MUSTARD, WINE, CREAM), 5, WHITE), .Bun, AUBURN))
+    s.stay(seller, v3(-6.20, y, -2.52), 0.30, Doing { act: .Lean, far: 0.72, side: 1.0 }, 20, 3)
+    s.part(60, v3(-5.36, y, -1.68), 20, 3, FINER)
+    let next = s.dress(hatted(lady(6, CORAL, CREAM), .Flower, CORAL, CREAM))
+    s.stay(next, v3(-4.74, y, -1.50), -0.62, Doing { act: .Folded, side: -1.0 }, 16, 3)
+    s.part(61, v3(-6.10, y, -0.78), 12, 2, FINER)
+    let gran = s.dress(granny(2, PLUM, CORAL))
+    s.stay(gran, v3(-3.24, y, -0.86), 0.14, sitting(.Knit, 0.29, 0.0, CORAL), 16, 2)
+    s.part(62, v3(-1.40, y, -0.87), 12, 4, FINER)
+    let flora = s.dress(haired(hatted(maid(5, ROSE, CREAM, WHITE), .Straw, SAND, ROSE), .Bun, BLOND))
+    s.stay(flora, v3(-0.98, y, -2.30), 0.24, holding(.Sell, .Bloom, CRIMSON), 16, 3)
+    s.part(66, v3(1.42, y - 0.60, -0.70), 16, 2, FINER)
+    s.part(63, v3(-0.70, 5.08, -1.10), 16, 3, FINER)
+    s.part(64, v3(ST_MID, ST_SUN_Y, -3.20), 12, 12, FINER)
+    s.part(65, v3(0.45, 2.92, -3.04), 16, 2, FINER)
+}

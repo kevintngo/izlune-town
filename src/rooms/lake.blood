@@ -1,0 +1,86 @@
+namespace town
+
+const LK_GRASS: u32 = 108
+const LK_PATH: u32 = 109
+const LK_WHITE: u32 = 110
+const LK_ROOF: u32 = 111
+const LK_BARK: u32 = 112
+const LK_FAR_A: u32 = 113
+const LK_FAR_B: u32 = 114
+const LK_FAR_C: u32 = 115
+const LK_STONE: u32 = 116
+const LK_BLADE: u32 = 117
+const LK_PETAL: u32 = 118
+const LK_WOOD: u32 = 184
+const LK_LEAF: u32 = 119
+const LK_SOFT: u32 = 126
+const LK_WATER: u32 = 133
+const LK_SHADES: u64 = 12
+fn lk_green(i: u64) -> V3 { let all: [V3; 7] = [v3(0.91, 0.94, 0.75), v3(0.82, 0.90, 0.64), v3(0.71, 0.84, 0.57), v3(0.58, 0.76, 0.54), v3(0.46, 0.66, 0.52), v3(0.35, 0.56, 0.49), v3(0.26, 0.47, 0.44)]; all[i] }
+fn Kit.lk_glow(mut k: Kit, c: V3, line: f32, ink: u32) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: c, lined: false, ink, edge: ink, line }) }
+
+fn Kit.lk_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.10, wash: v3(0.72, 0.82, 0.58), lined: false, ink: 6, edge: 6, line: 0.7 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.08, wash: v3(0.95, 0.90, 0.82), lined: false, ink: 7, edge: 7, line: 0.6 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.92, 0.96, 0.98), pitch: 7.0, ink: 8, edge: 8, line: 0.8, most: 0.34 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.17, h: 0.13, pale: 0.98, bevel: 0.010, mixed: 0.16, motley: 0.5, wash: v3(0.95, 0.47, 0.37), pitch: 7.5, ink: 10, edge: 10, line: 0.8, most: 0.45 })
+    let _ = k.stuff(Look { pale: 0.86, rough: 0.40, along: true, wash: v3(0.66, 0.60, 0.49), pitch: 7.0, ink: 7, edge: 7, most: 0.72, least: 0.18 })
+    let _ = k.lk_glow(v3(0.84, 0.91, 0.78), 0.36, 21)
+    let _ = k.lk_glow(v3(0.77, 0.87, 0.73), 0.36, 21)
+    let _ = k.lk_glow(v3(0.90, 0.94, 0.82), 0.36, 21)
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.46, h: 0.24, pale: 0.96, bevel: 0.012, rough: 0.12, mixed: 0.12, motley: 0.35, wash: v3(0.90, 0.88, 0.83), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.56, 0.74, 0.50), lined: false, tinted: true, ink: 6, edge: 6, line: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.76, 0.78), lined: false, ink: 10, edge: 10, line: 0.5 })
+    for i in 0..7 { let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: lk_green(i), lined: false, ink: 6, edge: 6, line: 0.38, most: 0.40 }) }
+    for i in 0..7 { let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: lk_green(i), lined: false, ink: 6, edge: 6, line: 0.10, most: 0.30 }) }
+    for i in 0..LK_SHADES { let _ = k.lk_glow(lk_tone(f(i) / f(LK_SHADES - 1)), 0.10, 9) }
+    k.lk_low_stuff()
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.10, along: true, wash: v3(0.90, 0.70, 0.46), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.46 })
+    k.lk_den_stuff()
+    k.lk_boat_stuff()
+}
+
+fn lk_tone(t: f32) -> V3 {
+    let list: [V3; 5] = [v3(0.80, 0.90, 0.85), v3(0.72, 0.88, 0.85), v3(0.58, 0.80, 0.79), v3(0.44, 0.70, 0.71), v3(0.32, 0.59, 0.62)]
+    let u = sat(t) * 3.999
+    let i = u.to_u64()
+    list[i].lerp(list[i + 1], u - f(i))
+}
+const LK_EYE: f32 = 4.8
+fn lk_size(z: f32) -> f32 { 9.0 / (9.0 - z) }
+fn lk_at(x: f32, y: f32, z: f32) -> V3 { let t = lk_size(z); v3(x / t, LK_EYE + (y - LK_EYE) / t, z) }
+fn lk_sheet(p: V3) -> V2 { let t = lk_size(p.z); v2(p.x * t, LK_EYE + (p.y - LK_EYE) * t) }
+fn lk_afloat(x: f32, y: f32) -> V3 { let t = 1.0 - y / LK_EYE; v3(x / t, 0.0, 9.0 - 9.0 / t) }
+
+pub fn lake() -> Room {
+    let k = Kit.new(137)
+    k.east = stands("lake")
+    k.lk_stuff()
+    k.cut_ground(-7.0, 7.0, -5.0, FLAGS, 0, [lk_lake_hole(), lk_dining_hole(), lk_kitchen().line(), lk_nursery().line()], 47)
+    k.lk_low()
+    k.lk_den()
+    k.lk_high()
+    let dine = v3(4.04, -1.86, 9.0)
+    let fronts: Vec<Front> = [
+        Front { x0: 3.10, y0: -2.92, x1: 4.98, y1: -1.30, eye: dine, mood: v3(1.20, 0.86, 0.66) },
+        Front { x0: 2.795, y0: -3.66, x1: 3.40, y1: -2.40, eye: dine, mood: v3(1.20, 0.86, 0.66), half: 1.0 },
+        Front { x0: 5.02, y0: -2.92, x1: 6.80, y1: -1.30, eye: v3(5.91, -1.86, 9.0), mood: v3(1.20, 0.86, 0.66) },
+        Front { x0: 3.96, y0: -4.46, x1: 6.42, y1: -2.98, eye: v3(5.19, -3.40, 9.0), mood: v3(1.15, 0.86, 0.72) },
+        Front { x0: -6.80, y0: -4.62, x1: 2.855, y1: LK_TOP, eye: LK_POOL_EYE, mood: v3(1.30, 0.66, 0.62), half: 3.0 },
+        Front { x0: -14.0, y0: -0.01, x1: 14.0, y1: 14.0, eye: v3(0.0, LK_EYE, 9.0), mood: v3(0.62, 0.72, 0.90), half: 4.6 }
+    ]
+    k.as_room(morning(), 7.0, 7.0, 8.8, 5.6, fronts)
+}
+
+pub fn lake_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.lk_stuff()
+    k.lk_moving(i, t, stage)
+}
+
+pub fn lake_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(137)
+    s.lk_low_folk()
+    s.lk_water_folk()
+    s.lk_bank_folk()
+    s
+}

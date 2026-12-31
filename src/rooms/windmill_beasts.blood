@@ -1,0 +1,318 @@
+namespace town
+
+fn Kit.wm_eyes(mut k: Kit, h: V3, x: f32, wide: f32) {
+    for m in [-1.0f32, 1.0] {
+        k.touch([h.add(v3(x * m, 0.016, 0.0)), h.add(v3(x * m, -0.014, 0.002))], wide, 25, 1, 1.0)
+        k.touch([h.add(v3((x + 0.004) * m, 0.012, 0.006)), h.add(v3((x + 0.005) * m, 0.006, 0.006))], wide * 0.40, 1, 1, 1.0)
+    }
+}
+
+fn Kit.wm_saddle_cloth(mut k: Kit, y: f32, r: f32, z0: f32, z1: f32, down: f32, look: u32, hem: u32) {
+    k.dye = 0
+    k.look = look
+    k.sheet(20, 6, { u, v => let a = (0.5 - u) * 2.0 * down; let q = r + 0.010; v3(sin(a) * q, y + cos(a) * q, mix(z0, z1, v)) })
+    k.look = hem
+    for m in [-1.0f32, 1.0] { k.tube([v3(sin(down) * (r + 0.014) * m, y + cos(down) * (r + 0.014), mix(z0, z1, f(i) / 6.0)) for i in 0..7], [0.017], 7) }
+    for z in [z0, z1] { k.tube([v3(sin(mix(-down, down, f(i) / 20.0)) * (r + 0.012), y + cos(mix(-down, down, f(i) / 20.0)) * (r + 0.012), z) for i in 0..21], [0.013], 7) }
+}
+
+fn Kit.wm_seat(mut k: Kit, look: u32) {
+    k.dye = 0
+    k.look = look
+    k.sheet(12, 8, { u, v => let a = (0.5 - u) * 2.2; let z = mix(-0.36, -0.06, v); let up = 0.012 + 0.075 * power(max(0.45 - v, 0.0) * 2.2, 2.0) + 0.030 * power(max(v - 0.75, 0.0) * 4.0, 2.0); v3(sin(a) * 0.125, up - 0.075 * (1.0 - cos(a)), z) })
+    k.look = WM_GILD
+    k.tube([v3(sin((0.5 - f(i) / 12.0) * 2.2) * 0.128, 0.090 - 0.075 * (1.0 - cos((0.5 - f(i) / 12.0) * 2.2)), -0.362) for i in 0..13], [0.016], 7)
+}
+
+fn Kit.wm_hare(mut k: Kit) {
+    let coat = FABRIC
+    k.look = coat
+    k.dye = CREAM
+    k.soft_limb([v3(0.0, -0.13, -0.44), v3(0.0, -0.125, -0.28), v3(0.0, -0.145, 0.0), v3(0.0, -0.13, 0.22), v3(0.0, -0.07, 0.36)], [0.06, 0.155, 0.165, 0.140, 0.138, 0.130, 0.10], 5, 20)
+    for m in [-1.0f32, 1.0] {
+        k.ball(v3(0.095 * m, -0.165, -0.32), v3(0.085, 0.145, 0.150), 14)
+        k.soft_limb([v3(0.115 * m, -0.24, -0.34), v3(0.120 * m, -0.34, -0.50), v3(0.115 * m, -0.33, -0.70)], [0.062, 0.042, 0.036, 0.040], 4, 10)
+        k.soft_limb([v3(0.080 * m, -0.17, 0.24), v3(0.095 * m, -0.27, 0.42 + 0.05 * m), v3(0.090 * m, -0.23, 0.62 + 0.05 * m)], [0.068, 0.042, 0.034, 0.040], 4, 10)
+    }
+    k.look = WOOL
+    k.dye = WHITE
+    k.ball(v3(0.0, -0.06, -0.50), v3(0.085, 0.085, 0.080), 12)
+    k.look = coat
+    k.dye = CREAM
+    let h = v3(0.0, 0.11, 0.47)
+    k.soft_limb([v3(0.0, -0.06, 0.32), v3(0.0, 0.04, 0.42), h], [0.125, 0.105, 0.10], 4, 14)
+    k.ball(h, v3(0.118, 0.115, 0.135), 18)
+    k.ball(h.add(v3(0.0, -0.035, 0.100)), v3(0.072, 0.058, 0.070), 14)
+    for m in [-1.0f32, 1.0] {
+        let root = h.add(v3(0.045 * m, 0.090, -0.040))
+        let tip = h.add(v3(0.100 * m, 0.40, -0.26))
+        k.look = coat
+        k.dye = CREAM
+        k.soft_limb([root, root.lerp(tip, 0.5).add(v3(0.018 * m, 0.035, 0.0)), tip], [0.032, 0.050, 0.052, 0.040, 0.010], 4, 10)
+        k.look = PETAL
+        k.dye = PINK
+        k.soft_limb([root.lerp(tip, 0.22).add(v3(0.002, 0.010, 0.036)), root.lerp(tip, 0.55).add(v3(0.016 * m, 0.040, 0.038)), root.lerp(tip, 0.88).add(v3(0.0, 0.012, 0.018))], [0.010, 0.024, 0.022, 0.006], 4, 8)
+    }
+    k.wm_eyes(h.add(v3(0.0, 0.022, 0.092)), 0.082, 8.5)
+    k.look = PAINTED
+    k.dye = ROSE
+    k.ball(h.add(v3(0.0, -0.012, 0.168)), v3(0.020, 0.014, 0.014), 8)
+    for m in [-1.0f32, 1.0] { k.touch([h.add(v3(0.0, -0.028, 0.168)), h.add(v3(0.016 * m, -0.044, 0.162)), h.add(v3(0.034 * m, -0.038, 0.150))], 1.5, 25, 2, 0.95) }
+    k.wm_saddle_cloth(-0.145, 0.160, -0.27, 0.10, 1.65, WM_MINTY, WM_GILD)
+    k.wm_seat(WM_RASP)
+    k.look = WM_RASP
+    k.dye = 0
+    k.tube([v3(sin(f(i) / 16.0 * TAU) * 0.125, 0.0 + cos(f(i) / 16.0 * TAU) * 0.105, 0.385 - 0.06 * cos(f(i) / 16.0 * TAU)) for i in 0..17], [0.022], 7)
+    for m in [-1.0f32, 1.0] { k.leaf(v3(0.0, -0.10, 0.47), v3(m, 0.35, 0.2).norm(), v3(0.0, 0.2, 1.0), 0.17, 0.10) }
+    k.dye = 0
+}
+
+fn Kit.wm_fish(mut k: Kit) {
+    k.dye = 0
+    for part in 0..2 {
+        k.look = FABRIC
+        k.dye = if part == 0 { VERDIGRIS } else { CREAM }
+        let a0: f32 = if part == 0 { -0.62 } else { PI + 0.62 }
+        let a1: f32 = if part == 0 { PI + 0.62 } else { TAU - 0.62 }
+        k.sheet(if part == 0 { 18 } else { 9 }, 22, { u, v =>
+            let a = mix(a0, a1, u)
+            let g = wm_carp(v)
+            v3(cos(a) * g.0 * 0.74, -0.165 + g.2 + sin(a) * g.0, mix(0.62, -0.46, v))
+        })
+    }
+    for m in [-1.0f32, 1.0] {
+        for r in 0..3 { for i in 0..6 {
+            let v = 0.40 + 0.085 * f(i) + 0.04 * f(r % 2)
+            let a: f32 = 0.10 + 0.42 * f(r)
+            let g = wm_carp(v)
+            let p = v3(cos(a) * (g.0 * 0.74 + 0.006) * m, -0.165 + g.2 + sin(a) * (g.0 + 0.006), mix(0.62, -0.46, v))
+            k.touch([p.add(v3(0.0, 0.030, 0.012)), p.add(v3(0.004 * m, 0.0, -0.022)), p.add(v3(0.0, -0.030, 0.012))], 2.0, 3, 2, 0.95)
+        } }
+        let c = wm_carp(0.22)
+        k.touch([v3(c.0 * 0.60 * m, 0.02, 0.40), v3(c.0 * 0.76 * m, -0.12, 0.37), v3(c.0 * 0.66 * m, -0.26, 0.41)], 2.2, 9, 2, 0.9)
+        k.touch([v3(0.0, -0.215, 0.622), v3(0.050 * m, -0.200, 0.600), v3(0.088 * m, -0.165, 0.555)], 2.4, 25, 2, 0.95)
+        k.look = PAINTED
+        k.dye = WHITE
+        k.ball(v3(0.108 * m, -0.060, 0.480), v3(0.030, 0.048, 0.046), 12)
+        k.touch([v3(0.139 * m, -0.045, 0.487), v3(0.139 * m, -0.066, 0.487)], 7.5, 25, 1, 1.0)
+        k.touch([v3(0.142 * m, -0.044, 0.492), v3(0.142 * m, -0.050, 0.492)], 2.6, 1, 1, 1.0)
+        k.wm_fin([v3(0.140 * m, -0.24, 0.30), v3(0.30 * m, -0.33, 0.22), v3(0.34 * m, -0.42, 0.06), v3(0.24 * m, -0.38, 0.06), v3(0.150 * m, -0.29, 0.16)], v3(0.4 * m, 0.8, 0.3), CORAL)
+    }
+    for m in [-1.0f32, 1.0] { k.wm_fin([v3(0.0, -0.14, -0.40), v3(0.03 * m, 0.08, -0.58), v3(0.07 * m, 0.26, -0.80), v3(0.05 * m, 0.06, -0.78), v3(0.02 * m, -0.12, -0.60)], v3(m, 0.0, 0.0), CORAL); k.wm_fin([v3(0.0, -0.16, -0.40), v3(0.02 * m, -0.18, -0.60), v3(0.05 * m, -0.34, -0.78), v3(0.07 * m, -0.50, -0.76), v3(0.03 * m, -0.34, -0.54)], v3(m, 0.0, 0.0), CORAL) }
+    for m in [-1.0f32, 1.0] { k.wm_fin([v3(0.006 * m, 0.03, 0.20), v3(0.02 * m, 0.17, 0.16), v3(0.02 * m, 0.14, 0.06), v3(0.006 * m, 0.02, 0.05)], v3(m, 0.1, 0.0), CORAL) }
+    k.wm_saddle_cloth(-0.150, 0.158, -0.30, 0.02, 1.25, WM_POWDER, WM_GILD)
+    k.wm_seat(WM_RASP)
+}
+
+fn wm_carp(v: f32) -> (f32, f32, f32) {
+    let r = through([v2(0.0, 0.035), v2(0.06, 0.105), v2(0.18, 0.165), v2(0.36, 0.200), v2(0.58, 0.180), v2(0.80, 0.100), v2(1.0, 0.052)], v)
+    (r, 0.0, 0.03 * v)
+}
+
+fn Kit.wm_fin(mut k: Kit, ring: [V3], up: V3, dye: u32) {
+    k.look = PETAL
+    k.dye = dye
+    let n = ring.len()
+    let mid = v3(0.0, 0.0, 0.0)
+    for p in ring { mid = mid.add(p.mul(1.0 / f(n))) }
+    let _ = k.fresh()
+    let nn = up.norm()
+    let o = v2(0.0, 0.0)
+    for i in 0..n { k.tri(mid, ring[i], ring[(i + 1) % n], nn, nn, nn, o, o, o) }
+    for i in 1..n - 1 { k.touch([ring[0].lerp(ring[i], 0.25).go(nn, 0.006), ring[0].lerp(ring[i], 0.92).go(nn, 0.006)], 1.4, 10, 0, 0.8) }
+    k.dye = 0
+}
+
+fn Kit.wm_swan(mut k: Kit) {
+    k.look = FABRIC
+    k.dye = WHITE
+    k.soft_limb([v3(0.0, -0.10, -0.50), v3(0.0, -0.155, -0.30), v3(0.0, -0.175, 0.0), v3(0.0, -0.13, 0.26)], [0.045, 0.13, 0.175, 0.190, 0.190, 0.165, 0.12], 5, 20)
+    let h = v3(0.0, 0.44, 0.50)
+    k.soft_limb([v3(0.0, -0.13, 0.22), v3(0.0, -0.05, 0.40), v3(0.0, 0.12, 0.44), v3(0.0, 0.28, 0.35), v3(0.0, 0.42, 0.38), h.add(v3(0.0, 0.0, -0.02))], [0.125, 0.105, 0.075, 0.060, 0.056, 0.060], 5, 14)
+    k.ball(h, v3(0.070, 0.066, 0.086), 16)
+    k.look = PAINTED
+    k.dye = ORANGE
+    k.soft_limb([h.add(v3(0.0, -0.008, 0.065)), h.add(v3(0.0, -0.022, 0.135)), h.add(v3(0.0, -0.036, 0.185))], [0.034, 0.028, 0.014], 3, 10)
+    k.dye = GRAPHITE
+    k.ball(h.add(v3(0.0, 0.020, 0.072)), v3(0.020, 0.020, 0.020), 9)
+    k.wm_eyes(h.add(v3(0.0, 0.012, 0.045)), 0.060, 6.0)
+    for m in [-1.0f32, 1.0] {
+        for r in 0..3 {
+            let n: u64 = [4u64, 5, 5][r]
+            for i in 0..n {
+                let g = f(i) / f(n - 1)
+                k.look = FABRIC
+                k.dye = if r == 1 { BLUSH } else { WHITE }
+                let root = v3((0.165 + 0.015 * f(2 - r)) * m, mix(-0.10, -0.05, g) + 0.05 * f(r), mix(0.14, -0.22, g) - 0.03 * f(r))
+                let d = v3(0.30 * m, mix(-0.10, 0.62, g) + 0.10 * f(r), -1.0).norm()
+                k.leaf(root, d, v3(m, 0.35, 0.10).norm(), [0.26f32, 0.32, 0.36][r] * mix(0.9, 1.1, g), 0.105)
+            }
+        }
+    }
+    k.look = FABRIC
+    for i in 0..5 { let g = (f(i) - 2.0) * 0.5; k.dye = WHITE; k.leaf(v3(0.03 * g, -0.09, -0.46), v3(g * 0.45, 0.50, -1.0).norm(), v3(0.0, 0.8, 0.5).norm(), 0.24, 0.085) }
+    for i in 0..8 {
+        let a = f(i) / 8.0 * TAU
+        let c = v3(sin(a) * 0.118, 0.005 + cos(a) * 0.095, 0.405 - cos(a) * 0.055)
+        k.look = PETAL
+        k.bloom(c, v3(sin(a), cos(a) * 0.8, 0.45).norm(), 0.052, if i % 2 == 0 { ROSE } else { BLUSH }, AMBER, 6)
+        k.look = LEAF
+        k.dye = SAGE
+        k.leaf(c, v3(cos(a), -sin(a), 0.4).norm(), v3(sin(a), cos(a), 0.4).norm(), 0.075, 0.032)
+    }
+    k.wm_saddle_cloth(-0.150, 0.162, -0.30, 0.06, 0.80, WM_RASP, WM_GILD)
+    k.wm_seat(WM_RASP)
+}
+
+fn Kit.wm_snail(mut k: Kit) {
+    k.look = FABRIC
+    k.dye = MINT
+    k.sheet(16, 24, { u, v =>
+        let a = u * TAU
+        let w = through([v2(0.0, 0.010), v2(0.10, 0.070), v2(0.35, 0.125), v2(0.70, 0.130), v2(0.92, 0.100), v2(1.0, 0.020)], v)
+        v3(cos(a) * w, -0.315 + sin(a) * w * 0.48, mix(-0.74, 0.52, v))
+    })
+    let h = v3(0.0, 0.075, 0.56)
+    k.soft_limb([v3(0.0, -0.31, 0.24), v3(0.0, -0.22, 0.42), v3(0.0, -0.06, 0.52), h], [0.12, 0.108, 0.098, 0.105], 5, 16)
+    k.ball(h, v3(0.112, 0.105, 0.112), 18)
+    for m in [-1.0f32, 1.0] {
+        k.look = FABRIC
+        k.dye = MINT
+        let top = h.add(v3(0.080 * m, 0.225, 0.030))
+        k.soft_limb([h.add(v3(0.045 * m, 0.07, 0.02)), h.add(v3(0.070 * m, 0.15, 0.03)), top], [0.024, 0.018, 0.020], 4, 9)
+        k.ball(top, v3(0.036, 0.036, 0.036), 12)
+        k.touch([top.add(v3(0.006 * m, 0.010, 0.034)), top.add(v3(0.006 * m, -0.008, 0.035))], 6.4, 25, 1, 1.0)
+        k.touch([top.add(v3(0.030 * m, 0.010, 0.022)), top.add(v3(0.030 * m, -0.008, 0.022))], 5.0, 25, 1, 1.0)
+        k.touch([top.add(v3(0.010 * m, 0.010, 0.039)), top.add(v3(0.010 * m, 0.006, 0.039))], 2.4, 1, 1, 1.0)
+        k.touch([h.add(v3(0.0, -0.034, 0.113)), h.add(v3(0.030 * m, -0.028, 0.109)), h.add(v3(0.056 * m, -0.006, 0.098))], 2.0, 25, 2, 0.95)
+        k.touch([h.add(v3(0.074 * m, 0.0, 0.086)), h.add(v3(0.080 * m, -0.004, 0.080))], 8.5, 23, 1, 0.42)
+        k.look = PETAL
+        k.dye = BLUSH
+    }
+    let c = v3(0.0, -0.075, -0.33)
+    for m in [-1.0f32, 1.0] {
+        let turns: f32 = 2.4
+        let n: u64 = 60
+        for part in 0..5 {
+            k.look = if part % 2 == 0 { WM_POWDER } else { WM_RASP }
+            k.dye = 0
+            let line: Vec<V3> = []
+            let fat: Vec<f32> = []
+            let i0 = part * n / 5
+            for i in i0..(part + 1) * n / 5 + 1 {
+                let g = f(i) / f(n)
+                let a = -0.7 - g * turns * TAU
+                let r = 0.250 * power(1.0 - g, 1.15)
+                line.push(c.add(v3((0.030 + 0.105 * g) * m, sin(a) * r, cos(a) * r)))
+                fat.push(0.118 * power(1.0 - g, 0.95) + 0.016)
+            }
+            k.tube(line, fat, 12)
+        }
+        k.look = WM_GILD
+        k.ball(c.add(v3(0.142 * m, 0.0, 0.0)), v3(0.026, 0.034, 0.034), 10)
+        k.touch([c.add(v3((0.150 + 0.02 * f(i) / 24.0) * m, sin(-0.7 - f(i) / 24.0 * TAU) * 0.150 * (1.0 - f(i) / 60.0), cos(-0.7 - f(i) / 24.0 * TAU) * 0.150 * (1.0 - f(i) / 60.0))) for i in 0..25], 2.4, 3, 2, 0.9)
+    }
+    k.look = WM_RASP
+    k.dye = 0
+    k.sheet(14, 8, { u, v => let a = (0.5 - u) * 2.9; let z = mix(-0.32, 0.04, v); v3(sin(a) * 0.140, -0.150 + cos(a) * 0.150 + 0.05 * power(max(0.4 - v, 0.0) * 2.5, 2.0), z) })
+    k.look = WM_GILD
+    for z in [-0.32f32, 0.04] { k.tube([v3(sin((0.5 - f(i) / 14.0) * 2.9) * 0.143, -0.150 + cos((0.5 - f(i) / 14.0) * 2.9) * 0.153 + if z < 0.0 { 0.05 } else { 0.0 }, z) for i in 0..15], [0.015], 7) }
+    k.look = WM_CREAM
+    k.block(0.0, -0.31, -0.13, 0.20, 0.17, 0.30)
+}
+
+fn Kit.wm_bear(mut k: Kit) {
+    k.look = FABRIC
+    k.dye = OCHRE
+    k.soft_limb([v3(0.0, -0.12, -0.42), v3(0.0, -0.125, -0.26), v3(0.0, -0.165, 0.0), v3(0.0, -0.135, 0.24), v3(0.0, -0.09, 0.34)], [0.08, 0.180, 0.185, 0.175, 0.178, 0.165, 0.12], 5, 20)
+    for i in 0..4 {
+        let m: f32 = if i < 2 { 1.0 } else { -1.0 }
+        let front = i % 2 == 0
+        let step_: f32 = if i == 0 || i == 3 { 0.11 } else { -0.07 }
+        let hip = v3(0.095 * m, -0.20, if front { 0.22 } else { -0.27 })
+        let foot = v3(0.105 * m, -0.475, hip.z + step_)
+        k.soft_limb([hip, hip.lerp(foot, 0.55).add(v3(0.0, 0.0, 0.02)), foot], [0.100, 0.085, 0.072, 0.070], 4, 12)
+        k.ball(foot.add(v3(0.0, -0.006, 0.034)), v3(0.074, 0.048, 0.092), 12)
+        for q in 0..3 { let x = (f(q) - 1.0) * 0.030; k.touch([foot.add(v3(x, 0.006, 0.122)), foot.add(v3(x, -0.020, 0.124))], 2.0, 25, 1, 0.9) }
+    }
+    k.ball(v3(0.0, -0.120, -0.395), v3(0.135, 0.135, 0.085), 16)
+    k.ball(v3(0.0, -0.050, -0.490), v3(0.055, 0.055, 0.050), 12)
+    let h = v3(0.0, 0.10, 0.45)
+    k.soft_limb([v3(0.0, -0.10, 0.28), h.add(v3(0.0, -0.02, -0.04))], [0.150, 0.13], 3, 14)
+    k.ball(h, v3(0.158, 0.146, 0.148), 20)
+    for m in [-1.0f32, 1.0] {
+        k.look = FABRIC
+        k.dye = OCHRE
+        k.ball(h.add(v3(0.112 * m, 0.118, -0.020)), v3(0.056, 0.056, 0.034), 12)
+        k.dye = SAND
+        k.ball(h.add(v3(0.112 * m, 0.116, 0.004)), v3(0.034, 0.034, 0.022), 10)
+    }
+    k.dye = SAND
+    k.ball(h.add(v3(0.0, -0.045, 0.118)), v3(0.082, 0.062, 0.064), 14)
+    k.look = PAINTED
+    k.dye = GRAPHITE
+    k.ball(h.add(v3(0.0, -0.018, 0.178)), v3(0.030, 0.021, 0.018), 10)
+    for m in [-1.0f32, 1.0] { k.touch([h.add(v3(0.0, -0.040, 0.182)), h.add(v3(0.002 * m, -0.062, 0.180)), h.add(v3(0.026 * m, -0.074, 0.170)), h.add(v3(0.046 * m, -0.062, 0.158))], 2.0, 25, 2, 0.95) }
+    k.wm_eyes(h.add(v3(0.0, 0.036, 0.136)), 0.062, 8.0)
+    let n: u64 = 28
+    k.look = WM_MINTY
+    k.dye = 0
+    k.sheet(n * 2, 2, { u, v => let a = u * TAU; let r = mix(0.135, 0.205, v); let w = 0.022 * (if (u * f(n) * 2.0 + 0.5).to_u64() % 2 == 0 { 1.0 } else { -1.0 }) * v; v3(sin(a) * r, 0.005 + cos(a) * r * 0.92, 0.345 - 0.05 * cos(a) + w) })
+    k.look = WM_GILD
+    k.ball(v3(0.0, -0.205, 0.420), v3(0.030, 0.032, 0.030), 10)
+    k.wm_saddle_cloth(-0.165, 0.188, -0.30, 0.10, 1.45, WM_RASP, WM_GILD)
+    k.look = WM_GILD
+    for m in [-1.0f32, 1.0] { for i in 0..3 { let a: f32 = 0.95; k.ball(v3(sin(a) * 0.202 * m, -0.165 + cos(a) * 0.202, -0.22 + 0.12 * f(i)), v3(0.018, 0.018, 0.018), 7) } }
+    k.wm_seat(WM_MINTY)
+}
+
+fn wm_follow(t: f32) -> f32 {
+    let p = t - std.f32.floor(t)
+    if p < 0.78 { mix(-0.70, 0.70, step(0.0, 0.78, p)) } else { mix(0.70, -0.70, step(0.78, 1.0, p)) }
+}
+
+fn Kit.wm_owl(mut k: Kit, s: f32, yaw: f32, blink: bool, fluff: bool) {
+    let base = k.put(scale(s, s, s).then(turn_y(yaw * 0.16)))
+    let coat: u32 = if fluff { SAND } else { OCHRE }
+    let wide: f32 = if fluff { 1.18 } else { 1.0 }
+    k.look = WM_LATH
+    k.dye = coat
+    k.ball(v3(0.0, 0.330, 0.0), v3(0.205 * wide, 0.330, 0.190 * wide), 16)
+    k.dye = if fluff { WHITE } else { CREAM }
+    k.ball(v3(0.0, 0.315, 0.060), v3(0.150 * wide, 0.285, 0.158 * wide), 14)
+    k.dye = if fluff { SAND } else { RUST }
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.178 * wide * m, 0.320, 0.010), v3(0.056, if fluff { 0.180 } else { 0.300 }, 0.135), 12) }
+    if !fluff { for i in 0..7 { let x = [-0.06f32, 0.06, 0.0, -0.08, 0.08, -0.035, 0.035][i]; let y = [0.42f32, 0.42, 0.36, 0.30, 0.30, 0.22, 0.22][i]; k.touch([v3(x, y, 0.222), v3(x, y - 0.018, 0.224)], 5.0 * s, 7, 1, 0.9) } }
+    k.dye = AMBER
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.075 * m, 0.016, 0.120), v3(0.055, 0.026, 0.060), 8) }
+    let h = k.put(shift(0.0, 0.765, 0.020).then(turn_y(yaw)))
+    k.dye = coat
+    k.ball(v3(0.0, 0.0, 0.0), v3(0.212 * wide, 0.195, 0.185), 16)
+    k.dye = WHITE
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.078 * m, 0.022, 0.098), v3(0.112, 0.122, 0.104), 14) }
+    k.ball(v3(0.0, -0.070, 0.108), v3(0.090, 0.086, 0.086), 12)
+    let half = max(0.028, 0.0095 / s)
+    let out = 0.203 + max(0.010, 0.0042 / s)
+    for m in [-1.0f32, 1.0] {
+        if blink { k.touch([v3(0.030 * m, 0.024, out - 0.008), v3(0.078 * m, 0.004, out), v3(0.126 * m, 0.024, out - 0.018)], 8.0 * s, 0, 2, 1.0) } else {
+            k.touch([v3(0.076 * m, 0.020 + half, out - 0.002), v3(0.077 * m, 0.020 - half, out)], max(22.0 * s, 6.6), 0, 1, 1.0)
+            if s > 0.4 { k.touch([v3(0.064 * m, 0.048, out + 0.012), v3(0.066 * m, 0.024, out + 0.013)], 8.0 * s, 1, 1, 1.0) }
+        }
+    }
+    k.dye = ROSE
+    k.tube([v3(0.0, -0.020, 0.196), v3(0.0, -0.062, 0.218), v3(0.0, -0.096, 0.204)], [0.018, 0.022, 0.004], 7)
+    k.at = h
+    k.at = base
+    k.dye = 0
+}
+
+fn Kit.wm_owls(mut k: Kit, t: f32) {
+    let y = WM_WIND - WM_PEGS + 0.35
+    for q in [(-0.74f32, 0.50f32, 0.00f32, false), (-0.42, 0.29, 0.03, true), (-0.20, 0.25, 0.06, true), (0.44, 0.28, 0.02, true)] {
+        let p = t - 0.18 - q.2
+        let g = p - std.f32.floor(p)
+        let b = k.put(shift(WM_CX + q.0, y + if q.3 { 0.012 * (0.5 - 0.5 * cos(p * TAU * 2.0)) } else { 0.0 }, WM_AXIS + 0.02))
+        k.wm_owl(q.1, wm_follow(p), g > 0.84 && g < 0.95, q.3)
+        k.at = b
+    }
+}

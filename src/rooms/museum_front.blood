@@ -1,0 +1,195 @@
+namespace town
+
+fn Kit.ms_column(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, r: f32) {
+    let h = y1 - y0
+    k.look = MS_TRIM
+    k.dye = 0
+    k.block(x, y0, z, r * 3.0, 0.10, r * 3.0)
+    let head: f32 = 0.42
+    let line = [v2(0.0, 0.0), v2(r * 1.42, 0.0), v2(r * 1.48, 0.035), v2(r * 1.42, 0.075), v2(r * 1.16, 0.090), v2(r * 1.16, 0.115), v2(r * 1.30, 0.140), v2(r * 1.10, 0.170), v2(r, 0.215), v2(r * 0.99, h * 0.33), v2(r * 0.93, h * 0.66), v2(r * 0.83, h - 0.10 - head), v2(0.0, h - 0.10 - head)]
+    k.turned(x, y0 + 0.10, z, line, 24)
+    for a in [-1.12f32, -0.66, -0.22, 0.22, 0.66, 1.12] {
+        let path: Vec<V3> = []
+        for i in 0..13 {
+            let t = f(i) / 12.0
+            let y = mix(y0 + 0.40, y1 - head - 0.09, t)
+            let q = (y - y0) / h
+            let w = r * (if q < 0.33 { 1.0 } else { mix(0.995, 0.83, (q - 0.33) / 0.62) }) + 0.004
+            path.push(v3(x + sin(a) * w, y, z + cos(a) * w))
+        }
+        k.touch(path, 1.5, 7, 2, 0.62)
+    }
+    let top = y1 - head
+    k.turned(x, top, z, [v2(r * 0.84, 0.0), v2(r * 1.04, 0.012), v2(r * 1.04, 0.036), v2(r * 0.84, 0.048)], 20)
+    k.turned(x, top + 0.048, z, [v2(r * 0.80, 0.0), v2(r * 0.86, 0.12), v2(r * 1.14, 0.245), v2(r * 1.46, 0.290), v2(0.0, 0.290)], 20)
+    for a in [-1.25f32, -0.62, 0.0, 0.62, 1.25] {
+        let d = v3(sin(a), 0.0, cos(a))
+        k.tube([v3(x + d.x * r * 0.88, top + 0.055, z + d.z * r * 0.88), v3(x + d.x * r * 1.04, top + 0.135, z + d.z * r * 1.04), v3(x + d.x * r * 1.30, top + 0.175, z + d.z * r * 1.30), v3(x + d.x * r * 1.40, top + 0.150, z + d.z * r * 1.40)], [0.040, 0.038, 0.026, 0.014], 7)
+    }
+    for a in [-0.80f32, 0.80] {
+        let d = v3(sin(a), 0.0, cos(a))
+        k.tube([v3(x + d.x * r * 0.94, top + 0.15, z + d.z * r * 0.94), v3(x + d.x * r * 1.22, top + 0.265, z + d.z * r * 1.22), v3(x + d.x * r * 1.70, top + 0.310, z + d.z * r * 1.70), v3(x + d.x * r * 1.78, top + 0.262, z + d.z * r * 1.78)], [0.034, 0.032, 0.028, 0.016], 7)
+    }
+    k.block(x, y1 - 0.075, z, r * 3.1, 0.075, r * 3.1)
+}
+
+fn Kit.ms_palmette(mut k: Kit, x: f32, y: f32, z: f32, h: f32) {
+    for i in 0..7 {
+        let q = f(i) - 3.0
+        let a = q * 0.42
+        let l = h * (1.0 - 0.045 * q * q)
+        let d = v2(sin(a), cos(a))
+        k.tube([v3(x + d.x * h * 0.10, y + d.y * h * 0.06, z), v3(x + d.x * l * 0.45, y + d.y * l * 0.45, z + 0.012), v3(x + d.x * l * 0.82 + q * h * 0.012, y + d.y * l * 0.82, z + 0.012), v3(x + d.x * l * 0.96 + q * h * 0.030, y + d.y * l * 0.93, z)], [h * 0.030, h * 0.062, h * 0.056, h * 0.016], 7)
+    }
+    k.ball(v3(x, y + h * 0.06, z + 0.006), v3(h * 0.12, h * 0.10, 0.022), 11)
+}
+
+fn Kit.ms_front(mut k: Kit) {
+    let skin: f32 = 0.10
+    k.look = MS_ASHLAR
+    k.dye = 0
+    let rise = MS_CROWN - MS_ROOF
+    let line: Vec<V2> = [v2(MS_EDGE, 0.30), v2(MS_EDGE, MS_ROOF), v2(MS_HALL + 0.34, MS_ROOF)]
+    for i in 1..44 { let a = f(i) / 44.0 * PI; line.push(v2((MS_HALL + 0.34) * cos(a), MS_ROOF + (rise + 0.34) * sin(a))) }
+    line.push(v2(-MS_HALL - 0.34, MS_ROOF))
+    line.push(v2(-MS_EDGE, MS_ROOF))
+    line.push(v2(-MS_EDGE, 0.30))
+    k.plate(line, [ms_hall_hole(), ms_box2(MS_IN, MS_GROUND, MS_OUT, MS_GROUND_TOP), ms_box2(MS_IN, MS_UPPER, MS_OUT, MS_UPPER_TOP), ms_box2(-MS_OUT, MS_GROUND, -MS_IN, MS_GROUND_TOP), ms_box2(-MS_OUT, MS_UPPER, -MS_IN, MS_UPPER_TOP)], 0.0, skin)
+    k.box(-MS_EDGE - 0.02, 0.0, 0.0, MS_EDGE + 0.02, 0.36, 0.20)
+    k.look = MS_TRIM
+    k.box(-MS_EDGE - 0.05, 0.36, 0.0, MS_EDGE + 0.05, 0.40, 0.24)
+    k.box(-MS_EDGE - 0.03, 0.40, 0.0, MS_EDGE + 0.03, MS_GROUND + 0.004, 0.42)
+    for x in [-6.76f32, -3.28, 3.28, 6.76] { k.ms_column(x, MS_GROUND, MS_UPPER_TOP + 0.04, 0.25, 0.155) }
+    for s in [-1.0f32, 1.0] {
+        let a = min(s * (MS_IN - 0.01), s * (MS_OUT + 0.01))
+        let b = max(s * (MS_IN - 0.01), s * (MS_OUT + 0.01))
+        k.look = MS_TRIM
+        k.box(a, MS_GROUND_TOP, 0.0, b, MS_GROUND_TOP + 0.05, 0.17)
+        k.box(a, MS_GROUND_TOP + 0.05, 0.0, b, MS_UPPER - 0.10, 0.125)
+        k.box(a, MS_UPPER - 0.10, 0.0, b, MS_UPPER - 0.05, 0.20)
+        k.box(a, MS_UPPER - 0.05, 0.0, b, MS_UPPER + 0.004, 0.27)
+        k.look = MS_PATINA
+        k.box(a + 0.10, MS_GROUND_TOP + 0.075, 0.12, b - 0.10, MS_UPPER - 0.125, 0.140)
+        k.look = MS_TRIM
+        for i in 0..9 { let x = mix(a + 0.24, b - 0.24, f(i) / 8.0); if i % 2 == 0 { k.ms_palmette(x, MS_GROUND_TOP + 0.09, 0.145, 0.185) } else { let e = k.put(shift(x, MS_GROUND_TOP + 0.172, 0.138)); k.ms_ammonite(0.078, 7, false); k.at = e } }
+    }
+    for s in [-1.0f32, 1.0] {
+        let y = MS_UPPER_TOP
+        let from = [MS_HALL - 0.02, MS_HALL - 0.02, MS_HALL - 0.02, MS_HALL - 0.05, MS_HALL - 0.10]
+        let to = [0.02f32, 0.0, 0.03, 0.05, 0.08]
+        let lows = [y + 0.04, y + 0.17, y + 0.42, y + 0.47, y + 0.55]
+        let highs = [y + 0.17, y + 0.42, y + 0.47, y + 0.55, MS_ROOF + 0.004]
+        let outs = [0.42f32, 0.36, 0.42, 0.40, 0.56]
+        k.look = MS_TRIM
+        for i in 0..5 { let a = s * from[i]; let b = s * (MS_EDGE + to[i]); k.box(min(a, b), lows[i], 0.0, max(a, b), highs[i], outs[i]) }
+        for i in 0..30 { let x = s * mix(MS_HALL + 0.06, MS_EDGE - 0.02, (f(i) + 0.5) / 30.0); k.box(x - 0.036, y + 0.480, 0.39, x + 0.036, y + 0.545, 0.455) }
+        k.look = MS_PATINA
+        let a = min(s * 3.62, s * 6.42)
+        let b = max(s * 3.62, s * 6.42)
+        k.box(a, y + 0.195, 0.355, b, y + 0.395, 0.372)
+        k.look = MS_LEAF
+        for i in 0..7 {
+            let x = mix(a + 0.22, b - 0.22, f(i) / 6.0)
+            let e = k.put(shift(x, y + 0.295, 0.374).then(turn_z(if i % 2 == 0 { 0.0 } else { 0.6 })))
+            if i % 2 == 0 { k.ms_ammonite(0.088, 8, false) } else { k.star_plate(0.0, 0.0, 0.080, 8, 0.012) }
+            k.at = e
+        }
+        let e = k.put(shift(s * 3.28, y + 0.295, 0.36))
+        k.look = MS_TRIM
+        k.prism_ring(0.080, 0.118, 0.0, 0.030, 24)
+        k.look = MS_LEAF
+        k.ball(v3(0.0, 0.0, 0.010), v3(0.070, 0.070, 0.026), 14)
+        k.at = e
+    }
+    k.look = MS_TRIM
+    let n: u64 = 21
+    for i in 0..n {
+        let g0 = PI * f(i) / f(n)
+        let g1 = PI * f(i + 1) / f(n)
+        let o: Vec<V2> = []
+        for q in 0..4 { let g = mix(g0, g1, f(q) / 3.0); o.push(v2(cos(g) * (MS_HALL + 0.335), MS_ROOF + 0.004 + sin(g) * (rise + 0.335))) }
+        for q in 0..4 { let g = mix(g1, g0, f(q) / 3.0); o.push(v2(cos(g) * (MS_HALL + 0.06), MS_ROOF + 0.004 + sin(g) * (rise + 0.06))) }
+        k.prism(o, 0.05, if i % 2 == 0 { 0.200 } else { 0.180 })
+    }
+    k.sweep([v3(cos(f(i) / 44.0 * PI) * MS_HALL, MS_ROOF + sin(f(i) / 44.0 * PI) * rise, 0.10) for i in 0..45], [v2(-0.075, 0.0), v2(-0.075, 0.105), v2(-0.050, 0.135), v2(-0.015, 0.130), v2(0.004, 0.095), v2(0.004, -0.09)], v3(0.0, 0.0, 1.0), false)
+    k.prism([v2(0.22, MS_CROWN - 0.09), v2(0.31, MS_CROWN + 0.46), v2(-0.31, MS_CROWN + 0.46), v2(-0.22, MS_CROWN - 0.09)], 0.08, 0.285)
+    k.look = MS_LEAF
+    let e = k.put(shift(0.0, MS_CROWN + 0.19, 0.285))
+    k.ms_ammonite(0.185, 9, true)
+    k.at = e
+}
+fn ms_ring(o: f32, i: u64, n: u64) -> V2 { let a = f(i) / f(n) * PI; v2(cos(a) * (MS_HALL + o), MS_ROOF + sin(a) * (MS_CROWN - MS_ROOF + o)) }
+
+fn Kit.ms_roof(mut k: Kit) {
+    let rise = MS_CROWN - MS_ROOF
+    k.look = MS_PATINA
+    k.dye = 0
+    let shape: Vec<V2> = []
+    for i in 0..45 { shape.push(ms_ring(0.62, i, 44)) }
+    for i in 0..45 { shape.push(ms_ring(0.33, 44 - i, 44)) }
+    k.prism(shape, 0.0, 0.14)
+    k.sheet(44, 1, { u, v => let q = ms_ring(0.58, (u * 44.0 + 0.5).to_u64(), 44); v3(q.x, q.y, mix(0.0, -MS_DEEP - 0.20, v)) })
+    for i in 0..15 {
+        let a0 = PI * (f(i) + 0.14) / 15.0
+        let a1 = PI * (f(i) + 0.86) / 15.0
+        for j in 0..2 {
+            let z0 = -0.20 - 1.62 * f(j)
+            let z1 = z0 - 1.46
+            k.look = MS_GLASS
+            k.dye = 0
+            k.sheet(4, 1, { u, v => let a = mix(a0, a1, u); v3(cos(a) * (MS_HALL + 0.592), MS_ROOF + sin(a) * (rise + 0.592), mix(z0, z1, v)) })
+        }
+    }
+    k.dye = 0
+    k.look = MS_PATINA
+    for z in [-1.74f32, -3.52] { k.tube([v3(ms_ring(0.60, i, 44).x, ms_ring(0.60, i, 44).y, z) for i in 0..45], [0.050], 7) }
+    k.tube([v3(ms_ring(0.61, i, 44).x, ms_ring(0.61, i, 44).y, 0.14) for i in 0..45], [0.050], 8)
+    k.look = MS_LEAF
+    k.tube([v3(ms_ring(0.355, i, 44).x, ms_ring(0.355, i, 44).y, 0.15) for i in 0..45], [0.026], 7)
+    for i in 0..16 {
+        let a = PI * f(i) / 15.0
+        let p = v2(cos(a) * (MS_HALL + 0.37), MS_ROOF + sin(a) * (rise + 0.37))
+        let q = v2(cos(a) * (MS_HALL + 0.60), MS_ROOF + sin(a) * (rise + 0.60))
+        k.look = MS_PATINA
+        k.rod(v3(p.x, p.y, 0.145), v3(q.x, q.y, 0.145), 0.032, 7)
+        if i == 15 || i == 7 { continue }
+        let m = PI * (f(i) + 0.5) / 15.0
+        k.look = MS_LEAF
+        k.ball(v3(cos(m) * (MS_HALL + 0.485), MS_ROOF + sin(m) * (rise + 0.485), 0.145), v3(0.040, 0.040, 0.022), 10)
+    }
+    k.look = MS_TERRACE
+    for s in [-1.0f32, 1.0] { k.box(min(s * 3.0, s * (MS_EDGE + 0.06)), MS_ROOF - 0.16, -MS_DEEP - 0.12, max(s * 3.0, s * (MS_EDGE + 0.06)), MS_ROOF, 0.0) }
+}
+
+fn Kit.ms_pavement(mut k: Kit) {
+    k.look = MS_TRIM
+    k.dye = 0
+    for i in 0..3 { let q = f(3 - i); k.box(-2.30 - 0.05 * q, MS_GROUND * f(i) / 3.0, 0.0, 2.30 + 0.05 * q, MS_GROUND * f(i + 1) / 3.0, 0.22 + 0.17 * q) }
+}
+
+fn Kit.ms_store_front(mut k: Kit) {
+    for i in 0..3 {
+        let x = (f(i) - 1.0) * MS_SIDE_X
+        let a = if i == 1 { MS_BAY } else { MS_SIDE }
+        let rise = (if i == 1 { MS_BAY_TOP } else { MS_SIDE_TOP }) - MS_LOW_SPRING
+        let n: u64 = if i == 1 { 23 } else { 15 }
+        for j in 0..n {
+            let g0 = PI * f(j) / f(n)
+            let g1 = PI * f(j + 1) / f(n)
+            let o: Vec<V2> = []
+            for q in 0..4 { let g = mix(g0, g1, f(q) / 3.0); o.push(v2(x + cos(g) * (a + 0.17), MS_LOW_SPRING + sin(g) * (rise + 0.17))) }
+            for q in 0..4 { let g = mix(g1, g0, f(q) / 3.0); o.push(v2(x + cos(g) * (a - 0.012), MS_LOW_SPRING + sin(g) * (rise - 0.012))) }
+            k.look = if j % 2 == 0 { MS_ROSE } else { MS_TRIM }
+            k.dye = 0
+            k.prism(o, -0.16, if j * 2 + 1 == n { 0.075 } else { 0.035 })
+        }
+    }
+    k.look = MS_TRIM
+    for q in [(-MS_SIDE_X - MS_SIDE - 0.17, -MS_SIDE_X - MS_SIDE + 0.012), (-MS_SIDE_X + MS_SIDE - 0.012, -MS_BAY + 0.012), (MS_BAY - 0.012, MS_SIDE_X - MS_SIDE + 0.012), (MS_SIDE_X + MS_SIDE - 0.012, MS_SIDE_X + MS_SIDE + 0.17)] {
+        k.box(q.0, MS_LOW, -0.16, q.1, MS_LOW_SPRING, 0.030)
+        k.box(q.0 - 0.02, MS_LOW_SPRING - 0.10, -0.17, q.1 + 0.02, MS_LOW_SPRING + 0.02, 0.070)
+        k.box(q.0 - 0.02, MS_LOW, -0.17, q.1 + 0.02, MS_LOW + 0.16, 0.070)
+    }
+    k.look = KERB
+    k.box(-MS_SIDE_X - MS_SIDE - 0.24, MS_LOW - 0.12, -0.17, MS_SIDE_X + MS_SIDE + 0.24, MS_LOW + 0.010, 0.060)
+}

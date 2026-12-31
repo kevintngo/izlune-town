@@ -1,0 +1,139 @@
+namespace town
+
+const MS_COLLECTOR: u64 = 17
+const MS_TWINS: u64 = 18
+const MS_LIGHT: u64 = 20
+
+fn ms_grasp(b: Body, p0: Pose, side: u64, at: V3) -> Pose {
+    let p = p0
+    for i in 0..3 {
+        let d = at.sub(grip_at(stand_up(b, p), side))
+        if side == 0 { p = Pose { left: Arm2 { to: p.left.to.add(d), ..p.left }, ..p } } else { p = Pose { right: Arm2 { to: p.right.to.add(d), ..p.right }, ..p } }
+    }
+    p
+}
+
+fn ms_inside(m: Xf, p: V3) -> V3 {
+    let d = p.sub(m.o)
+    v3(d.dot(m.x) / m.x.dot(m.x), d.dot(m.y) / m.y.dot(m.y), d.dot(m.z) / m.z.dot(m.z))
+}
+
+fn ms_smooth(p: [V3], t: f32) -> V3 {
+    let n = p.len() - 1
+    let g = sat(t) * f(n)
+    let i = umin(g.to_u64(), n - 1)
+    let u = g - f(i)
+    let a = p[if i > 0 { i - 1 } else { 0 }]
+    let b = p[i]
+    let c = p[i + 1]
+    let d = p[umin(i + 2, n)]
+    let one = c.sub(a).mul(0.5)
+    let two = d.sub(b).mul(0.5)
+    b.mul(2.0 * u * u * u - 3.0 * u * u + 1.0).add(one.mul(u * u * u - 2.0 * u * u + u)).add(c.mul(3.0 * u * u - 2.0 * u * u * u)).add(two.mul(u * u * u - u * u))
+}
+
+fn Kit.ms_living(mut k: Kit, s: f32, up: f32, dye: u32, second: u32) {
+    k.look = MS_FLAT
+    for m in [-1.0f32, 1.0] {
+        let b = k.put(turn_y(-m * up))
+        let g = if m > 0.0 { 0.0 } else { PI }
+        k.dye = EBONY
+        k.ms_wing(v3(0.0, -s * 0.04, 0.0), g - m * 0.72, s * 0.78, s * 0.66)
+        k.ms_wing(v3(0.0, 0.0, 0.002), g + m * 0.62, s * 1.04, s * 0.70)
+        k.dye = second
+        k.ms_wing(v3(0.0, -s * 0.04, 0.004), g - m * 0.72, s * 0.68, s * 0.52)
+        k.dye = dye
+        k.ms_wing(v3(0.0, 0.0, 0.006), g + m * 0.62, s * 0.92, s * 0.55)
+        k.touch([v3(m * s * 0.70, s * 0.60, 0.009), v3(m * s * 0.76, s * 0.63, 0.009)], s * 26.0, 1, 1, 1.0)
+        k.touch([v3(m * s * 0.80, s * 0.42, 0.009), v3(m * s * 0.86, s * 0.44, 0.009)], s * 20.0, 1, 1, 1.0)
+        k.at = b
+        k.touch([v3(0.0, s * 0.28, 0.012), v3(m * s * 0.10, s * 0.52, 0.030), v3(m * s * 0.20, s * 0.62, 0.040)], 1.3, 25, 0, 1.0)
+    }
+    k.look = PAINTED
+    k.dye = RAVEN
+    k.tube([v3(0.0, -s * 0.42, 0.010), v3(0.0, -s * 0.20, 0.014), v3(0.0, s * 0.10, 0.014), v3(0.0, s * 0.30, 0.012)], [s * 0.030, s * 0.060, s * 0.070, s * 0.055], 8)
+    k.dye = 0
+}
+
+fn Kit.ms_collector(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let c = cos(t * TAU)
+    let who = stage.folk[MS_COLLECTOR]
+    let h = who.body.head_size()
+    let p = Pose { chest: v3(-0.05, 0.06 + 0.010 * s, 0.0), head: v3(0.12 + 0.03 * s, 0.10, 0.03 + 0.02 * c), face: .Down, ..stand(t, 1.0).arms(
+        reach(v3(0.160, 0.655, 0.205), v3(0.9, -0.6, -0.2), v3(-0.35, 0.55, 0.60), v3(-0.5, 0.1, -0.8), 1),
+        reach(v3(-0.150, 0.900, 0.250), v3(0.9, -0.6, 0.1), v3(0.10, 0.80, 0.35), v3(0.8, 0.0, -0.4), 1)) }
+    let place = ms_at(-5.11, MS_GROUND, -0.92, 0.18)
+    let q0 = stand_up(who.body, p)
+    let r: f32 = 0.088
+    let mid = q0.head.point(v3(-0.172 * h, -0.105 * h, 0.40 * h + 0.052))
+    let down = v3(-0.40, -0.92, 0.02).norm()
+    let grip = mid.go(down, r + 0.100)
+    let p = ms_grasp(who.body, p, 1, grip)
+    let o = k.ms_body(stage, MS_COLLECTOR, p, place)
+    let b = k.put(o.1)
+    let c1 = k.put(Xf { o: mid, ..o.0.head })
+    k.look = MS_GLASS
+    k.dye = 0
+    k.flat([v3(cos(f(i) / 26.0 * TAU) * r, sin(f(i) / 26.0 * TAU) * r, 0.0) for i in 0..26])
+    let g = 0.010 * s
+    k.touch([v3(0.0, y, 0.004) for y in [0.058f32, 0.020, -0.020, -0.056]], 0.122 * 240.0, 1, 1, 1.0)
+    k.touch([v3(g, y, 0.006) for y in [0.050f32, 0.016, -0.018, -0.050]], 0.088 * 240.0, 22, 1, 1.0)
+    k.touch([v3(g, y, 0.008) for y in [0.030f32, 0.010, -0.010, -0.030]], 0.050 * 240.0, 25, 1, 1.0)
+    k.touch([v3(g - 0.017, y, 0.010) for y in [0.034f32, 0.026, 0.016, 0.008]], 0.026 * 240.0, 1, 1, 1.0)
+    k.touch([v3(-0.066, 0.034, 0.010), v3(-0.036, 0.062, 0.010), v3(0.004, 0.071, 0.010), v3(0.044, 0.060, 0.010), v3(0.070, 0.028, 0.010)], 3.6, 25, 3, 1.0)
+    k.look = MS_BRASS
+    k.dye = 0
+    k.tube([v3(cos(f(i) / 28.0 * TAU) * (r + 0.004), sin(f(i) / 28.0 * TAU) * (r + 0.004), 0.0) for i in 0..29], [0.0105], 8)
+    k.at = c1
+    k.wood(EBONY)
+    k.rod(mid.go(down, r + 0.012), mid.go(down, r + 0.165), 0.0125, 8)
+    let g = grip_at(o.0, 0)
+    let c2 = k.put(shift(g.x - 0.040, g.y + 0.105, g.z + 0.012).then(turn_y(-0.18)).then(turn_x(-0.42)))
+    k.ms_pinned(0.0, 0.0, 0.225, SKYBLUE, COBALT, 0)
+    k.look = MS_FLAT
+    k.dye = 0
+    k.at = c2
+    let open = 0.42 + 0.40 * (0.5 - 0.5 * cos(t * TAU * 2.0)) * (0.35 + 0.65 * between_(t, 0.10, 0.62, 0.06))
+    let c3 = k.put(o.0.head.then(shift(0.012, h * 0.395, h * 0.135)).then(turn_z(0.22)).then(turn_x(-0.55)))
+    k.ms_living(0.205, open, ORANGE, AMBER)
+    k.at = c3
+    k.at = b
+}
+
+fn Kit.ms_twins(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let up = between_(t, 0.30, 0.62, 0.10)
+    for m in [-1.0f32, 1.0] {
+        let i = MS_TWINS + if m < 0.0 { 0 } else { 1 }
+        let near: u64 = if m < 0.0 { 1 } else { 0 }
+        let p = Pose {
+            hips: v3(0.0, 0.006 * s, -0.060), hip_turn: v3(0.0, 0.20, 0.0), chest: v3(0.0, 0.14 + 0.01 * s, 0.0), head: v3(0.0, -0.32 - 0.05 * up, 0.05 * s * m), face: .Wow, beat: t * TAU + 0.6,
+            foot_l: v3(0.056, ANKLE, 0.03 - 0.16 * if near == 0 { up } else { 0.0 }), foot_r: v3(-0.056, ANKLE, 0.03 - 0.16 * if near == 1 { up } else { 0.0 }), tip: v2(if near == 0 { -0.9 * up } else { 0.0 }, if near == 1 { -0.9 * up } else { 0.0 }), out_: v2(0.10, 0.10),
+            left: reach(v3(0.130, 0.640, 0.190), v3(0.6, -0.8, -0.3), v3(-0.1, 0.30, 0.9), v3(0.0, -1.0, 0.2), 0), right: reach(v3(-0.130, 0.640, 0.190), v3(0.6, -0.8, -0.3), v3(0.1, 0.30, 0.9), v3(0.0, -1.0, 0.2), 0),
+        }
+        let _ = k.ms_body(stage, i, p, ms_at(MS_CASE.x + m * 0.455, MS_GROUND, MS_CASE.z + 0.02, -m * (PI * 0.5 - 0.16)))
+    }
+}
+
+fn Kit.ms_light(mut k: Kit, t: f32, stage: Stage) {
+    let s = sin(t * TAU)
+    let c = cos(t * TAU)
+    let q = kneeling(t)
+    let p = Pose { head: v3(-0.05, 0.10, 0.04 * s), face: .Wow, ..q.arms(
+        reach(v3(0.085, 0.560 + 0.012 * s, 0.245), v3(0.8, -0.5, -0.3), v3(-0.2, 0.25, 0.9), v3(0.0, 1.0, 0.2), 0),
+        reach(v3(-0.085, 0.560 + 0.012 * s, 0.245), v3(0.8, -0.5, -0.3), v3(0.2, 0.25, 0.9), v3(0.0, 1.0, 0.2), 0)) }
+    let o = k.ms_body(stage, MS_LIGHT, p, ms_at(-6.10, MS_GROUND, -0.42, 0.92))
+    let a = o.1.point(grip_at(o.0, 0)).add(v3(0.0, 0.014, 0.0))
+    let e = o.1.point(grip_at(o.0, 1)).add(v3(0.0, 0.014, 0.0))
+    k.look = MS_SHINE
+    k.dye = SKYBLUE
+    let g0 = v3(-5.905, MS_GROUND + 0.006, -1.02)
+    let g1 = v3(-5.695, MS_GROUND + 0.006, -1.02)
+    k.sheet(2, 18, { u, v =>
+        let l = [g0, g0.lerp(a, 0.35).add(v3(0.0, -0.100, 0.03)), a, a.add(v3(0.055, -0.080 + 0.012 * c, 0.050)), a.add(v3(0.075, -0.200 + 0.012 * c, 0.055 + 0.02 * s))]
+        let r = [g1, g1.lerp(e, 0.35).add(v3(0.0, -0.100, 0.03)), e, e.add(v3(0.055, -0.080 + 0.012 * c, 0.050)), e.add(v3(0.075, -0.200 + 0.012 * c, 0.055 + 0.02 * s))]
+        ms_smooth(l, v).lerp(ms_smooth(r, v), u)
+    })
+    k.dye = 0
+}

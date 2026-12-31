@@ -1,0 +1,215 @@
+namespace town
+
+const HM_EAVE: V3 = V3 { x: 5.36, y: 9.26, z: 0.30 }
+const HM_CREST: V3 = V3 { x: 4.05, y: 13.06, z: -1.64 }
+
+fn hm_opening(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x1, y0)]
+    for i in 0..7 { let a = f(i) / 6.0 * PI * 0.5; out.push(v2(x1 - r + r * cos(a), y1 - r + r * sin(a))) }
+    for i in 0..7 { let a = PI * 0.5 + f(i) / 6.0 * PI * 0.5; out.push(v2(x0 + r + r * cos(a), y1 - r + r * sin(a))) }
+    out.push(v2(x0, y0))
+    out
+}
+fn hm_pane(floor_: f32, top: f32, side: f32, by: f32) -> Vec<V2> { hm_opening(side * HM_MID - HM_HALF - by, floor_ - by, side * HM_MID + HM_HALF + by, top + by, 0.20) }
+fn hm_well(by: f32) -> Vec<V2> { bay_hole(0.0, HM_ONE - by, 2.0 * (HM_WELL + by), HM_THREE_TOP - HM_ONE - 0.62 + by, 0.62 + by) }
+fn hm_gable(side: f32, by: f32, foot: f32) -> Vec<V2> { bay_hole(side * HM_MID, foot, 2.0 * (HM_GABLE_HALF + by), HM_LOFT_EAVE - foot, HM_LOFT_PEAK - HM_LOFT_EAVE + by * 1.15) }
+
+fn hm_slope() -> Xf {
+    let run = v3(0.0, HM_CREST.y - HM_EAVE.y, HM_CREST.z - HM_EAVE.z).norm()
+    Xf { x: v3(1.0, 0.0, 0.0), y: run, z: v3(0.0, -run.z, run.y), o: v3(0.0, HM_EAVE.y, HM_EAVE.z) }
+}
+fn hm_slope_long() -> f32 { v3(0.0, HM_CREST.y - HM_EAVE.y, HM_CREST.z - HM_EAVE.z).len() }
+fn hm_slope_up(y: f32) -> f32 { (y - HM_EAVE.y) / (HM_CREST.y - HM_EAVE.y) * hm_slope_long() }
+
+fn Kit.hm_frame(mut k: Kit, path: Vec<V2>, wide: f32) {
+    k.dye = 0
+    k.look = HM_TRIM
+    k.sweep([v3(q.x, q.y, 0.05) for q in path], [v2(-wide, 0.0), v2(-wide, 0.030), v2(-wide * 0.62, 0.042), v2(-wide * 0.30, 0.022), v2(0.0, 0.022), v2(0.0, -0.01)], v3(0.0, 0.0, 1.0), false)
+    k.look = HM_BLUE
+    k.sweep([v3(q.x, q.y, 0.0) for q in path], [v2(-0.004, 0.0), v2(-0.004, 0.060), v2(0.026, 0.060), v2(0.034, 0.045), v2(0.034, 0.0)], v3(0.0, 0.0, 1.0), false)
+}
+
+fn Kit.hm_ledge(mut k: Kit, x0: f32, x1: f32, y: f32, out_: f32) {
+    k.dye = 0
+    k.look = HM_TRIM
+    k.box(x0, y - 0.030, 0.0, x1, y, out_)
+    k.box(x0 + 0.012, y - 0.062, 0.0, x1 - 0.012, y - 0.030, out_ * 0.66)
+}
+
+fn Kit.hm_lozenges(mut k: Kit, x0: f32, x1: f32, y: f32, s: f32) {
+    let n = ((x1 - x0) / (s * 5.2) + 0.5).to_u64()
+    k.dye = 0
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        k.look = HM_BLUE
+        k.prism([v2(x, y - s), v2(x + s * 1.5, y), v2(x, y + s), v2(x - s * 1.5, y)], 0.045, 0.066)
+        if i + 1 < n { k.look = HM_TRIM; let q = mix(x0, x1, (f(i) + 1.0) / f(n)); k.ball(v3(q, y, 0.052), v3(s * 0.42, s * 0.42, 0.018), 8) }
+    }
+}
+
+fn Kit.hm_front(mut k: Kit) {
+    k.dye = 0
+    k.look = STONE
+    for s in [-1.0f32, 1.0] { k.box(min(s * 0.98, s * (HM_OUT + 0.04)), -0.02, -0.30, max(s * 0.98, s * (HM_OUT + 0.04)), 0.345, 0.06) }
+    k.box(-0.98, -0.02, -0.30, 0.98, 0.345, 0.03)
+    k.look = CARVED
+    k.box(-HM_OUT - 0.06, 0.345, -0.30, HM_OUT + 0.06, 0.392, 0.085)
+    for s in [-1.0f32, 1.0] { for q in [1.75f32, 3.70] { k.cellar_light(s * q, 0.075, 0.062, 0.46, 0.21, true) } }
+    k.dye = 0
+    let skin: Vec<V2> = [v2(-HM_OUT, 0.392), v2(HM_OUT, 0.392), v2(HM_OUT, 9.30)]
+    for q in hm_gable(1.0, 0.31, 9.30) { skin.push(q) }
+    for q in hm_gable(-1.0, 0.31, 9.30) { skin.push(q) }
+    skin.push(v2(-HM_OUT, 9.30))
+    let holes: Vec<Vec<V2>> = [hm_well(0.0)]
+    for s in [-1.0f32, 1.0] {
+        holes.push(hm_pane(HM_ONE, HM_ONE_TOP, s, 0.0))
+        holes.push(hm_pane(HM_TWO, HM_TWO_TOP, s, 0.0))
+        holes.push(hm_pane(HM_THREE, HM_THREE_TOP, s, 0.0))
+        holes.push(hm_gable(s, 0.0, HM_LOFT))
+    }
+    k.look = HM_ROSE
+    k.plate(skin, holes, 0.0, 0.05)
+    for s in [-1.0f32, 1.0] {
+        for q in [v2(HM_ONE, HM_ONE_TOP), v2(HM_TWO, HM_TWO_TOP), v2(HM_THREE, HM_THREE_TOP)] {
+            k.hm_frame(hm_pane(q.x, q.y, s, 0.0), 0.050)
+            k.hm_ledge(s * HM_MID - HM_HALF - 0.075, s * HM_MID + HM_HALF + 0.075, q.x - 0.004, 0.135)
+        }
+        k.hm_frame(hm_gable(s, 0.0, HM_LOFT), 0.060)
+        k.hm_ledge(s * HM_MID - HM_GABLE_HALF - 0.10, s * HM_MID + HM_GABLE_HALF + 0.10, HM_LOFT - 0.004, 0.150)
+        for y in [3.300f32, 6.220] { k.hm_lozenges(s * HM_MID - HM_HALF, s * HM_MID + HM_HALF, y, 0.036) }
+    }
+    k.hm_frame(hm_well(0.0), 0.050)
+    k.look = HM_TRIM
+    k.dye = 0
+    k.box(-HM_OUT - 0.02, 9.075, 0.0, HM_OUT + 0.02, 9.115, 0.085)
+    k.box(-HM_OUT - 0.08, 9.205, 0.0, HM_OUT + 0.08, 9.245, 0.190)
+    k.box(-HM_OUT - 0.12, 9.245, 0.0, HM_OUT + 0.12, 9.300, 0.240)
+    k.look = HM_BLUE
+    let n: u64 = 34
+    for i in 0..n { let x = mix(-HM_OUT + 0.08, HM_OUT - 0.08, f(i) / f(n - 1)); k.box(x - 0.034, 9.115, 0.04, x + 0.034, 9.205, 0.150) }
+    for s in [-1.0f32, 1.0] {
+        k.look = HM_TRIM
+        k.sweep([v3(q.x, q.y, 0.0) for q in hm_gable(s, 0.31, 10.10)], [v2(-0.050, -0.10), v2(-0.050, 0.135), v2(-0.020, 0.160), v2(0.030, 0.160), v2(0.045, 0.120), v2(0.045, 0.040)], v3(0.0, 0.0, 1.0), false)
+        for q in [-1.0f32, 1.0] {
+            let c = v2(s * HM_MID + q * (HM_GABLE_HALF + 0.330), 10.02)
+            k.look = HM_TRIM
+            k.prism(ring2(c.x, c.y, 0.150, 28), 0.0, 0.150)
+            k.touch([ { let a = f(i) / 22.0 * TAU * 1.6 + 1.4; let r = 0.120 * (1.0 - f(i) / 26.0); v3(c.x + q * r * cos(a), c.y + r * sin(a), 0.157) } for i in 0..23], 2.4, 8, 2, 0.9)
+        }
+        let top = HM_LOFT_PEAK + 0.31 * 1.15 + 0.03
+        k.look = HM_TRIM
+        k.turned(s * HM_MID, top, 0.05, [v2(0.0, 0.0), v2(0.120, 0.0), v2(0.120, 0.035), v2(0.060, 0.060), v2(0.045, 0.100), v2(0.095, 0.145), v2(0.110, 0.200), v2(0.085, 0.250), v2(0.0, 0.262)], 18)
+        k.look = HM_BLUE
+        k.ball(v3(s * HM_MID, top + 0.300, 0.05), v3(0.045, 0.055, 0.045), 12)
+        for i in 0..5 { let a = PI * (0.5 + (f(i) - 2.0) * 0.105); let p = v2(s * HM_MID + (HM_GABLE_HALF + 0.185) * cos(a), HM_LOFT_EAVE + (HM_LOFT_PEAK - HM_LOFT_EAVE + 0.205) * sin(a)); let r: f32 = if i == 2 { 0.062 } else { 0.040 }; k.look = HM_BLUE; k.prism([v2(p.x, p.y - r), v2(p.x + r, p.y), v2(p.x, p.y + r), v2(p.x - r, p.y)], 0.045, 0.068) }
+    }
+    for s in [-1.0f32, 1.0] {
+        let x = s * (HM_OUT - 0.085)
+        k.look = HM_COPPER
+        k.tube(curve([v3(s * (HM_OUT + 0.02), 9.22, 0.30), v3(s * (HM_OUT + 0.01), 9.08, 0.25), v3(x, 8.94, 0.115), v3(x, 8.70, 0.105)], 5), [0.032], 9)
+        k.rod(v3(x, 8.72, 0.105), v3(x, 0.10, 0.105), 0.032, 9)
+        k.tube(curve([v3(x, 0.12, 0.105), v3(x, 0.05, 0.12), v3(x + s * 0.02, 0.03, 0.22)], 4), [0.034], 9)
+        for y in [1.80f32, 4.75, 7.70] { k.rod(v3(x, y - 0.022, 0.105), v3(x, y + 0.022, 0.105), 0.043, 9) }
+    }
+    k.dye = 0
+}
+
+fn Kit.hm_roof(mut k: Kit) {
+    let long = hm_slope_long()
+    let line: Vec<V2> = [v2(-HM_EAVE.x, 0.0)]
+    for s in [-1.0f32, 1.0] { let g = hm_gable(s, 0.24, HM_EAVE.y); for i in 0..g.len() { let q = g[g.len() - 1 - i]; line.push(v2(q.x, hm_slope_up(q.y))) } }
+    line.push(v2(HM_EAVE.x, 0.0))
+    line.push(v2(HM_CREST.x, long))
+    line.push(v2(-HM_CREST.x, long))
+    let gap: Vec<V2> = [v2(0.43, hm_slope_up(9.64)), v2(0.43, hm_slope_up(10.74)), v2(-0.43, hm_slope_up(10.74)), v2(-0.43, hm_slope_up(9.64))]
+    let back = k.put(hm_slope())
+    k.look = HM_TILE
+    k.dye = 0
+    k.plate(line, [gap], -0.08, 0.0)
+    k.at = back
+    let foot = [v3(-HM_EAVE.x, HM_EAVE.y, HM_EAVE.z), v3(HM_EAVE.x, HM_EAVE.y, HM_EAVE.z)]
+    let head = [v3(-HM_CREST.x, HM_CREST.y, HM_CREST.z), v3(HM_CREST.x, HM_CREST.y, HM_CREST.z)]
+    k.look = HM_TILE
+    for s in 0..2 { let n: u64 = 13; for i in 0..n { k.rod(foot[s].lerp(head[s], f(i) / f(n)), foot[s].lerp(head[s], (f(i) + 1.12) / f(n)), 0.072, 9) } }
+    k.look = HM_COPPER
+    for q in [v2(-HM_EAVE.x - 0.03, -HM_MID - HM_GABLE_HALF - 0.30), v2(-HM_MID + HM_GABLE_HALF + 0.36, HM_MID - HM_GABLE_HALF - 0.36), v2(HM_MID + HM_GABLE_HALF + 0.30, HM_EAVE.x + 0.03)] { k.rod(v3(q.x, HM_EAVE.y - 0.012, HM_EAVE.z + 0.045), v3(q.y, HM_EAVE.y - 0.012, HM_EAVE.z + 0.045), 0.046, 10) }
+    k.dye = 0
+}
+
+fn Kit.hm_chimney(mut k: Kit, x: f32, z: f32, y0: f32, y1: f32, pots: u64) {
+    k.dye = 0
+    k.look = HM_ROSE
+    k.block(x, y0, z, 0.66, y1 - y0, 0.50)
+    k.look = HM_TRIM
+    k.block(x, y0 + 0.30, z, 0.74, 0.055, 0.58)
+    k.block(x, y1 - 0.20, z, 0.72, 0.050, 0.56)
+    k.block(x, y1, z, 0.78, 0.075, 0.62)
+    k.look = HM_BLUE
+    for i in 0..3 { let q = x - 0.20 + 0.20 * f(i); k.box(q - 0.035, y1 - 0.145, z + 0.24, q + 0.035, y1 - 0.040, z + 0.265) }
+    k.look = HM_COPPER
+    for i in 0..pots { let q = if pots == 1 { x - 0.17 } else { x - 0.16 + 0.32 * f(i) }; k.turned(q, y1 + 0.075, z, [v2(0.0, 0.0), v2(0.080, 0.0), v2(0.066, 0.05), v2(0.062, 0.20), v2(0.078, 0.215), v2(0.078, 0.245), v2(0.052, 0.250), v2(0.0, 0.240)], 14) }
+}
+
+fn Kit.hm_terrace(mut k: Kit) {
+    k.dye = 0
+    let y = HM_CREST.y
+    k.look = HM_DEAL
+    k.dye = 0
+    k.box(-HM_CREST.x, y - 0.10, -3.30, HM_CREST.x, y, HM_CREST.z)
+    k.look = HM_TRIM
+    k.box(-HM_CREST.x - 0.06, y - 0.06, HM_CREST.z - 0.02, HM_CREST.x + 0.06, y + 0.020, HM_CREST.z + 0.10)
+    k.hm_chimney(-3.10, -2.62, y - 0.4, 14.35, 2)
+    k.hm_chimney(3.10, -2.62, y - 0.4, 14.35, 1)
+    k.smoke(-3.26, 14.66, -2.62, 0.42, 5)
+    let z = HM_CREST.z - 0.02
+    let n: u64 = 11
+    let h: f32 = 0.46
+    k.look = HM_BLUE
+    for i in 0..n + 1 {
+        let x = mix(-HM_CREST.x + 0.04, HM_CREST.x - 0.04, f(i) / f(n))
+        k.box(x - 0.024, y, z - 0.024, x + 0.024, y + h + 0.05, z + 0.024)
+        k.ball(v3(x, y + h + 0.085, z), v3(0.034, 0.038, 0.034), 10)
+        if i == n { continue }
+        let q = mix(-HM_CREST.x + 0.04, HM_CREST.x - 0.04, f(i + 1) / f(n))
+        k.box(x, y + h - 0.030, z - 0.016, q, y + h, z + 0.016)
+        k.box(x, y + 0.075, z - 0.014, q, y + 0.100, z + 0.014)
+        k.rod(v3(x + 0.02, y + 0.095, z), v3(q - 0.02, y + h - 0.025, z), 0.0135, 6)
+        k.rod(v3(x + 0.02, y + h - 0.025, z + 0.004), v3(q - 0.02, y + 0.095, z + 0.004), 0.0135, 6)
+    }
+    k.dye = 0
+}
+
+fn Kit.hm_balcony(mut k: Kit, side: f32, y: f32) {
+    let a = side * (HM_OUT - 0.01)
+    let b = side * 5.36
+    let x0 = min(a, b)
+    let x1 = max(a, b)
+    k.dye = 0
+    k.look = HM_TRIM
+    k.box(x0, y - 0.100, -0.30, x1, y - 0.020, 0.34)
+    k.box(x0, y - 0.045, -0.30, x1, y - 0.004, 0.37)
+    let none: Vec<Vec<V2>> = []
+    let foot: Vec<V2> = [v2(a, y - 0.10)]
+    for i in 0..9 { let t = f(i) / 8.0 * PI * 0.5; foot.push(v2(a + side * 0.40 * (1.0 - sin(t)), y - 0.10 - 0.42 * (1.0 - cos(t)) - 0.02)) }
+    if side > 0.0 { foot.reverse() }
+    k.plate(foot, none, 0.10, 0.20)
+    let h: f32 = 0.50
+    k.look = HM_BLUE
+    let corner = v3(side * 5.335, 0.0, 0.315)
+    k.rod(v3(a, y + h, corner.z), v3(corner.x, y + h, corner.z), 0.021, 8)
+    k.rod(v3(corner.x, y + h, corner.z), v3(corner.x, y + h, -0.28), 0.021, 8)
+    k.rod(v3(a, y + 0.07, corner.z), v3(corner.x, y + 0.07, corner.z), 0.014, 6)
+    for i in 0..5 { let x = mix(a + side * 0.03, corner.x, f(i) / 4.0); k.rod(v3(x, y, corner.z), v3(x, y + h, corner.z), 0.0135, 6) }
+    for i in 0..2 { let z = mix(corner.z, -0.28, (f(i) + 1.0) / 2.0); k.rod(v3(corner.x, y, z), v3(corner.x, y + h, z), 0.0135, 6) }
+    k.ball(v3(corner.x, y + h + 0.045, corner.z), v3(0.035, 0.040, 0.035), 10)
+}
+
+fn Kit.hm_yard(mut k: Kit) {
+    k.stoop(0.0, 1.46, HM_ONE - 0.005, 3, 0.25)
+    for s in [-1.0f32, 1.0] { k.hm_balcony(s, HM_TWO); k.hm_balcony(s, HM_THREE) }
+    k.hm_balcony_things()
+    k.hm_dormer()
+    k.hm_rooftop()
+    k.hm_pavement()
+    k.hm_corners()
+}

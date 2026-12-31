@@ -1,0 +1,257 @@
+namespace town
+
+const VT_LOW: f32 = -4.25
+const VT_G: f32 = 0.45
+const VT_G1: f32 = 3.45
+const VT_U: f32 = 3.80
+const VT_U1: f32 = 6.78
+const VT_T: f32 = 7.12
+const VT_DEEP: f32 = 3.4
+const VT_IN: f32 = 0.12
+const VT_OUT: f32 = 4.76
+const VT_ROOF: f32 = 4.10
+const VT_SIDE: f32 = 1.20
+const VT_RISE: f32 = 2.55
+const VT_SHARP: f32 = 1.55
+const VT_HOLE: V3 = V3 { x: 2.50, y: 3.62, z: -0.30 }
+const VT_HOLE_R: f32 = 0.55
+const VT_VAULT: f32 = 4.35
+const VT_SPRING: f32 = 1.12
+const VT_BOW: f32 = 1.55
+const VT_PLASTER: u32 = COMMON
+const VT_MINT: u32 = COMMON + 1
+const VT_JADE: u32 = COMMON + 2
+const VT_TRIM: u32 = COMMON + 3
+const VT_LEMON: u32 = COMMON + 4
+const VT_TILE: u32 = COMMON + 5
+const VT_SKY: u32 = COMMON + 6
+const VT_LILAC: u32 = COMMON + 7
+const VT_CORAL: u32 = COMMON + 8
+const VT_NIGHT: u32 = COMMON + 9
+const VT_BRASS: u32 = COMMON + 10
+const VT_SHINGLE: u32 = COMMON + 11
+const VT_CHERRY: u32 = COMMON + 12
+const VT_CHECK: u32 = COMMON + 13
+const VT_WET: u32 = COMMON + 14
+const VT_PALE: u32 = COMMON + 15
+const VT_WARM: u32 = COMMON + 16
+const VT_PARQUET: u32 = COMMON + 17
+const VT_GOLDEN: u32 = COMMON + 18
+const VT_PATCH: u32 = COMMON + 19
+const VT_GRAY: u32 = COMMON + 20
+const VT_BROWN: u32 = COMMON + 21
+const VT_SNOW: u32 = COMMON + 22
+const VT_LEAFY: u32 = COMMON + 23
+const VT_KNIT: u32 = COMMON + 24
+const VT_SOFT: u32 = COMMON + 25
+const VT_SHINY: u32 = COMMON + 26
+const VT_GLOW: u32 = COMMON + 27
+const VT_CLOUD: u32 = COMMON + 28
+const VT_CLEAN: u32 = COMMON + 29
+const VT_DEEPBLUE: u32 = COMMON + 30
+const VT_MOON: u32 = COMMON + 31
+const VT_JAR: u32 = COMMON + 32
+const VT_MEADOW: u32 = COMMON + 33
+
+fn vt_stuffs() -> Vec<Look> {
+    let paints = dyes()
+    [
+        Look { pale: 1.0, rough: 0.04, wash: v3(0.985, 0.972, 0.935), pitch: 10.0, ink: 7, most: 0.26 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.52, 0.80, 0.68), lined: false, pitch: 10.0, ink: 9, line: 0.9, most: 0.24 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.20, 0.55, 0.47), lined: false, pitch: 10.0, ink: 9, line: 0.9, most: 0.26 },
+        Look { pale: 1.0, rough: 0.02, wash: v3(0.985, 0.965, 0.915), pitch: 10.0, ink: 7, line: 0.85, most: 0.22 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.935, 0.60), lined: false, pitch: 12.0, ink: 7, line: 0.8, most: 0.16 },
+        Look { lay: .Tiles, w: 0.34, h: 0.34, bevel: 0.008, pale: 1.0, rough: 0.0, mixed: 0.06, wash: v3(0.66, 0.86, 0.955), pair: MORNING, lined: false, pitch: 12.0, ink: 17, line: 0.7, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.62, 0.845, 0.955), lined: false, pitch: 12.0, ink: 17, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.80, 0.72, 0.93), lined: false, pitch: 12.0, ink: 12, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.62, 0.51), lined: false, pitch: 12.0, ink: 10, line: 0.8, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.075, 0.13, 0.42), lined: false, pitch: 13.0, ink: 8, line: 0.9, most: 0.16 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.76, 0.33), lined: false, pitch: 10.0, ink: 7, edge: 7, line: 0.9, most: 0.30 },
+        Look { lay: .Slate, w: 0.58, h: 0.40, pale: 1.0, bevel: 0.012, mixed: 0.14, motley: 0.55, wash: v3(0.47, 0.745, 0.64), lined: false, pitch: 11.0, ink: 9, line: 0.8, most: 0.24 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.80, 0.16, 0.17), pitch: 8.5, ink: 10, line: 0.9, most: 0.34 },
+        Look { lay: .Tiles, w: 0.44, h: 0.44, bevel: 0.010, pale: 1.0, rough: 0.0, mixed: 0.05, wash: v3(0.985, 0.97, 0.92), pair: SURF, pitch: 11.0, ink: 9, line: 0.8, most: 0.22 },
+        Look { lay: .Octagons, w: 0.36, h: 0.36, bevel: 0.010, pale: 1.0, rough: 0.0, mixed: 0.05, wash: paints[WHITE.to_u64()], pair: LAPIS, net: SKYBLUE, spot: SKYBLUE, pitch: 11.0, ink: 8, line: 0.8, most: 0.22 },
+        Look { lay: .Plank, w: 2.2, h: 0.19, bevel: 0.007, pale: 1.0, rough: 0.0, mixed: 0.10, motley: 0.35, wash: v3(0.93, 0.86, 0.82), pitch: 10.0, ink: 12, line: 0.8, most: 0.26 },
+        Look { lay: .Plank, w: 2.2, h: 0.19, bevel: 0.007, pale: 1.0, rough: 0.0, mixed: 0.12, motley: 0.55, wash: v3(0.93, 0.74, 0.48), lined: false, pitch: 11.0, ink: 7, line: 0.75, most: 0.24 },
+        Look { lay: .Herring, w: 0.15, h: 0.54, bevel: 0.006, pale: 1.0, mixed: 0.16, motley: 0.5, wash: v3(0.80, 0.56, 0.36), lined: false, pitch: 11.0, ink: 7, line: 0.7, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.995, 0.86, 0.56), pitch: 9.5, ink: 7, line: 0.95, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.78, 0.43, 0.19), lined: false, ink: 16, edge: 16, line: 0.55, most: 0.24 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.66, 0.68, 0.80), pitch: 9.0, ink: 8, line: 0.95, most: 0.40 },
+        Look { pale: 1.0, rough: 0.04, wash: v3(0.60, 0.37, 0.21), pitch: 8.0, ink: 7, line: 0.95, most: 0.50 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.975, 0.95), pitch: 9.0, ink: 8, line: 0.9, most: 0.28 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.50, 0.72, 0.32), pitch: 8.5, ink: 6, line: 0.9, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.82, 0.13, 0.15), pitch: 8.0, ink: 10, line: 0.95, most: 0.36 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.94, 0.88), lined: false, pitch: 10.0, ink: 7, line: 0.85, tinted: true, most: 0.26 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.97, 0.95, 0.90), pitch: 9.0, ink: 7, line: 0.85, tinted: true, most: 0.30 },
+        Look { pale: 1.0, rough: 0.0, glow: 2.4, wash: v3(0.98, 0.93, 0.42), lined: false, ink: 3, edge: 3, line: 0.4 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.985, 0.975), lined: false, ink: 17, edge: 17, line: 0.55, most: 0.10 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.970, 0.930), lined: false, pitch: 12.0, ink: 7, line: 0.9, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.14, 0.26, 0.56), lined: false, pitch: 12.0, ink: 8, line: 0.9, most: 0.14 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.5, wash: v3(1.0, 0.86, 0.48), lined: false, ink: 7, edge: 7, line: 0.7 },
+        Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.62, 0.84, 0.50), lined: false, ink: 9, edge: 9, line: 0.8 },
+        Look { lay: .Plank, w: 2.2, h: 0.19, bevel: 0.006, pale: 1.0, rough: 0.0, mixed: 0.10, motley: 0.35, wash: v3(0.76, 0.87, 0.52), lined: false, pitch: 11.0, ink: 6, line: 0.7, most: 0.22 },
+    ]
+}
+
+fn vt_ark(e: f32, low: f32, n: u64) -> Vec<V2> {
+    let s = VT_SHARP
+    let k = sqrt(2.0 * s - 1.0)
+    let last = std.f32.atan2(sqrt(2.0 * s - 1.0), s - 1.0)
+    let half: Vec<V2> = []
+    let tip = VT_SIDE + VT_RISE
+    for i in 0..n + 1 {
+        let a = last * f(i) / f(n)
+        let p = v2(VT_ROOF * (1.0 - s + s * cos(a)), VT_SIDE + VT_RISE * s * sin(a) / k)
+        let w = v2(VT_RISE * s * cos(a) / k, VT_ROOF * s * sin(a))
+        let u = w.mul(1.0 / w.len())
+        let q = p.add(u.mul(e))
+        if i == n { tip = p.y + e / u.y }
+        if q.x > 0.02 { half.push(q) }
+    }
+    let out: Vec<V2> = [v2(VT_ROOF + e, low)]
+    for q in half { out.push(q) }
+    out.push(v2(0.0, tip))
+    for i in 0..half.len() { let q = half[half.len() - 1 - i]; out.push(v2(-q.x, q.y)) }
+    out.push(v2(-VT_ROOF - e, low))
+    out
+}
+
+fn vt_half(h: f32) -> f32 {
+    if h <= VT_SIDE { return VT_ROOF }
+    let s = VT_SHARP
+    let q = (h - VT_SIDE) / VT_RISE
+    VT_ROOF * max(1.0 - s + sqrt(max(s * s - q * q * (2.0 * s - 1.0), 0.0)), 0.0)
+}
+fn vt_vault() -> Vec<V2> { vt_bow(0.0, VT_LOW - 0.03, VT_VAULT + 0.02, VT_LOW + VT_SPRING, VT_BOW + 0.02, 40) }
+
+fn vt_bow(x: f32, y: f32, half: f32, spring: f32, rise: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y)]
+    for i in 0..n + 1 { let t = f(i) / f(n) * PI; out.push(v2(x + half * cos(t), spring + rise * sin(t))) }
+    out.push(v2(x - half, y))
+    out
+}
+fn vt_gap() -> f32 { sqrt(VT_HOLE_R * VT_HOLE_R - VT_HOLE.z * VT_HOLE.z) }
+
+fn Kit.vt_slab(mut k: Kit, y0: f32, y1: f32) {
+    let g = std.f32.asin(-VT_HOLE.z / VT_HOLE_R)
+    let line: Vec<V2> = [v2(VT_IN - 0.06, 0.001), v2(VT_HOLE.x - vt_gap(), 0.001)]
+    for i in 1..28 { let a = mix(PI + g, -g, f(i) / 28.0); line.push(v2(VT_HOLE.x + VT_HOLE_R * cos(a), -VT_HOLE.z + VT_HOLE_R * sin(a))) }
+    line.push(v2(VT_HOLE.x + vt_gap(), 0.001))
+    for q in [v2(VT_OUT + 0.06, 0.001), v2(VT_OUT + 0.06, VT_DEEP + 0.06), v2(VT_IN - 0.06, VT_DEEP + 0.06)] { line.push(q) }
+    let b = k.put(shift(0.0, y0, 0.0).then(turn_x(-PI * 0.5)))
+    k.prism(line, 0.0, y1 - y0)
+    k.at = b
+}
+
+pub fn vet() -> Room {
+    let k = Kit.new(135)
+    k.own = vt_stuffs()
+    k.east = stands("vet")
+    k.vt_night_ward()
+    k.vt_waiting()
+    k.vt_consulting()
+    k.vt_ward()
+    k.vt_loft()
+    k.cut_ground(-5.6, 5.6, -5.0, FLAGS, 0, [vt_vault()], 45)
+    k.vt_low_front()
+    k.vt_front()
+    k.vt_roof()
+    k.vt_pavement()
+    let mid = (VT_IN + VT_OUT) * 0.5
+    let eye = v3(0.0, VT_T + 1.95, 8.0)
+    let air = v3(0.50, 0.92, 0.90)
+    let fronts: Vec<Front> = [
+        Front { x0: -VT_VAULT, y0: VT_LOW, x1: VT_VAULT, y1: VT_LOW + VT_SPRING + VT_BOW + 0.01, eye: v3(0.0, VT_LOW + 1.95, 8.0), mood: v3(0.46, 0.62, 1.12) },
+        Front { x0: -VT_OUT, y0: VT_G, x1: -VT_IN, y1: VT_G1, eye: v3(-mid, VT_G + 2.0, 8.0), mood: v3(0.46, 0.50, 0.80) },
+        Front { x0: VT_IN, y0: VT_G, x1: VT_OUT, y1: VT_HOLE.y, eye: v3(mid, VT_G + 2.0, 8.0), mood: v3(0.92, 0.66, 0.44) },
+        Front { x0: VT_IN, y0: VT_HOLE.y, x1: VT_OUT, y1: VT_U1, eye: v3(mid, VT_U + 1.95, 8.0), mood: v3(0.88, 0.66, 0.46) },
+        Front { x0: -VT_OUT, y0: VT_U, x1: -VT_IN, y1: VT_U1, eye: v3(-mid, VT_U + 1.95, 8.0), mood: v3(0.72, 0.88, 0.48) },
+        Front { x0: -VT_ROOF, y0: VT_T, x1: VT_ROOF, y1: VT_T + VT_SIDE, eye, mood: air }]
+    let cuts: [f32; 7] = [0.0, 0.34, 0.60, 0.78, 0.90, 0.97, 1.02]
+    for i in 0..6 {
+        let a = VT_SIDE + VT_RISE * cuts[i]
+        let b = VT_SIDE + VT_RISE * cuts[i + 1]
+        let wide = min(vt_half(a) + 0.10, VT_ROOF + 0.05)
+        fronts.push(Front { x0: -wide, y0: VT_T + a, x1: wide, y1: VT_T + b, eye, eave: VT_T + a, top: vt_half(b) + 0.10, mood: air, half: VT_ROOF })
+    }
+    let r = k.as_room(morning(), 5.6, 5.6, 13.5, 5.6, fronts)
+    r.moves.push(Moving { name: "the giraffe above", frames: 24, hold: 2, at: v3(VT_HOLE.x, VT_U, -0.64), ppm: 270.0 })
+    r.moves.push(Moving { name: "the giraffe below", frames: 12, hold: 4, at: v3(VT_HOLE.x, VT_G, -0.62), ppm: 270.0 })
+    r.moves.push(Moving { name: "the doctor on the steps", frames: 16, hold: 3, at: v3(3.70, VT_U, -0.48), ppm: 270.0 })
+    r.moves.push(Moving { name: "the girl who listens", frames: 16, hold: 3, at: v3(1.80, VT_G, -0.46), ppm: 270.0 })
+    r.moves.push(Moving { name: "the small elephant", frames: 20, hold: 3, at: v3(-1.62, VT_G, -0.90), ppm: 270.0 })
+    r.moves.push(Moving { name: "the lady and the dog", frames: 16, hold: 3, at: v3(-2.84, VT_G, -1.95), ppm: 270.0 })
+    r.moves.push(Moving { name: "the old man and the tortoise", frames: 16, hold: 4, at: v3(-0.84, VT_G, -1.96), ppm: 270.0 })
+    r.moves.push(Moving { name: "the children on the bench", frames: 16, hold: 3, at: v3(-3.92, VT_G, -0.84), ppm: 270.0 })
+    r.moves.push(Moving { name: "the parrot who calls", frames: 20, hold: 2, at: v3(-3.72, VT_G, -2.55), ppm: 270.0 })
+    r.moves.push(Moving { name: "the bear who listens", frames: 20, hold: 3, at: v3(-1.98, VT_U, -2.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "three rabbits with a cold", frames: 24, hold: 2, at: v3(-3.93, VT_U, -2.60), ppm: 270.0 })
+    r.moves.push(Moving { name: "the penguin in the ice", frames: 12, hold: 3, at: v3(-4.16, VT_U, -0.86), ppm: 270.0 })
+    r.moves.push(Moving { name: "the snake with eleven plasters", frames: 16, hold: 3, at: v3(-2.26, VT_U, -0.46), ppm: 270.0 })
+    r.moves.push(Moving { name: "the nurse with the hot-water bottles", frames: 14, hold: 3, at: v3(-2.98, VT_U, -1.60), ppm: 270.0 })
+    r.moves.push(Moving { name: "the fox with the broken tail", frames: 16, hold: 3, at: v3(-0.68, VT_U, -0.94), ppm: 270.0 })
+    r.moves.push(Moving { name: "five beaks and a spoon", frames: 25, hold: 2, at: v3(-2.66, VT_T, -1.10), ppm: 270.0 })
+    r.moves.push(Moving { name: "the row on the branch", frames: 16, hold: 3, at: v3(-1.70, VT_T, -0.92), ppm: 270.0 })
+    r.moves.push(Moving { name: "the duck and its new wing", frames: 20, hold: 2, at: v3(2.60, VT_T, -1.20), ppm: 270.0 })
+    r.moves.push(Moving { name: "the flamingo", frames: 14, hold: 3, at: v3(1.16, VT_T, -1.95), ppm: 270.0 })
+    r.moves.push(Moving { name: "the flying lesson", frames: 20, hold: 2, at: v3(0.10, VT_T, -1.00), ppm: 270.0 })
+    r.moves.push(Moving { name: "the bear that hibernates", frames: 16, hold: 5, at: v3(2.60, VT_LOW, -1.00), ppm: 270.0 })
+    r.moves.push(Moving { name: "bats in sleeping bags", frames: 14, hold: 4, at: v3(-1.07, VT_LOW, -1.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "the owl with the book", frames: 16, hold: 4, at: v3(-0.98, VT_LOW, -2.10), ppm: 270.0 })
+    r.moves.push(Moving { name: "a game of cards", frames: 20, hold: 3, at: v3(-2.98, VT_LOW, -1.20), ppm: 270.0 })
+    r.moves.push(Moving { name: "the night nurse", frames: 20, hold: 3, at: v3(0.02, VT_LOW, -0.60), ppm: 270.0 })
+    r.moves.push(Moving { name: "the stork", frames: 16, hold: 3, at: v3(-4.92, 11.60, -0.90), ppm: 270.0 })
+    r.moves.push(Moving { name: "neighbors under the roof", frames: 10, hold: 4, at: v3(-1.60, VT_T + 3.60, 0.12), ppm: 270.0 })
+    r.moves.push(Moving { name: "goodbye", frames: 14, hold: 3, at: v3(4.88, VT_T, 0.03), ppm: 270.0 })
+    r.moves.push(Moving { name: "before the little doors", frames: 12, hold: 3, at: v3(2.80, 0.0, 0.30), ppm: 270.0 })
+    r.moves.push(Moving { name: "the crocodile with the tooth", frames: 12, hold: 3, at: v3(-1.52, 0.0, 0.52), ppm: 270.0 })
+    r.moves.push(Moving { name: "honey", frames: 20, hold: 3, at: v3(1.415, VT_U, -1.46), ppm: 270.0 })
+    r
+}
+
+pub fn vet_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.own = vt_stuffs()
+    match i {
+        0 => { k.folk = true; k.vt_giraffe_high(t); k.folk = false }
+        1 => { k.folk = true; k.vt_giraffe_low(t); k.folk = false }
+        2 => k.vt_look_in(t)
+        3 => k.vt_listen(t)
+        4 => { k.folk = true; k.vt_elephant(t); k.folk = false }
+        5 => k.vt_alike(t)
+        6 => k.vt_old_ones(t)
+        7 => k.vt_bench(t)
+        8 => k.vt_caller(t)
+        9 => k.vt_listener(t)
+        10 => k.vt_three(t)
+        11 => k.vt_penguin(t)
+        12 => k.vt_snake(t)
+        13 => k.vt_warm(t)
+        14 => k.vt_fox(t)
+        15 => k.vt_feeding(t)
+        16 => k.vt_perched(t)
+        17 => k.vt_new_wing(t)
+        18 => k.vt_flamingo(t)
+        19 => k.vt_lesson(t)
+        20 => k.vt_hibernate(t)
+        21 => k.vt_bats(t)
+        22 => k.vt_owl(t)
+        23 => k.vt_cards(t)
+        24 => k.vt_hush(t)
+        25 => k.vt_stork(t)
+        26 => k.vt_gossip(t)
+        27 => k.vt_goodbye(t)
+        28 => k.vt_little_ones(t)
+        29 => k.vt_crocodile(t)
+        30 => k.vt_honey(t)
+        40 => k.vt_flyer((t * f(VT_COATS * 9)).to_u64())
+        _ => {}
+    }
+}
+
+pub fn vet_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(135)
+    s.vt_consulting()
+    s.vt_ward()
+    s.vt_air()
+    s
+}

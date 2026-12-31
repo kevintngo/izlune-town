@@ -1,0 +1,129 @@
+namespace town
+
+const NAME_FROM: V3 = V3 { x: -7.98, y: 11.55, z: 0.3 }
+const NAME_TO: V3 = V3 { x: 9.28, y: 11.35, z: 0.3 }
+const NAME_SAG: f32 = 1.05
+const FLAG_WIDE: f32 = 2.02
+const FLAG_LONG: f32 = 2.62
+const FLAG_NOTCH: f32 = 0.40
+const FLAG_TALL: f32 = 1.42
+struct Quill { path: Vec<V2>, wide: f32 }
+fn quill(path: [V2], wide: f32) -> Quill { Quill { path: [p for p in path], wide } }
+fn serif(x: f32, y: f32, half: f32) -> Quill { quill([v2(x - half, y), v2(x + half, y)], 0.034) }
+
+fn quills(i: u64) -> Vec<Quill> {
+    match i {
+        0 => [quill([v2(0.0, 0.02), v2(0.0, 0.98)], 0.092), serif(0.0, 0.97, 0.215), serif(0.0, 0.03, 0.215)]
+        1 => [quill([v2(-0.30, 0.955), v2(0.31, 0.955)], 0.046), quill([v2(0.245, 0.95), v2(-0.245, 0.05)], 0.088), quill([v2(-0.31, 0.045), v2(0.32, 0.045)], 0.046), quill([v2(-0.29, 0.97), v2(-0.30, 0.77)], 0.032), quill([v2(0.31, 0.03), v2(0.33, 0.25)], 0.032)]
+        2 => [quill([v2(-0.16, 0.02), v2(-0.16, 0.98)], 0.092), serif(-0.16, 0.97, 0.205), quill([v2(-0.35, 0.045), v2(0.30, 0.045)], 0.046), quill([v2(0.29, 0.03), v2(0.315, 0.27)], 0.032)]
+        3 => {
+            let bowl: Vec<V2> = [v2(-0.255, 0.98)]
+            for q in 0..13 { let a = PI + f(q) / 12.0 * PI; bowl.push(v2(0.255 * cos(a), 0.315 + 0.265 * sin(a))) }
+            bowl.push(v2(0.255, 0.98))
+            [quill(bowl, 0.066), quill([v2(-0.265, 0.30), v2(-0.265, 0.97)], 0.090), serif(-0.265, 0.97, 0.185), serif(0.255, 0.97, 0.150)]
+        }
+        4 => [quill([v2(-0.29, 0.03), v2(-0.29, 0.97)], 0.052), quill([v2(-0.30, 0.95), v2(0.30, 0.05)], 0.092), quill([v2(0.30, 0.03), v2(0.30, 0.97)], 0.052), serif(-0.29, 0.03, 0.150), serif(0.30, 0.97, 0.150), serif(-0.35, 0.97, 0.120)]
+        _ => [quill([v2(-0.17, 0.02), v2(-0.17, 0.98)], 0.092), quill([v2(-0.33, 0.955), v2(0.27, 0.955)], 0.046), quill([v2(-0.17, 0.52), v2(0.18, 0.52)], 0.042), quill([v2(-0.33, 0.045), v2(0.30, 0.045)], 0.046), quill([v2(0.265, 0.97), v2(0.28, 0.76)], 0.032), quill([v2(0.175, 0.42), v2(0.175, 0.62)], 0.028), quill([v2(0.29, 0.03), v2(0.315, 0.27)], 0.032)]
+    }
+}
+
+fn flown(p: V2, n: f32, out: f32) -> V3 {
+    let v = -p.y / FLAG_LONG
+    v3(p.x + 0.03 * v * sin(n * 2.1), p.y, out + (0.015 + 0.105 * v) * sin(p.x * 2.5 + n * 1.9 + v * 0.9))
+}
+fn hem(u: f32) -> f32 { FLAG_LONG - FLAG_NOTCH * (1.0 - abs(2.0 * u - 1.0)) }
+
+fn Kit.name_flag(mut k: Kit, i: u64, panel: u32, letter: u32, edge: u32) {
+    let n = f(i)
+    let half = FLAG_WIDE * 0.5
+    k.look = CLOTH
+    k.dye = edge
+    k.sheet(26, 20, { u, v => flown(v2((u - 0.5) * FLAG_WIDE, -hem(u) * (1.0 - v)), n, 0.0) })
+    k.tube([v3(-half + f(q) / 12.0 * FLAG_WIDE, 0.0, 0.0) for q in 0..13], [0.058], 9)
+    let rim: f32 = 0.115
+    let back = k.look
+    k.look = panel
+    k.dye = 0
+    k.sheet(26, 20, { u, v =>
+        let x = (u - 0.5) * (FLAG_WIDE - 2.0 * rim)
+        let low = hem(x / FLAG_WIDE + 0.5) - rim * 1.25
+        flown(v2(x, -rim * 1.15 - (low - rim * 1.15) * (1.0 - v)), n, 0.014)
+    })
+    k.look = back
+    k.name_letter(i, UMBER, 0.030, v2(0.022, -0.026), 0.024)
+    k.name_letter(i, letter, 0.0, V2 {}, 0.036)
+}
+
+fn Kit.name_letter(mut k: Kit, i: u64, paint: u32, more: f32, off: V2, out: f32) {
+    let n = f(i)
+    k.dye = paint
+    let from = k.tris.len()
+    let one = k.part + 1
+    for q in quills(i) {
+        let path = q.path
+        let wide = q.wide + more
+        k.sheet(umax(path.len() * 5, 14), 3, { u, v =>
+            let p = along2(path, u)
+            let a = along2(path, max(u - 0.02, 0.0))
+            let b = along2(path, min(u + 0.02, 1.0))
+            let d = v2(b.x - a.x, b.y - a.y)
+            let l = max(sqrt(d.x * d.x + d.y * d.y), 0.00001)
+            let e = abs(2.0 * u - 1.0)
+            let w = wide * (1.0 + 0.30 * e * e * e * e) * (2.0 * v - 1.0)
+            flown(v2((p.x - d.y / l * w) * FLAG_TALL + off.x, (p.y + d.x / l * w) * FLAG_TALL - 1.80 + off.y), n, out)
+        })
+    }
+    for q in from..k.tris.len() { k.tris[q].part = one }
+}
+
+pub fn share_room() -> Room {
+    let k = Kit.new(171)
+    k.look = PLASTER
+    k.dye = CREAM
+    k.flat([v3(-14.0, 0.0, 3.2), v3(14.0, 0.0, 3.2), v3(14.0, 0.0, 0.0), v3(-14.0, 0.0, 0.0)])
+    k.as_room(morning(), 14.0, 14.0, 15.0, 1.0, [])
+}
+
+pub fn share_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(172)
+    s.clear = true
+    s.together = true
+    s.part(0, V3 {}, 1, 1, FINER)
+    let one = s.dress(haired(collared(girl(7, ULTRAMARINE, WHITE), 3, WHITE), .Bun, AUBURN))
+    let t: f32 = 0.5
+    let o = slung(NAME_FROM, NAME_TO, NAME_SAG, t)
+    s.stay(one, o.add(v3(0.0, 0.05, 0.0)), PI * 0.5 - 0.62, holding(.Stroll, .Parasol, CRIMSON), 1, 1)
+    let _ = s.stay(0, slung(NAME_FROM, NAME_TO, NAME_SAG, 0.045).add(v3(0.0, 0.03, 0.0)), 0.7, Doing { act: .Dove, gait: 0.0 }, 1, 1)
+    let _ = s.stay(0, slung(NAME_FROM, NAME_TO, NAME_SAG, 0.948).add(v3(0.0, 0.03, 0.0)), -0.8, Doing { act: .Dove, gait: 0.0 }, 1, 1)
+    let _ = s.stay(0, slung(NAME_FROM, NAME_TO, NAME_SAG, 0.968).add(v3(0.0, 0.03, 0.0)), -0.3, Doing { act: .Dove, gait: 0.0 }, 1, 1)
+    s
+}
+
+pub fn share_part(mut k: Kit) {
+    let panels = [
+        k.print(.Stripes, 0.40, 0.40, SCARLET, CRIMSON, CRIMSON, CORAL), k.print(.Stars, 0.50, 0.56, FATHOM, PETROL, JADE, 0), k.print(.Harlequin, 0.42, 0.62, ORANGE, YELLOW, MUSTARD, 0),
+        k.print(.Damask, 0.62, 0.84, LILAC, PLUM, PLUM, PLUM), k.print(.Sprigs, 0.46, 0.50, LAPIS, SKYBLUE, SKYBLUE, SKYBLUE), k.print(.Scale, 0.30, 0.26, CRIMSON, CORAL, SCARLET, ROSE)
+    ]
+    let rope: Vec<V3> = [slung(NAME_FROM, NAME_TO, NAME_SAG, f(i) / 60.0) for i in 0..61]
+    k.look = CLOTH
+    k.dye = CREAM
+    k.tube(rope, [0.034], 7)
+    let gap = (NAME_TO.x - NAME_FROM.x - 6.0 * FLAG_WIDE) / 7.0
+    for i in 0..6 {
+        let x = gap * (f(i) + 1.0) + FLAG_WIDE * (f(i) + 0.5)
+        let t = x / (NAME_TO.x - NAME_FROM.x)
+        let a = slung(NAME_FROM, NAME_TO, NAME_SAG, t - 0.05)
+        let b = slung(NAME_FROM, NAME_TO, NAME_SAG, t + 0.05)
+        let back = k.put(shift(0.0, 0.0, 0.0).then(shift(slung(NAME_FROM, NAME_TO, NAME_SAG, t).x, slung(NAME_FROM, NAME_TO, NAME_SAG, t).y, NAME_FROM.z)).then(turn_z((b.y - a.y) / (b.x - a.x))))
+        k.name_flag(i, panels[i], CREAM, CREAM)
+        k.at = back
+    }
+}
+
+pub fn share_leaf() -> Leaf needs { std.tasks.Tasks } {
+    let room = share_room()
+    let fr = room.frame(DOTS)
+    let r = Leaf { name: "share", x: stands("lake") * DOTS - fr.cx, y: -fr.cy, w: fr.w, h: fr.h, foot: -fr.cy, street: true, skirt: [] }
+    r.seat(unsort(fold_cast("share", room, share_folk()).bytes))
+    r
+}

@@ -1,0 +1,167 @@
+namespace town
+
+const TH_P_DRIVE: u64 = 0
+const TH_P_ROW: u64 = 1
+const TH_P_ROW1: u64 = 2
+const TH_P_ROW2: u64 = 3
+const TH_P_SHIP: u64 = 4
+const TH_P_MOON: u64 = 5
+const TH_P_FISH: u64 = 6
+const TH_P_BATON: u64 = 7
+const TH_P_CAPSTAN: u64 = 8
+const TH_P_ROPES: u64 = 9
+const TH_P_TEARS: u64 = 10
+const TH_P_HAT: u64 = 11
+const TH_P_BONBON: u64 = 12
+const TH_P_SUN: u64 = 13
+const TH_P_WIND: u64 = 14
+const TH_P_GHOST: u64 = 15
+const TH_P_SNOW: u64 = 16
+const TH_P_NET: u64 = 17
+const TH_P_LACES: u64 = 18
+const TH_P_LION: u64 = 19
+const TH_P_BEARD: u64 = 20
+const TH_P_GREEN: u64 = 21
+const TH_P_POPPY: u64 = 22
+const TH_P_JUDGE: u64 = 23
+const TH_P_CAT: u64 = 24
+const TH_P_PAGE: u64 = 25
+const TH_P_FLORA: u64 = 26
+const TH_P_POST: u64 = 27
+const TH_P_GLASS: u64 = 28
+const TH_HERO: u32 = 0
+const TH_DIVA: u32 = 1
+const TH_FISHER: u32 = 2
+const TH_MAESTRO: u32 = 3
+const TH_TURNER: u32 = 4
+const TH_WEEPER: u32 = 5
+const TH_SMALL_MAN: u32 = 6
+const TH_HATTED: u32 = 7
+const TH_SWEET: u32 = 8
+const TH_CROSS: u32 = 9
+const TH_SUN: u32 = 10
+const TH_WINDY: u32 = 11
+const TH_SNOWMAN: u32 = 12
+const TH_DOZER: u32 = 13
+const TH_DANCER: u32 = 14
+const TH_DRESSER: u32 = 15
+const TH_LION: u32 = 16
+const TH_BEARDED: u32 = 17
+const TH_GREENER: u32 = 18
+const TH_POPPY: u32 = 19
+const TH_CRITIC: u32 = 20
+const TH_PAGE: u32 = 21
+const TH_FLORA: u32 = 22
+const TH_CAPTAIN: u32 = 23
+
+fn Stage.th_cast(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress((Body { tall: 1.42 }, Wear { garb: .Tunic, main: COBALT, band: AMBER, under: WHITE, legs: CREAM, hose: CREAM, shoes: UMBER, boots: true, long: 2.4, flare: 0.10, arms: 3, collar: 3, cape: SCARLET, belt: 1, gilt: true, hair: CHESTNUT, style: .Wavy, hat: .Beret, hat_dye: SCARLET, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.40, woman: true }, Wear { main: WHITE, band: ROSE, under: WHITE, vest: 0, long: 4.6, flare: 0.10, hose: WHITE, shoes: ROSE, arms: 3, hair: RAVEN, style: .Curls, hat: .Flower, hat_dye: ROSE, skin: FAIR, gilt: true }))
+    let _ = s.dress((Body { tall: 1.42 }, Wear { garb: .Shirt, under: WHITE, legs: OCHRE, vest: OCHRE, shoes: UMBER, arms: 1, collar: 1, band: CORAL, hair: AUBURN, style: .Tousled, beard: .Lip, hat: .Cap, hat_dye: UMBER, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.46, girth: 0.95 }, Wear { garb: .Coat, main: NAVY, band: NAVY, under: WHITE, vest: WHITE, legs: DUSK, shoes: UMBER, long: 3.4, flare: 0.09, collar: 1, hair: SILVER, style: .Swept, skin: PEACH, glasses: true }))
+    let _ = s.dress((Body { tall: 1.52, girth: 1.28 }, Wear { garb: .Shirt, under: CREAM, legs: UMBER, vest: 0, band: CRIMSON, belt: 1, shoes: UMBER, boots: true, arms: 1, collar: 1, hair: UMBER, style: .Short, beard: .Full, skin: HONEY }))
+    let _ = s.dress((Body { tall: 1.44, woman: true }, Wear { main: TEAL, band: LEMON, under: WHITE, long: 5.0, flare: 0.10, hose: WHITE, shoes: TEAL, arms: 3, hair: AUBURN, style: .Bun, skin: PEACH, collar: 3 }))
+    let _ = s.dress((Body { tall: 1.24, girth: 1.12 }, Wear { garb: .Coat, main: MUSTARD, band: UMBER, under: WHITE, vest: TEAL, legs: UMBER, shoes: UMBER, long: 2.6, flare: 0.08, collar: 1, hair: AUBURN, style: .Bald, beard: .Lip, skin: FAIR, glasses: true }))
+    let _ = s.dress((Body { tall: 1.46, woman: true, girth: 1.10 }, Wear { main: LILAC, band: VIOLET, under: WHITE, long: 5.0, flare: 0.11, hose: WHITE, shoes: VIOLET, arms: 3, collar: 2, hair: BLOND, style: .Bun, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.46, girth: 1.30 }, Wear { garb: .Coat, main: LAVENDER, band: WHITE, under: WHITE, vest: LEMON, legs: DUSK, shoes: UMBER, long: 2.6, flare: 0.09, collar: 1, hair: AUBURN, style: .Short, beard: .Lip, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.48, woman: true, girth: 0.92 }, Wear { main: EMERALD, band: CREAM, under: WHITE, long: 5.0, flare: 0.09, hose: WHITE, shoes: UMBER, arms: 0, collar: 3, hair: SILVER, style: .Bun, skin: FAIR, glasses: true }))
+    let _ = s.dress((Body { tall: 1.42 }, Wear { garb: .Shirt, under: YELLOW, legs: AMBER, vest: 0, hose: ORANGE, shoes: CORAL, band: ORANGE, arms: 0, collar: 1, hair: AUBURN, style: .Short, beard: .Lip, skin: PEACH }))
+    let _ = s.dress(hatted(boy(12, CORAL, TEAL), .Cap, UMBER, UMBER))
+    let _ = s.dress((Body { tall: 1.46 }, Wear { garb: .Shirt, under: WHITE, legs: RUST, vest: MUSTARD, band: CORAL, belt: 1, shoes: UMBER, arms: 1, collar: 4, hair: RAVEN, style: .Tousled, skin: HONEY, hat: .Cap, hat_dye: CORAL }))
+    let _ = s.dress((Body { tall: 1.44, girth: 1.15 }, Wear { garb: .Shirt, under: CREAM, legs: CORAL, vest: SAGE, band: CORAL, shoes: UMBER, arms: 1, collar: 1, hair: AUBURN, style: .Tousled, beard: .Full, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.44, woman: true, girth: 0.92 }, Wear { main: WHITE, band: SKYBLUE, under: WHITE, vest: SKYBLUE, long: 0.9, flare: 0.02, legs: PINK, hose: 0, shoes: CORAL, arms: 4, hair: RAVEN, style: .Bun, hat: .Flower, hat_dye: SKYBLUE, skin: HONEY }))
+    let _ = s.dress((Body { tall: 1.40, woman: true, girth: 1.18 }, Wear { main: TEAL, band: WHITE, under: WHITE, vest: 0, apron: WHITE, long: 4.8, flare: 0.13, hose: WHITE, shoes: UMBER, arms: 1, collar: 5, hair: AUBURN, style: .Bun, skin: PEACH, glasses: true }))
+    let _ = s.dress((Body { tall: 1.48, girth: 1.22 }, Wear { garb: .Shirt, under: AMBER, legs: AMBER, vest: 0, band: AMBER, shoes: AMBER, arms: 0, collar: 0, hair: UMBER, style: .Swept, beard: .Lip, skin: PEACH }))
+    let _ = s.dress((Body { tall: 0.98, grown: 0.42 }, Wear { garb: .Robe, main: TEAL, band: LEMON, under: MINT, long: 4.6, flare: 0.10, shoes: UMBER, arms: 2, hair: CHESTNUT, style: .Tousled, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.46, woman: true }, Wear { garb: .Tunic, main: WHITE, band: CORAL, under: COBALT, long: 1.5, flare: 0.10, legs: COBALT, hose: CORAL, shoes: CORAL, arms: 1, belt: 1, hair: BLOND, style: .Braids, hat: .Kerchief, hat_dye: CORAL, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.50 }, Wear { garb: .Shirt, under: YELLOW, legs: DUSK, vest: 0, band: CORAL, hose: LILAC, shoes: LILAC, arms: 1, collar: 1, hair: RAVEN, style: .Curls, skin: BRONZE }))
+    let _ = s.dress((Body { tall: 1.38, girth: 1.22 }, Wear { garb: .Tunic, main: PLUM, band: LEMON, under: WHITE, long: 2.2, flare: 0.13, legs: SAND, hose: LEMON, shoes: LEMON, arms: 2, collar: 4, hair: SILVER, style: .Swept, beard: .Chin, hat: .Beret, hat_dye: TEAL, glasses: true, skin: PEACH }))
+    let _ = s.dress((Body { tall: 1.20, grown: 0.62 }, Wear { garb: .Shirt, under: WHITE, legs: DUSK, vest: MUSTARD, shoes: UMBER, arms: 1, collar: 1, band: CORAL, hair: RAVEN, style: .Tousled, skin: HONEY }))
+    let _ = s.dress((Body { tall: 1.34, woman: true, girth: 0.96, grown: 0.85 }, Wear { main: SKYBLUE, band: WHITE, under: WHITE, vest: COBALT, apron: CREAM, long: 4.7, flare: 0.13, hose: WHITE, shoes: UMBER, arms: 1, hair: AUBURN, style: .Braids, hat: .Flower, hat_dye: CORAL, skin: PEACH }))
+    let one = grandpa(10, TEAL, CREAM)
+    let _ = s.dress((Body { tall: 1.29, ..one.0 }, Wear { beard: .Lip, ..one.1 }))
+    s.part(0, TH_WHEEL.add(v3(0.0, 0.0, 0.02)), 24, 2, FINER)
+    for r in 0..3 {
+        let shots: Vec<Shot> = [Shot { who: 1 + r.to_u32(), part: 1, t: 0.0 }]
+        let track: Vec<Beat> = [Beat { cel: 0, at: v3(th_eye_of(r, f(q / 2) / 24.0).x, TH_DECK, TH_ROW_Z[r]) } for q in 0..48]
+        s.actors.push(Actor { shots, track, fixed: false, ppm: FINER, airy: true })
+    }
+    s.part(4, TH_SHIP, 24, 2, FINER)
+    s.part(5, TH_MOON, 16, 3, FINER)
+    s.part(6, v3(0.36, TH_DECK, -1.36), 16, 3, FINER)
+    s.part(7, TH_BATON, 24, 2, FINER)
+    s.part(8, v3(TH_CAP.x, TH_CAP.y, -0.75), 24, 2, FINER)
+    s.part(9, v3(TH_CAP.x, TH_CAP.y + 2.0, -0.80), 8, 1, FINER)
+    s.part(10, v3(TH_STALLS[2].0, TH_ROW_Y[0], TH_SEAT_Z[0]), 18, 4, FINER)
+    s.part(11, v3(TH_STALLS[4].0, TH_ROW_Y[1], TH_SEAT_Z[1]), 16, 4, FINER)
+    s.part(12, v3(TH_BOXES[3].0, TH_TIER[1], TH_BOXES[3].1), 18, 4, FINER)
+    s.part(13, v3(TH_LIFT.x, TH_LOW + TH_LIFT.y, TH_LIFT.z), 18, 4, FINER)
+    s.part(14, v3(TH_WINDER.x + 0.3, TH_WINDER.y, TH_WINDER.z), 12, 2, FINER)
+    s.part(15, v3(TH_GX + TH_CHAIR.x, TH_LOW, TH_CHAIR.z + 0.30), 16, 5, FINER)
+    s.part(16, v3(TH_SNOW_X, TH_UP + TH_BRIDGE, TH_BRIDGE_Z + 0.24), 18, 3, FINER)
+    s.part(17, v3(-1.07, TH_NET_A.y - 0.6, TH_NET_A.z), 14, 5, FINER)
+    s.part(18, TH_LACED, 18, 3, FINER)
+    s.part(19, TH_LION_AT.add(v3(0.0, 0.0, 0.05)), 18, 4, FINER)
+    s.part(20, TH_BEARD_AT, 16, 4, FINER)
+    let o = v3(TH_CX, TH_LOFT, 0.0)
+    s.part(21, o.add(TH_BRUSH_A).add(v3(-0.2, 0.0, 0.05)), 16, 4, FINER)
+    s.part(22, o.add(TH_BRUSH_B).add(v3(0.2, 0.0, 0.05)), 18, 4, FINER)
+    s.part(23, o.add(TH_JUDGE), 16, 5, FINER)
+    s.part(24, o.add(TH_GREENPAW), 8, 6, FINER)
+    s.part(25, TH_BOY_AT.add(v3(0.0, 0.0, 0.05)), 16, 5, FINER)
+    s.part(26, TH_GIRL_AT, 16, 5, FINER)
+    let shots: Vec<Shot> = [Shot { who: 27, part: 1, t: 0.0 }, Shot { who: 27, part: 1, t: 0.5 }]
+    let track: Vec<Beat> = [Beat { cel: if f(q) / 80.0 > 0.41 && f(q) / 80.0 < 0.90 { 1 } else { 0 }, at: v3(TH_CORD.x - 0.047, mix(TH_CORD_LOW + 0.36, TH_CORD_TOP + 0.34, th_haul(f(q) / 80.0)), TH_CORD.z + 0.01) } for q in 0..80]
+    s.actors.push(Actor { shots, track, fixed: false, ppm: FINER, airy: true })
+    s.part(28, v3(TH_BOXES[0].0, TH_TIER[0], TH_BOXES[0].1), 16, 4, FINER)
+    s.th_audience()
+    s.th_players()
+}
+
+fn Stage.th_in_row(mut s: Stage, who: u32, i: u64, d: Doing, cels: u64, hold: u64) {
+    let q = TH_STALLS[i]
+    s.stay(who, v3(q.0, TH_ROW_Y[q.1], TH_SEAT_Z[q.1]), q.2, d, cels, hold)
+}
+
+fn Stage.th_in_box(mut s: Stage, who: u32, i: u64, d: Doing, cels: u64, hold: u64) {
+    let q = TH_BOXES[i]
+    s.stay(who, v3(q.0, TH_TIER[q.2], q.1), q.3, d, cels, hold)
+}
+
+fn Stage.th_audience(mut s: Stage) needs { std.tasks.Tasks } {
+    let child = s.dress(girl(3, YELLOW, WHITE))
+    let c = TH_STALLS[0]
+    s.stay(child, v3(c.0, TH_ROW_Y[0] + 0.285, TH_SEAT_Z[0] + 0.02), c.2, Doing { act: .Point, side: -1.0 }, 16, 3)
+    let father = s.dress(haired(collared(gentleman(4, SAGE, CREAM, UMBER), 1, WHITE), .Short, RAVEN))
+    s.th_in_row(father, 1, Doing { act: .Cheer, high: 0.285 }, 12, 2)
+    let old = s.dress(grandpa(5, DUSK, UMBER))
+    s.th_in_row(old, 3, Doing { act: .Doze, high: 0.285 }, 12, 4)
+    let friend = s.dress(collared(gentleman(7, SKYBLUE, WHITE, NAVY), 1, CORAL))
+    s.th_in_row(friend, 5, Doing { act: .Eat, high: 0.285, far: 0.31, hold: .Fruit, dye: CRIMSON }, 14, 3)
+    let she = s.dress(haired(lady(8, SKYBLUE, WHITE), .Braid, CHESTNUT))
+    s.th_in_row(she, 6, Doing { act: .Sit, high: 0.285, side: -1.0 }, 12, 4)
+    let he = s.dress(haired(gentleman(9, CORAL, WHITE, UMBER), .Tousled, RAVEN))
+    s.th_in_row(he, 7, Doing { act: .Sit, high: 0.285 }, 12, 4)
+    let gran = s.dress(granny(11, PLUM, CREAM))
+    s.th_in_box(gran, 1, Doing { act: .Fan, high: 0.285, far: 1.0, dye: SKYBLUE }, 16, 2)
+    let two = haired(lady(12, WHITE, ROSE), .Curls, AUBURN)
+    let miss = s.dress((Body { tall: 1.30, ..two.0 }, two.1))
+    s.th_in_box(miss, 2, Doing { act: .Lean, far: 0.56 }, 12, 4)
+    let twin = s.dress(boy(13, WHITE, COBALT))
+    let q = TH_BOXES[5]
+    s.stay(twin, v3(q.0, TH_TIER[1] + 0.26, q.1), q.3, Doing { act: .Wave }, 12, 3)
+}
+
+fn Stage.th_players(mut s: Stage) needs { std.tasks.Tasks } {
+    let list: [(Act, u32, f32); 4] = [(.Harp, 0, 0.0), (.Cello, 1, 0.0), (.Violin, 2, 1.0), (.Flute, 3, 1.0)]
+    for i in 0..4 {
+        let who = s.dress(match i {
+            0 => haired(lady(21, WHITE, AMBER), .Long, BLOND)
+            1 => collared(gentleman(22, UMBER, AMBER, UMBER), 1, WHITE)
+            2 => haired(collared(gentleman(23, RUST, CREAM, UMBER), 1, WHITE), .Tousled, RAVEN)
+            _ => lady(24, VIOLET, WHITE)
+        })
+        let q = TH_PLAYERS[i]
+        s.stay(who, v3(q.0, TH_PIT, q.1), q.2, Doing { act: list[i].0, high: 0.285, far: list[i].2, hold: .Nothing }, 16, 2)
+    }
+}

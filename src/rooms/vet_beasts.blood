@@ -1,0 +1,219 @@
+namespace town
+
+fn vt_cut(c: Clay, step_: f32, way: Flow) -> Vec<Tri> {
+    let lo = v3(1.0e9, 1.0e9, 1.0e9)
+    let hi = v3(-1.0e9, -1.0e9, -1.0e9)
+    for l in c.lumps {
+        if l.cut { continue }
+        let r = if l.kind == 2 { max(l.r.x, max(l.r.y, l.r.z)) } else { max(l.r0, max(l.rm, l.r1)) }
+        let b = if l.kind == 2 { l.a } else { l.b }
+        lo = v3(min(lo.x, min(l.a.x, b.x) - r), min(lo.y, min(l.a.y, b.y) - r), min(lo.z, min(l.a.z, b.z) - r))
+        hi = v3(max(hi.x, max(l.a.x, b.x) + r), max(hi.y, max(l.a.y, b.y) + r), max(hi.z, max(l.a.z, b.z) + r))
+    }
+    let size = step_ * f(SIDE)
+    let nx = ((hi.x - lo.x) / size).to_u64() + 2
+    let ny = ((hi.y - lo.y) / size).to_u64() + 2
+    let nz = ((hi.z - lo.z) / size).to_u64() + 2
+    let o = v3(lo.x - step_ * 2.0, lo.y - step_ * 2.0, lo.z - step_ * 2.0)
+    let out: Vec<Tri> = []
+    for z in 0..nz { for y in 0..ny { for x in 0..nx {
+        for t in chip(v3(o.x + f(x) * size, o.y + f(y) * size, o.z + f(z) * size), step_, 0, 0, c.lumps, way) { out.push(t) }
+    } } }
+    out
+}
+
+fn Kit.vt_clay(mut k: Kit, c: Clay, step_: f32, way: Flow, paint: V3 -> (u32, u32)) {
+    let all: Vec<Tri> = []
+    for t in vt_cut(c, step_, way) {
+        let q = paint(t.a.add(t.b).add(t.c).mul(1.0 / 3.0))
+        all.push(Tri { look: q.0, dye: q.1, ..t })
+    }
+    k.stamp(all, Xf {})
+}
+
+fn vt_out(c: Clay, p: V3) -> V3 {
+    let h: f32 = 0.006
+    v3(depth_in(c.lumps, v3(p.x + h, p.y, p.z)) - depth_in(c.lumps, v3(p.x - h, p.y, p.z)), depth_in(c.lumps, v3(p.x, p.y + h, p.z)) - depth_in(c.lumps, v3(p.x, p.y - h, p.z)), depth_in(c.lumps, v3(p.x, p.y, p.z + h)) - depth_in(c.lumps, v3(p.x, p.y, p.z - h))).norm()
+}
+
+fn vt_onto(c: Clay, p: V3, way: V3, off: f32) -> (V3, bool) {
+    let q = p
+    for i in 0..70 {
+        let d = depth_in(c.lumps, q)
+        if d < 0.003 { return (q.go(vt_out(c, q), off), true) }
+        if d > 2.0 { return (p, false) }
+        q = q.go(way, max(d * 0.75, 0.003))
+    }
+    (q, depth_in(c.lumps, q) < 0.02)
+}
+fn Kit.vt_dab(mut k: Kit, p: V3, way: V3, long: f32, wide: f32, ink: u32, strong: f32) { let d = way.norm(); k.touch([p.go(d, -long * 0.5), p.go(d, long * 0.5)], wide * FINER * k.at.x.len(), ink, 1, strong) }
+
+fn vt_cells(sites: [V2], gap: f32, reach_: f32) -> Vec<Vec<V2>> {
+    let out: Vec<Vec<V2>> = []
+    for i in 0..sites.len() {
+        let o = sites[i]
+        let line: Vec<V2> = [v2(o.x + reach_, o.y - reach_), v2(o.x + reach_, o.y + reach_), v2(o.x - reach_, o.y + reach_), v2(o.x - reach_, o.y - reach_)]
+        for j in 0..sites.len() {
+            if j == i { continue }
+            let way = sites[j].sub(o)
+            let l = way.len()
+            if l > reach_ * 2.9 || l < 0.0001 { continue }
+            let d = way.mul(1.0 / l)
+            let far = l * 0.5 - gap * 0.5
+            let kept: Vec<V2> = []
+            for q in 0..line.len() {
+                let a = line[q]
+                let b = line[(q + 1) % line.len()]
+                let da = a.sub(o).dot(d) - far
+                let db = b.sub(o).dot(d) - far
+                if da <= 0.0 { kept.push(a) }
+                if (da < 0.0 && db > 0.0) || (da > 0.0 && db < 0.0) { kept.push(a.lerp(b, da / (da - db))) }
+            }
+            line = kept
+            if line.len() < 3 { break }
+        }
+        for turn_ in 0..2 {
+            if line.len() < 3 { break }
+            let soft: Vec<V2> = []
+            for q in 0..line.len() { let a = line[q]; let b = line[(q + 1) % line.len()]; soft.push(a.lerp(b, 0.24)); soft.push(a.lerp(b, 0.76)) }
+            line = soft
+        }
+        out.push(line)
+    }
+    out
+}
+
+fn Kit.vt_patch(mut k: Kit, line: [V2], mid: V2, onto: V2 -> (V3, V3, bool)) {
+    let n = line.len()
+    if n < 3 { return }
+    let o = onto(mid)
+    if !o.2 { return }
+    let rings: Vec<(V3, V3)> = []
+    let shares: [f32; 3] = [0.40, 0.75, 1.0]
+    let ends: Vec<V2> = []
+    for q in line {
+        let t: f32 = 1.0
+        while t > 0.1 && !onto(mid.lerp(q, t)).2 { t -= 0.12 }
+        ends.push(mid.lerp(q, max(t, 0.05)))
+    }
+    for s in shares { for q in ends { let p = onto(mid.lerp(q, s)); rings.push((p.0, p.1)) } }
+    let _ = k.fresh()
+    for i in 0..n {
+        let j = (i + 1) % n
+        k.tri(o.0, rings[i].0, rings[j].0, o.1, rings[i].1, rings[j].1, V2 {}, V2 {}, V2 {})
+        for r in 0..2 {
+            let a = rings[r * n + i]
+            let b = rings[r * n + j]
+            let c = rings[(r + 1) * n + j]
+            let e = rings[(r + 1) * n + i]
+            k.tri(a.0, e.0, c.0, a.1, e.1, c.1, V2 {}, V2 {}, V2 {})
+            k.tri(a.0, c.0, b.0, a.1, c.1, b.1, V2 {}, V2 {}, V2 {})
+        }
+    }
+}
+
+fn Kit.vt_eye(mut k: Kit, p: V3, up: V3, side: V3, r: f32, open: f32) {
+    let big = k.at.x.len()
+    if open < 0.3 {
+        k.touch([p.go(side, -r * 0.95).go(up, r * 0.10), p.go(side, -r * 0.35).go(up, -r * 0.22), p.go(side, r * 0.35).go(up, -r * 0.22), p.go(side, r * 0.95).go(up, r * 0.10)], max(r * 0.40 * FINER * big, 2.0), 25, 3, 1.0)
+        return
+    }
+    k.touch([p.go(up, -r * open), p.go(up, r * open)], r * 1.55 * FINER * big, 25, 1, 1.0)
+    let g = p.go(up, r * 0.34 * open).go(side, r * 0.20).go(side.cross(up).norm(), 0.003)
+    let dark = r * 1.55 * FINER * big
+    let light = min(max(dark * 0.34, 3.4), dark * 0.50)
+    let l = light * 0.52 / (FINER * big)
+    k.touch([g.go(up, -l), g.go(up, l)], light, 1, 1, 1.0)
+}
+struct VtLine { at: Vec<V3>, run: Vec<f32>, rad: Vec<f32> }
+
+fn vt_line(points: [V3], rads: [f32], fine: u64) -> VtLine {
+    let at = curve(points, fine)
+    let run: Vec<f32> = [0.0]
+    let rad: Vec<f32> = [rads[0]]
+    for i in 1..at.len() {
+        run.push(run[i - 1] + at[i].sub(at[i - 1]).len())
+        let q = f(i) / f(fine)
+        let j = umin(q.to_u64(), rads.len() - 2)
+        rad.push(mix(rads[j], rads[j + 1], step(0.0, 1.0, q - f(j)) * 0.5 + (q - f(j)) * 0.5))
+    }
+    VtLine { at, run, rad }
+}
+fn VtLine.vt_long(l: VtLine) -> f32 { l.run[l.run.len() - 1] }
+
+fn VtLine.vt_point(l: VtLine, s: f32) -> (V3, V3, f32) {
+    let i: u64 = 1
+    let last = l.at.len() - 1
+    while i < last && l.run[i] < s { i += 1 }
+    let t = (s - l.run[i - 1]) / max(l.run[i] - l.run[i - 1], 0.0001)
+    let a = l.at[if i > 1 { i - 2 } else { 0 }]
+    let b = l.at[umin(i + 1, last)]
+    (l.at[i - 1].lerp(l.at[i], t), b.sub(a).norm(), mix(l.rad[i - 1], l.rad[i], sat(t)))
+}
+fn vt_across(way: V3) -> (V3, V3) { let see = v3(0.0, 0.0, 1.0); let a = see.go(way, -see.dot(way)).norm(); (a, way.cross(a).norm().mul(-1.0)) }
+
+fn Kit.vt_bird(mut k: Kit, r: f32, back_: u32, breast: u32, shut: f32, gape: f32) {
+    let b = k.put(scale(r, r, r))
+    k.look = VT_SOFT
+    k.dye = back_
+    k.ball(v3(0.0, 0.02, -0.10), v3(0.92, 0.94, 1.10), 16)
+    k.ball(v3(0.0, 0.92, 0.28), v3(0.70, 0.66, 0.68), 16)
+    k.dye = breast
+    k.ball(v3(0.0, -0.06, 0.22), v3(0.76, 0.76, 0.86), 14)
+    k.ball(v3(0.0, 0.80, 0.46), v3(0.52, 0.42, 0.52), 12)
+    k.dye = back_
+    for m in [-1.0f32, 1.0] { k.sheet(5, 7, { u, v => let q = v; let half = 0.46 * power(sin(PI * mix(0.18, 1.0, q)), 0.7); v3(m * (0.90 - 0.42 * q * q + 0.10 * (1.0 - (u * 2.0 - 1.0) * (u * 2.0 - 1.0))), 0.20 - 0.30 * q + (u * 2.0 - 1.0) * half, 0.42 - 1.75 * q) }) }
+    k.sheet(4, 3, { u, v => v3((u - 0.5) * mix(0.5, 0.72, v), 0.02 - 0.14 * v, -1.05 - 0.95 * v) })
+    k.dye = ORANGE
+    if gape > 0.05 {
+        k.dye = SCARLET
+        k.ball(v3(0.0, 0.86, 0.92), v3(0.26, 0.10 + 0.24 * gape, 0.20), 10)
+        k.dye = ORANGE
+        k.tube([v3(0.0, 0.98 + 0.20 * gape, 0.84), v3(0.0, 0.98 + 0.34 * gape, 1.24)], [0.20, 0.02], 8)
+        k.tube([v3(0.0, 0.80 - 0.22 * gape, 0.84), v3(0.0, 0.78 - 0.36 * gape, 1.18)], [0.19, 0.02], 8)
+    } else { k.tube([v3(0.0, 0.88, 0.84), v3(0.0, 0.84, 1.26)], [0.17, 0.02], 8) }
+    k.dye = 0
+    for m in [-1.0f32, 1.0] {
+        let p = v3(0.52 * m, 1.02, 0.80)
+        let n = v3(0.70 * m, 0.25, 0.66).norm()
+        k.vt_eye(p.go(n, 0.05), v3(0.0, 1.0, 0.0), v3(0.68 * m, 0.0, -0.72).mul(m), 0.17, 1.0 - shut)
+    }
+    k.at = b
+}
+
+fn Kit.vt_flaps(mut k: Kit, r: f32, a: f32, color: u32) {
+    let b = k.put(scale(r, r, r))
+    k.look = VT_SOFT
+    k.dye = color
+    for m in [-1.0f32, 1.0] {
+        let o = v3(0.72 * m, 0.30, -0.02)
+        let e = v3(cos(a) * m, sin(a), -0.10)
+        let d = v3(-sin(a) * m, cos(a), 0.0).mul(-1.0)
+        k.sheet(12, 5, { u, v => let q = u * 3.0; let g = q - std.f32.floor(min(q, 2.999)); let long = (1.18 - 0.30 * u + 0.16 * sin(PI * g)) * v; o.go(e, long).go(d, (u - 0.18) * (0.30 + 0.62 * v)).add(v3(0.0, 0.0, 0.10 * sin(PI * v))) })
+    }
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.vt_throat(mut k: Kit, s: f32, open: f32) {
+    let b = k.put(scale(s, s, s))
+    let rim = [vt_rim(f(i) / 20.0, open) for i in 0..21]
+    k.look = VT_SOFT
+    k.dye = SCARLET
+    k.sheet(20, 3, { u, v => let q = vt_rim(u, open); v3(q.x * v, q.y * v, q.z - 0.55 * (1.0 - v)) })
+    k.dye = PINK
+    k.ball(v3(0.0, -0.30 * open, -0.12), v3(0.26, 0.10 + 0.10 * open, 0.20), 8)
+    k.dye = ORANGE
+    k.tube(rim, [0.155], 7)
+    k.dye = 0
+    k.at = b
+}
+
+fn vt_rim(u: f32, open: f32) -> V3 {
+    let a = u * TAU
+    let c = cos(a)
+    let s = sin(a)
+    let x = power(abs(c), 1.45) * if c < 0.0 { -1.0 } else { 1.0 }
+    let y = power(abs(s), 1.45) * if s < 0.0 { -1.0 } else { 1.0 }
+    v3(x, y * open, 0.34 * abs(y) - 0.24 * abs(x))
+}

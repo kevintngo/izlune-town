@@ -1,0 +1,197 @@
+namespace town
+
+const WM_DEN: f32 = -4.30
+const WM_DEN_HALF: f32 = 0.94
+const WM_DEN_TOP: f32 = -3.46
+const WM_REEL: V3 = V3 { x: -4.28, y: -4.555, z: -0.58 }
+const WM_REEL_R: f32 = 0.241
+
+fn wm_den_hole() -> Vec<V2> {
+    let out: Vec<V2> = [v2(WM_DEN + WM_DEN_HALF, WM_VAULT)]
+    for q in 0..29 {
+        let a = PI * f(q) / 28.0
+        let c = cos(a)
+        let r = 1.0 + 0.045 * noise2(cos(a) * 2.2 + 5.0, sin(a) * 2.2, 131)
+        out.push(v2(WM_DEN + WM_DEN_HALF * r * if c < 0.0 { -power(-c, 0.80) } else { power(c, 0.80) }, -4.36 + (WM_DEN_TOP + 4.36) * r * power(sin(a), 0.80)))
+    }
+    out.push(v2(WM_DEN - WM_DEN_HALF, WM_VAULT))
+    out
+}
+fn wm_den_front() -> Front { Front { x0: WM_DEN - WM_DEN_HALF - 0.06, y0: WM_VAULT - 0.01, x1: WM_DEN + WM_DEN_HALF + 0.06, y1: WM_DEN_TOP + 0.06, eye: v3(WM_DEN, -3.98, 6.0), mood: v3(1.10, 0.78, 0.46), half: 1.0 } }
+fn wm_spool_at() -> V3 { v3(WM_CX - 2.84 * 0.80, WM_VAULT + 0.006, WM_RIDE_Z + 2.84 * 0.60) }
+
+fn Kit.wm_mouse(mut k: Kit, s: f32, fur: u32, scarf: u32, sit: bool, up: f32, sway_: f32) {
+    let base = k.put(scale(s, s, s))
+    k.look = WM_LATH
+    k.dye = fur
+    k.turned(0.0, 0.03, 0.0, [v2(0.0, 0.0), v2(0.155, 0.01), v2(0.200, 0.12), v2(0.185, 0.27), v2(0.120, 0.43), v2(0.0, 0.50)], 14)
+    if !sit { for m in [-1.0f32, 1.0] { k.ball(v3(0.105 * m, 0.030, 0.120), v3(0.060, 0.032, 0.095), 8) } }
+    let h = k.put(shift(0.0, 0.610, 0.040).then(turn_y(0.25 * sway_)).then(turn_z(0.12 * sway_)))
+    k.dye = fur
+    k.ball(v3(0.0, 0.0, 0.0), v3(0.185, 0.165, 0.176), 14)
+    k.tube([v3(0.0, -0.030, 0.110), v3(0.0, -0.046, 0.195), v3(0.0, -0.050, 0.250)], [0.108, 0.068, 0.034], 9)
+    for m in [-1.0f32, 1.0] {
+        k.dye = fur
+        k.ball(v3(0.165 * m, 0.170, -0.030), v3(0.132, 0.136, 0.040), 12)
+        k.dye = ROSE
+        k.ball(v3(0.165 * m, 0.165, 0.012), v3(0.090, 0.094, 0.024), 10)
+        k.touch([v3(0.094 * m, 0.064, 0.176), v3(0.097 * m, 0.020, 0.180)], 15.0 * s, 0, 1, 1.0)
+        k.touch([v3(0.088 * m, 0.058, 0.196), v3(0.089 * m, 0.048, 0.197)], 5.5 * s, 1, 1, 1.0)
+    }
+    k.dye = CRIMSON
+    k.ball(v3(0.0, -0.044, 0.266), v3(0.038, 0.032, 0.030), 8)
+    k.at = h
+    k.dye = scarf
+    k.tube([v3(cos(f(i) / 14.0 * TAU) * 0.120, 0.455, sin(f(i) / 14.0 * TAU) * 0.115 + 0.012) for i in 0..15], [0.050], 8)
+    k.ball(v3(0.060, 0.375, 0.145), v3(0.036, 0.090, 0.022), 8)
+    k.dye = fur
+    let hand = v3(-0.225, 0.330, 0.110).lerp(v3(-0.300 - 0.045 * sway_, 0.640, 0.080), up)
+    k.tube([v3(-0.120, 0.375, 0.040), hand], [0.050, 0.040], 7)
+    k.tube([v3(0.120, 0.375, 0.040), v3(0.150, 0.265, 0.180)], [0.050, 0.038], 7)
+    if !sit { k.tube(curve([v3(0.0, 0.070, -0.150), v3(0.10, 0.030, -0.330), v3(0.26, 0.060, -0.360), v3(0.34, 0.160 + 0.05 * sway_, -0.330)], 4), [0.034, 0.028, 0.022, 0.012], 6) }
+    k.at = base
+    k.dye = 0
+}
+
+fn Kit.wm_den(mut k: Kit) {
+    k.dye = 0
+    let hole = wm_den_hole()
+    let m = hole.len() - 1
+    let back: f32 = -1.25
+    k.look = WM_MINTY
+    k.sheet(m, 3, { u, v => let p = hole[(u * f(m) + 0.5).to_u64()]; v3(p.x, p.y, mix(-0.002, back, v)) })
+    k.box(WM_DEN - 1.0, WM_VAULT, back - 0.05, WM_DEN + 1.0, WM_DEN_TOP + 0.1, back)
+    k.look = WM_STUBBLE
+    k.box(WM_DEN - WM_DEN_HALF - 0.05, WM_VAULT - 0.06, back, WM_DEN + WM_DEN_HALF + 0.05, WM_VAULT + 0.006, -0.002)
+    k.look = PAINTED
+    k.dye = CORAL
+    for i in 0..11 {
+        let g = f(i) / 10.0
+        let x = WM_DEN + mix(-0.70, 0.70, g)
+        let y = WM_DEN_TOP - 0.13 - 0.10 * sin(g * PI)
+        k.dye = [SCARLET, YELLOW, LAPIS][i % 3]
+        k.flat([v3(x - 0.042, y, -0.22), v3(x, y - 0.085, -0.22), v3(x + 0.042, y, -0.22)])
+        k.flat([v3(x + 0.042, y, -0.222), v3(x, y - 0.085, -0.222), v3(x - 0.042, y, -0.222)])
+    }
+    k.touch([v3(WM_DEN + mix(-0.76, 0.76, f(i) / 20.0), WM_DEN_TOP - 0.13 - 0.10 * sin(f(i) / 20.0 * PI), -0.215) for i in 0..21], 1.6, 7, 2, 0.9)
+    let b = k.put(shift(WM_DEN - 0.70, WM_VAULT + 0.006, -0.96).then(turn_y(0.2)))
+    k.wm_sack(0.110, 0.33, IVORY, CRIMSON)
+    k.at = b
+    for q in [(-0.92f32, 0.20f32, 0.42f32), (-0.80, 0.04, 0.53), (-0.67, -0.12, 0.44)] { k.look = WM_WHEAT; k.rod(v3(WM_DEN - 0.79, WM_VAULT + 0.01, -1.12), v3(WM_DEN + q.0, WM_VAULT + q.2, -1.16), 0.0135, 5); k.look = WM_EAR; k.wm_ear(v3(WM_DEN + q.0, WM_VAULT + q.2 - 0.01, -1.15), v3(-q.1 * 1.2, 1.0, 0.0).norm(), 0.28, true) }
+    for i in 0..14 { let p = v3(WM_DEN + mix(-0.80, 0.80, wm_rnd(310 + i.to_u32())), WM_VAULT + 0.012, -0.10 - 0.70 * wm_rnd(350 + i.to_u32())); let a = wm_rnd(390 + i.to_u32()) * 3.0; k.touch([p, p.add(v3(0.10 * cos(a), 0.0, 0.10 * sin(a)))], 1.6, 7, 0, 0.8) }
+    k.look = FLAME
+    k.ball(v3(WM_DEN + 0.56, WM_DEN_TOP - 0.46, -0.50), v3(0.048, 0.056, 0.048), 10)
+    k.look = BARK
+    k.dye = WALNUT
+    k.turned(WM_DEN + 0.56, WM_DEN_TOP - 0.432, -0.50, [v2(0.060, 0.0), v2(0.055, 0.036), v2(0.014, 0.060), v2(0.0, 0.062)], 12)
+    k.touch([v3(WM_DEN + 0.56, WM_DEN_TOP - 0.372, -0.50), v3(WM_DEN + 0.56, WM_DEN_TOP - 0.12, -0.50)], 1.6, 7, 2, 1.0)
+    k.dye = 0
+    let b = k.put(shift(WM_DEN - 0.70, WM_VAULT + 0.006, -0.22).then(turn_y(0.12)).then(scale(1.35, 1.35, 1.35)))
+    k.look = WM_RASP
+    k.box(-0.085, 0.0, -0.055, 0.085, 0.115, 0.055)
+    k.look = WM_GILD
+    k.box(-0.095, 0.112, -0.065, 0.095, 0.128, 0.065)
+    k.box(-0.095, -0.002, -0.065, 0.095, 0.014, 0.065)
+    k.wm_flower(v3(0.0, 0.062, 0.058), 0.036, 5, WM_CREAM, WM_GILD)
+    k.at = b
+    let s = wm_spool_at()
+    let y = WM_REEL.y
+    k.look = PAINTED
+    k.dye = MIDNIGHT
+    for q in [(WM_CX - WM_VAULT_HALF + 0.004, 1.0f32), (WM_DEN + WM_DEN_HALF - 0.004, -1.0)] {
+        let g = (q.0 - s.x) / (WM_REEL.x - s.x)
+        let z = mix(s.z, WM_REEL.z, g)
+        let line: Vec<V3> = [v3(q.0, WM_VAULT + 0.007, z - 0.23), v3(q.0, WM_VAULT + 0.16, z - 0.23)]
+        for i in 0..9 { let a = PI * f(i) / 8.0; line.push(v3(q.0, WM_VAULT + 0.16 + 0.15 * sin(a), z - 0.23 * cos(a))) }
+        line.push(v3(q.0, WM_VAULT + 0.16, z + 0.23))
+        line.push(v3(q.0, WM_VAULT + 0.007, z + 0.23))
+        k.flat(line)
+        k.flat([line[line.len() - 1 - i] for i in 0..line.len()])
+        k.look = WM_CREAM
+        k.dye = 0
+        k.tube([line[i] for i in 0..line.len()], [0.017], 6)
+        k.look = PAINTED
+        k.dye = MIDNIGHT
+    }
+    let d = v3(WM_REEL.x - s.x, 0.0, WM_REEL.z - s.z).norm()
+    let n = v3(-d.z, 0.0, d.x)
+    k.look = FABRIC
+    k.dye = SCARLET
+    for e in [-1.0f32, 1.0] {
+        let a = v3(s.x + n.x * 0.088 * e, y, s.z + n.z * 0.088 * e)
+        let b = v3(WM_REEL.x + n.x * WM_REEL_R * e, y, WM_REEL.z + n.z * WM_REEL_R * e)
+        let g0 = (WM_CX - WM_VAULT_HALF - a.x) / (b.x - a.x)
+        let g1 = (WM_DEN + WM_DEN_HALF - a.x) / (b.x - a.x)
+        let out = v3(0.0, 0.004, 0.012)
+        k.touch([a.add(out), a.lerp(b, g0 * 0.5).add(out), a.lerp(b, g0).add(out)], 4.6, 2, 2, 1.0)
+        k.touch([a.lerp(b, g1).add(out), b.add(out)], 4.6, 2, 2, 1.0)
+    }
+    k.look = WM_OAK
+    k.dye = 0
+    k.turned(s.x, s.y, s.z, [v2(0.0, 0.0), v2(0.120, 0.0), v2(0.120, 0.028), v2(0.078, 0.060), v2(0.078, 0.230), v2(0.120, 0.262), v2(0.120, 0.290), v2(0.0, 0.290)], 20)
+    k.look = WM_RASP
+    k.turned(s.x, s.y + 0.070, s.z, [v2(0.079, 0.0), v2(0.090, 0.012), v2(0.090, 0.140), v2(0.079, 0.152)], 18)
+    k.look = WM_GILD
+    k.dye = 0
+    k.rod(v3(s.x, s.y + 0.28, s.z), v3(s.x, s.y + 0.37, s.z), 0.016, 7)
+    k.lamp(v3(WM_DEN + 0.10, WM_VAULT + 0.86, 0.24), 2.1, 0.08, 3.0, v3(1.0, 0.86, 0.62))
+    k.lamp(v3(WM_DEN + 0.50, WM_DEN_TOP - 0.42, -0.42), 0.8, 0.06, 1.8, v3(1.0, 0.82, 0.52))
+}
+
+fn Kit.wm_den_ride(mut k: Kit, t: f32) {
+    let base = k.put(shift(WM_REEL.x, WM_VAULT + 0.006, WM_REEL.z))
+    k.dye = 0
+    let turn = k.put(turn_y(-t * TAU))
+    let y = WM_REEL.y - WM_VAULT - 0.006
+    k.look = WM_OAK
+    k.turned(0.0, 0.03, 0.0, [v2(0.0, 0.0), v2(0.05, 0.0), v2(0.05, y - 0.075), v2(WM_REEL_R + 0.030, y - 0.060), v2(WM_REEL_R + 0.030, y - 0.045), v2(WM_REEL_R - 0.004, y - 0.043), v2(WM_REEL_R - 0.004, y - 0.017), v2(WM_REEL_R + 0.030, y - 0.015), v2(WM_REEL_R + 0.030, y), v2(0.0, y)], 26)
+    k.look = FABRIC
+    k.dye = SCARLET
+    k.tube([v3(cos(f(i) / 26.0 * TAU) * WM_REEL_R, y, sin(f(i) / 26.0 * TAU) * WM_REEL_R) for i in 0..27], [0.0125], 6)
+    k.look = WM_CREAM
+    k.dye = 0
+    for i in 0..4 { let e = k.put(turn_y(f(i) / 4.0 * TAU)); k.box(-0.022, y + 0.029, 0.07, 0.022, y + 0.036, WM_REEL_R + 0.01); k.at = e }
+    k.look = WM_CREAM
+    k.turned(0.0, y + 0.03, 0.0, [v2(0.062, 0.0), v2(0.050, 0.07), v2(0.040, 0.30), v2(0.048, 0.52), v2(0.0, 0.54)], 14)
+    let cap = y + 0.535
+    let r = 0.345
+    k.sheet(26, 3, { u, v => let a = u * TAU; let q = mix(0.02, r - 0.015, v); v3(cos(a) * q, cap - 0.010 + 0.026 * v, sin(a) * q) })
+    k.look = WM_POPPY
+    k.turned(0.0, cap, 0.0, [v2(r - 0.018, 0.0), v2(r, 0.020), v2(r * 0.94, 0.082), v2(r * 0.76, 0.156), v2(r * 0.47, 0.208), v2(0.0, 0.226)], 28)
+    k.look = WM_CREAM
+    for q in [(0.965f32, 0.066f32, 1.22f32, 0.050f32, 0.0f32, 7u64), (0.70, 0.170, 0.72, 0.056, 0.5, 5), (0.24, 0.222, 0.20, 0.046, 0.0, 2)] { for i in 0..q.5 {
+        let e = k.put(turn_y((f(i) + q.4) / f(q.5) * TAU).then(shift(0.0, cap + q.1, r * q.0)).then(turn_x(q.2)))
+        let s = q.3 * if i % 3 == 1 { 0.72 } else { 1.0 }
+        k.ball(v3(0.0, 0.0, 0.0), v3(s, 0.014, s), 10)
+        k.at = e
+    } }
+    for i in 0..4 {
+        let e = k.put(turn_y((f(i) + 0.5) / 4.0 * TAU).then(shift(0.0, cap + 0.004, 0.300)).then(turn_x(-0.46)))
+        k.look = WM_WHEAT
+        k.rod(v3(0.085, 0.0, 0.0), v3(0.085, -0.300, 0.0), 0.0135, 6)
+        k.look = BARK
+        k.dye = NUT
+        k.sheet(16, 6, { u, v => let a = -u * TAU; let g = mix(-PI * 0.5, 0.0, v); let q = 1.0 + 0.05 * sin(a * 5.0 + v * 6.0) * (1.0 - v); v3(cos(a) * cos(g) * 0.128 * q, -0.235 + sin(g) * 0.088 * q, sin(a) * cos(g) * 0.098 * q) })
+        k.sheet(16, 1, { u, v => let a = u * TAU; v3(cos(a) * 0.120 * v, -0.244, sin(a) * 0.092 * v) })
+        let g = k.put(shift(-0.010, -0.300, 0.012).then(turn_y(-PI * 0.5 + 0.62)))
+        k.wm_mouse(0.300, [SAND, SILVER, IVORY, HONEY][i], [LAPIS, SCARLET, TEAL, YELLOW][i], true, if i % 2 == 0 { 1.0 } else { 0.0 }, sin(t * TAU + f(i)))
+        k.at = g
+        k.at = e
+    }
+    k.at = turn
+    k.at = base
+    let a = -t * TAU
+    let hub = v3(WM_DEN - 0.575, WM_VAULT + 0.105, -0.205)
+    let b = k.put(shift(WM_DEN - 0.425, WM_VAULT + 0.006, -0.170).then(turn_y(-0.72)))
+    k.wm_mouse(0.360, IVORY, YELLOW, false, 0.12 + 0.10 * sin(a), 0.5 * sin(t * TAU))
+    k.at = b
+    k.look = IRON
+    k.dye = 0
+    k.rod(hub, hub.add(v3(0.034, 0.0, 0.0)), 0.010, 6)
+    k.rod(hub.add(v3(0.032, 0.0, 0.0)), hub.add(v3(0.032, 0.046 * sin(a), 0.046 * cos(a))), 0.010, 6)
+    k.look = WM_GILD
+    k.ball(hub.add(v3(0.050, 0.046 * sin(a), 0.046 * cos(a))), v3(0.017, 0.017, 0.017), 7)
+    let b = k.put(shift(WM_DEN + 0.700, WM_VAULT + 0.006, -0.190).then(turn_y(-0.50)))
+    k.wm_mouse(0.330, SAND, CORAL, false, 1.0, sin(t * TAU * 2.0))
+    k.at = b
+}

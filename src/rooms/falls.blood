@@ -1,0 +1,202 @@
+namespace town
+
+const WF_ROCK: u32 = 108
+const WF_LILAC: u32 = 109
+const WF_WET: u32 = 110
+const WF_MOSS: u32 = 111
+const WF_TURF: u32 = 112
+const WF_SOIL: u32 = 113
+const WF_FALL: u32 = 114
+const WF_POOL: u32 = 115
+const WF_BARK: u32 = 116
+const WF_FIR: u32 = 117
+const WF_NEEDLE: u32 = 118
+const WF_AZALEA: u32 = 119
+const WF_FERN: u32 = 120
+const WF_PLANK: u32 = 121
+const WF_TILE: u32 = 122
+const WF_WOOL: u32 = 123
+const WF_CAVE: u32 = 124
+const WF_FLAT: u32 = 125
+const WF_PETAL: u32 = 126
+
+fn Kit.wf_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 0.90, rough: 0.08, motley: 0.35, wash: v3(0.42, 0.58, 0.88), pitch: 9.5, ink: 8, edge: 8, line: 0.95, most: 0.66 })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.08, motley: 0.35, wash: v3(0.60, 0.53, 0.86), pitch: 9.5, ink: 12, edge: 8, line: 0.95, most: 0.66 })
+    let _ = k.stuff(Look { pale: 0.80, rough: 0.12, motley: 0.7, wash: v3(0.34, 0.44, 0.74), pitch: 9.0, ink: 8, edge: 8, line: 0.9, most: 0.62 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.22, wash: v3(0.48, 0.64, 0.30), pitch: 9.0, ink: 6, edge: 6, line: 0.75, most: 0.26 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.10, wash: v3(0.70, 0.80, 0.55), lined: false, ink: 6, edge: 6, line: 0.7 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.86, rough: 0.35, along: true, wash: v3(0.72, 0.56, 0.44), pitch: 9.0, ink: 7, edge: 7, line: 0.8, most: 0.45, level: true })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.36, 0.74, 0.98), lined: false, ink: 9, edge: 9, line: 0.5 })
+    let _ = k.stuff(Look { lay: .Water, pale: 0.60, rough: 0.04, shine: 0.26, wash: v3(0.08, 0.62, 0.70), pitch: 14.0, ink: 9, edge: 9, line: 0.8 })
+    let _ = k.stuff(Look { pale: 0.80, rough: 0.45, along: true, wash: v3(0.60, 0.44, 0.42), pitch: 7.5, ink: 7, edge: 7, most: 0.80, least: 0.20 })
+    let _ = k.stuff(Look { pale: 0.86, rough: 0.25, along: true, wash: v3(0.24, 0.47, 0.45), pitch: 7.0, ink: 9, edge: 9, line: 0.9, most: 0.62, least: 0.10 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.30, 0.52, 0.42), lined: false, ink: 6, edge: 6, line: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.93, 0.34, 0.62), lined: false, ink: 10, edge: 10, line: 0.40, ember: v3(0.10, 0.42, 0.10) })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.46, 0.66, 0.36), glow: 0.30, lined: false, ink: 6, edge: 6, line: 0.5 })
+    let _ = k.stuff(Look { lay: .Plank, w: 1.6, h: 0.13, pale: 0.92, bevel: 0.010, mixed: 0.18, motley: 0.9, wash: v3(0.84, 0.68, 0.52), pitch: 7.5, ink: 7, edge: 7, most: 0.55 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.19, h: 0.17, pale: 0.96, bevel: 0.012, mixed: 0.22, motley: 0.7, wash: v3(0.32, 0.50, 0.80), pitch: 7.0, ink: 17, edge: 8, most: 0.55 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.05, wash: v3(0.97, 0.94, 0.88), pitch: 7.5, ink: 7, edge: 7, line: 0.9, most: 0.42 })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.12, motley: 0.6, wash: v3(0.80, 0.66, 0.66), pitch: 9.0, ink: 10, edge: 8, line: 0.8, most: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(1.0, 1.0, 1.0), lined: false, ink: 9, edge: 9, line: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.66, 0.84), lined: false, ink: 10, edge: 10, line: 0.36, ember: v3(0.10, 0.42, 0.10) })
+}
+const WF_EYE: f32 = 3.6
+fn wf_size(z: f32) -> f32 { 9.0 / (9.0 - z) }
+fn wf_at(x: f32, y: f32, z: f32) -> V3 { let t = wf_size(z); v3(x / t, WF_EYE + (y - WF_EYE) / t, z) }
+fn wf_seen(p: V3) -> V2 { let t = wf_size(p.z); v2(p.x * t, WF_EYE + (p.y - WF_EYE) * t) }
+fn wf_hump(x: f32, z: f32, cx: f32, cz: f32, rx: f32, rz: f32) -> f32 { let a = (x - cx) / rx; let b = (z - cz) / rz; std.f32.exp(-a * a - b * b) }
+
+pub fn falls() -> Room {
+    let k = Kit.new(130)
+    k.east = stands("falls")
+    k.wf_stuff()
+    k.wf_low_stuff()
+    k.wf_cliff()
+    k.wf_shore()
+    k.wf_water()
+    k.wf_ways()
+    k.wf_growth()
+    k.wf_banks()
+    k.wf_brook()
+    k.wf_perches()
+    k.wf_fringe()
+    k.wf_bow(v2(-0.62, 0.42), 1.86, -2.10, 0.22, 2.92, 0.085)
+    k.wf_ground(5.2, -5.0, [wf_geode(0.0)], 40)
+    k.wf_spring()
+    k.wf_drifts()
+    let fronts: Vec<Front> = [
+        Front { x0: -30.0, y0: 0.0, x1: 30.0, y1: 40.0, eye: v3(0.0, WF_EYE, 9.0), mood: v3(0.72, 0.62, 0.50), half: 5.4 },
+        Front { x0: -3.6, y0: -4.86, x1: 4.7, y1: -1.62, eye: v3(0.35, -2.55, 8.0), mood: v3(0.95, 0.72, 0.84) }]
+    k.as_room(morning(), 5.6, 5.2, 15.4, 5.6, fronts)
+}
+
+fn wf_capys() -> [WfCapy; 6] {
+    [
+        WfCapy { at: v3(-2.62, WF_WARM, -0.62), turn: 0.34, size: 1.22, top: 1, late: 0.0, flick: 1.0 },
+        WfCapy { at: v3(-1.88, WF_WARM, -1.02), turn: 0.04, size: 1.24, top: 2, late: 0.35 },
+        WfCapy { at: v3(-1.12, WF_WARM, -0.50), turn: 0.52, size: 1.20, top: 3, late: 0.7, chew: true },
+        WfCapy { at: v3(1.62, WF_WARMER, -0.58), turn: -0.10, size: 1.26, top: 1, late: 0.2, flick: 1.0 },
+        WfCapy { at: v3(3.06, WF_WARMER, -0.78), turn: -0.30, size: 1.22, top: 2, late: 0.55 },
+        WfCapy { at: v3(3.72, WF_WARMER, -0.46), turn: -0.55, size: 0.74, top: 1, late: 0.9 }]
+}
+const WF_FRIEND: V3 = V3 { x: 0.82, y: WF_WARMER, z: -0.62 }
+const WF_FRIEND_TWO: V3 = V3 { x: 2.36, y: WF_WARMER, z: -0.62 }
+
+fn wf_goats() -> [WfGoat; 4] {
+    let a = wf_spur(0).1
+    let b = wf_spur(1).1
+    let r = wf_tea().add(v3(0.42, 3.115, -0.76))
+    [
+        WfGoat { at: a, turn: 1.05, size: 1.02, feet: 0.45, horn: 1.15, head: v2(0.42, 0.30), busy: 1.0, late: 0.1 },
+        WfGoat { at: b, turn: -0.95, size: 0.66, feet: 0.0, horn: 0.18, beard: 0.0, head: v2(0.62, 0.62), late: 0.5, skull: 1.55, kid: 1.0 },
+        WfGoat { at: r, turn: -1.25, size: 0.68, feet: 0.55, horn: 0.22, beard: 0.0, coat: NUT, head: v2(0.50, 0.34), hop: 0.17, late: 0.3, skull: 1.55, kid: 1.0 },
+        WfGoat { at: v3(4.02, wf_lawn(4.02, -0.62), -0.62), turn: -1.22, size: 0.96, horn: 0.80, coat: 0, head: v2(0.50, 0.10), busy: 2.0, late: 0.7 }]
+}
+fn wf_stalk() -> V3 { v3(-3.40, WF_LEVEL, -0.70) }
+
+pub fn falls_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.wf_stuff()
+    k.wf_low_stuff()
+    if i < 6 {
+        let q = wf_capys()[i]
+        k.wf_capybara(q, t)
+        k.wf_capy_below(q, t)
+    }
+    if i == 6 { k.wf_melon(stage, WF_MELON, t) }
+    if i == 7 { k.wf_steam(-3.0, -0.5, WF_WARM + 0.10, 1.05, 7, 71, t); k.wf_steam(0.3, 3.9, WF_WARMER + 0.10, 1.30, 10, 72, t) }
+    if i == 8 {
+        k.wf_folk_below(0.35 + (WF_FRIEND.x - 0.35) * 0.928, WF_WARMER, CRIMSON, false, t)
+        k.wf_folk_below(0.35 + (WF_FRIEND_TWO.x - 0.35) * 0.928, WF_WARMER, COBALT, true, t + 0.4)
+    }
+    if i >= 10 && i < 13 { k.wf_flow(i - 10, t) }
+    if i == 13 { k.wf_mist(t) }
+    if i == 14 { k.wf_rope_bridge(t); k.wf_crosser(stage, t) }
+    if i == 15 { k.wf_fisher(stage, t) }
+    if i == 16 { k.wf_pebble(stage, t) }
+    if i == 17 { k.wf_daring(stage, t) }
+    if i == 18 { k.wf_counter(stage, t) }
+    if i == 19 { k.wf_climber(stage, WF_FIRST, 5.0, TEAL, ROSE, true, t) }
+    if i == 20 { k.wf_climber(stage, WF_SECOND, 1.6, LEMON, COBALT, false, t) }
+    if i >= 21 && i < 25 { k.wf_goat(wf_goats()[i - 21], t) }
+    if i == 25 { k.wf_heron(wf_stalk(), 0.95, 1.04, t) }
+    if i == 26 { k.wf_swinger(stage, t) }
+    if i == 29 { k.wf_leaper(t) }
+    let soak = Doing { act: .Bathe, high: 0.45, far: 0.80 }
+    if i == 9 { k.wf_pair(stage, (WF_SIR, soak, shift(WF_FRIEND.x, WF_FRIEND.y - 0.86, WF_FRIEND.z).then(turn_y(0.10)), 0.0), (WF_NAN, soak, shift(WF_FRIEND_TWO.x, WF_FRIEND_TWO.y - 0.86, WF_FRIEND_TWO.z).then(turn_y(-0.12)), 0.4), t) }
+    if i == 27 { k.wf_splashes(stage, t) }
+    if i == 28 {
+        let cave = wf_at(0.8, 2.20, -4.15).y + 0.022
+        k.wf_pair(stage, (WF_DRY, Doing { act: .Talk, high: 0.05 }, shift(0.94, cave, -4.52).then(turn_y(0.22)), 0.0), (WF_WARMS, Doing { act: .Sit, high: 0.05, hold: .Mug, dye: WHITE }, shift(1.58, cave, -4.50).then(turn_y(-0.24)), 0.3), t)
+    }
+}
+
+pub fn falls_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(130)
+    let _ = s.dress(haired(girl(3, YELLOW, WHITE), .Twins, RAVEN))
+    let miss = girl(4, CRIMSON, CREAM)
+    let _ = s.dress(haired((Body { tall: 1.24, grown: 0.55, ..miss.0 }, Wear { hose: CREAM, shoes: UMBER, arms: 1, ..miss.1 }), .Braids, RAVEN))
+    let old = grandpa(3, COBALT, UMBER)
+    let _ = s.dress(hatted((old.0, Wear { boots: true, shoes: PETROL, band: CREAM, beard: .Full, ..old.1 }), .Straw, BUTTER, CRIMSON))
+    let walker = youth(5, WHITE, NAVY, CRIMSON)
+    let _ = s.dress(haired((Body { woman: false, tall: 1.48, ..walker.0 }, Wear { boots: false, hose: WHITE, shoes: WHITE, vest: WINE, long: 1.4, collar: 4, ..walker.1 }), .Tousled, CHESTNUT))
+    let bare = boy(3, FAIR, CRIMSON)
+    let _ = s.dress(haired((Body { tall: 1.06, ..bare.0 }, Wear { garb: .Shirt, main: FAIR, under: FAIR, vest: 0, legs: CRIMSON, hose: FAIR, shoes: FAIR, skin: FAIR, band: 0, belt: 0, arms: 4, collar: 0, ..bare.1 }), .Tousled, AUBURN))
+    let wet = girl(6, LEMON, WHITE)
+    let _ = s.dress(haired((Body { tall: 1.12, ..wet.0 }, Wear { arms: 4, ..wet.1 }), .Tail, CHESTNUT))
+    let lady_ = youth(8, CRIMSON, CREAM, WHITE)
+    let _ = s.dress(hatted((lady_.0, Wear { shoes: UMBER, ..lady_.1 }), .Straw, CREAM, COBALT))
+    let sir_ = youth(7, WHITE, COBALT, NAVY)
+    let _ = s.dress(hatted((sir_.0, Wear { shoes: UMBER, ..sir_.1 }), .Beret, NAVY, NAVY))
+    let swings = skinned(youth(6, COBALT, WHITE, CREAM), HONEY)
+    let _ = s.dress(haired((Body { woman: true, tall: 1.30, grown: 0.75, ..swings.0 }, Wear { main: COBALT, garb: .Gown, under: WHITE, band: WHITE, hose: WHITE, shoes: CRIMSON, boots: false, belt: 0, long: 3.2, flare: 0.13, arms: 4, collar: 3, ..swings.1 }), .Tail, UMBER))
+    let sir = gentleman(4, NAVY, NAVY, NAVY)
+    let wet_ = Wear { garb: .Shirt, under: PEACH, vest: 0, arms: 4, collar: 0, hair: SILVER, style: .Short, beard: .Full, glasses: false, skin: PEACH, ..sir.1 }
+    let him = s.dress((sir.0, wet_))
+    s.folk[him.to_u64()].head.all.wf_fold(s.folk[him.to_u64()].body.head_size(), WHITE, SKYBLUE)
+    let nan = granny(5, COBALT, WHITE)
+    let her = s.dress((nan.0, Wear { main: PEACH, under: PEACH, cloak: 0, cape: 0, arms: 4, collar: 0, style: .Bun, hair: SILVER, glasses: false, ..nan.1 }))
+    s.folk[her.to_u64()].head.all.wf_fold(s.folk[her.to_u64()].body.head_size(), ROSE, WHITE)
+    let _ = s.dress(mu_bather(4, CRIMSON, BUTTER))
+    let _ = s.dress((sir.0, Wear { hair: UMBER, style: .Bald, beard: .Lip, ..wet_ }))
+    let dry_ = youth(3, WHITE, TEAL, TEAL)
+    let _ = s.dress(haired((Body { woman: true, ..dry_.0 }, Wear { boots: false, hose: WHITE, shoes: TEAL, ..dry_.1 }), .Bob, RAVEN))
+    let _ = s.dress(haired(youth(9, NAVY, CREAM, CRIMSON), .Short, RUST))
+    for i in 0..6 { let q = wf_capys()[i]; s.part(i.to_u32(), q.at, 12, 4, FINER) }
+    s.part(6, v3(WF_RIDGE, WF_RIM, -0.42), 12, 4, FINER)
+    s.part(7, v3(0.5, WF_WARM, 0.03), 16, 4, 120.0)
+    s.part(8, v3(1.6, WF_WARMER, 0.004), 12, 4, 180.0)
+    s.part(9, WF_FRIEND, 12, 4, FINER)
+    s.part(10, wf_at(-1.5, 8.0, -3.8), 12, 1, 150.0)
+    s.part(11, wf_at(-0.4, 3.0, -3.2), 12, 1, 150.0)
+    s.part(12, v3(-4.2, -2.6, 0.04), 12, 1, 150.0)
+    s.part(13, wf_at(-0.8, 1.0, -2.16), 16, 5, 108.0)
+    s.part(14, wf_at(-0.6, 6.8, -3.42), 16, 3, FINER)
+    s.part(15, wf_perch(), 16, 3, FINER)
+    s.part(16, wf_at(2.24, 2.30, -2.80), 16, 3, FINER)
+    s.part(17, wf_dive(), 16, 3, FINER)
+    s.part(18, wf_float(), 12, 3, FINER)
+    s.part(19, wf_at(3.2, 1.8, -3.06), 12, 4, FINER)
+    s.part(20, wf_at(3.8, 1.3, -3.05), 12, 4, FINER)
+    for i in 0..4 { s.part((21 + i).to_u32(), wf_goats()[i].at, 12, if i == 2 { 2 } else { 3 }, FINER) }
+    s.part(25, wf_stalk(), 16, 4, FINER)
+    s.part(26, wf_bough(), 16, 2, FINER)
+    s.part(27, v3(-0.3, WF_LEVEL, -1.0), 12, 4, FINER)
+    s.part(28, wf_at(0.8, 2.20, -4.5), 16, 3, FINER)
+    s.part(29, wf_at(1.0, 0.80, -1.34), 24, 2, FINER)
+    s.glide(Doing { act: .Dove }, [wf_at(1.7, 12.0, -4.0), wf_at(2.6, 10.9, -4.0), wf_at(1.4, 10.1, -3.6), wf_at(-1.0, 10.7, -3.4), wf_at(-3.2, 11.7, -3.4), wf_at(-2.6, 12.9, -3.8), wf_at(-0.4, 13.3, -4.2)], 150, 22, 8)
+    let art = maid(3, NAVY, COBALT, WHITE)
+    let painter = s.dress(haired(art, .Bun, AUBURN))
+    s.stay(painter, v3(3.14, wf_lawn(3.14, -0.78), -0.78), -1.18, Doing { act: .Paint, hold: .Easel, dye: COBALT }, 24, 2)
+    let hut = wf_tea()
+    let host = s.dress(haired(maid(6, TEAL, TEAL, WHITE), .Bun, RAVEN))
+    s.stay(host, hut.add(v3(0.50, 0.0, -1.00)), 0.06, Doing { act: .Pour, far: 0.46, dye: COBALT }, 16, 3)
+    let one = s.dress(haired(lady(6, WINE, CREAM), .Bun, CHESTNUT))
+    s.stay(one, hut.add(v3(-0.22, 0.0, -0.50)), 0.72, Doing { act: .Talk, high: 0.28 }, 16, 3)
+    let two = s.dress(gentleman(3, MUSTARD, WHITE, NAVY))
+    s.stay(two, hut.add(v3(1.175, 0.0, -0.49)), -0.74, Doing { act: .Sip, high: 0.28, far: 0.445, dye: WHITE }, 16, 3)
+    let door = s.dress(hatted(haired(granny(3, NAVY, WHITE), .Short, SILVER), .Kerchief, ROSE, ROSE))
+    let deck = wf_bridge(false)
+    s.stay(door, v3(deck.x - 0.42, deck.y, deck.z - 0.02), 0.52, Doing { act: .Wave }, 12, 3)
+    s
+}

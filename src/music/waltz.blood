@@ -1,0 +1,261 @@
+namespace town.music
+
+const LEAD_IN: f64 = 0.06
+const TEMPO: [(f32, f32); 26] = [
+    (1.0, 140.0), (3.0, 146.0), (4.0, 143.0), (4.8, 132.0), (5.0, 148.0), (8.0, 153.0), (11.5, 153.0), (12.6, 146.0), (13.0, 153.0), (17.0, 157.0), (18.5, 151.0), (19.6, 143.0)
+    (21.0, 158.0), (27.0, 160.0), (28.7, 148.0), (29.0, 149.0), (33.0, 152.0), (35.0, 147.0), (36.0, 140.0), (36.9, 126.0), (37.0, 150.0), (41.0, 157.0), (48.0, 156.0), (50.6, 142.0), (52.0, 138.0), (56.0, 108.0)
+]
+const BREATHS: [(f32, f32); 4] = [(5.0, 0.03), (21.0, 0.05), (37.0, 0.07), (56.0, 0.06)]
+const RIDE: [(f32, f32); 14] = [(1.0, 4.0), (4.0, 3.4), (5.0, 1.8), (12.0, 1.0), (13.0, 0.5), (18.0, -0.4), (20.0, 0.4), (21.0, 1.4), (28.0, 1.2), (29.0, 1.4), (34.0, 0.4), (37.0, -1.4), (50.0, -1.8), (54.0, 2.4)]
+pub const LAST: f32 = 58.0
+
+pub fn time_of(bar: f32) -> f64 {
+    let parts: u64 = 96
+    let sum: f64 = LEAD_IN
+    let n = ((bar - 1.0) * town.f(parts) + 0.5).to_u64()
+    for i in 0..n { sum += 180.0 / (along_curve(TEMPO, 1.0 + (town.f(i) + 0.5) / town.f(parts)) * town.f(parts)).to_f64() }
+    for b in BREATHS { if bar > b.0 - 0.001 { sum += b.1.to_f64() } }
+    sum
+}
+fn ridden(bar: f32) -> f32 { from_db(along_curve(RIDE, bar).to_f64()).to_f32() }
+
+fn pedal_after(bar: f32) -> f32 {
+    if bar >= 55.999 { return LAST + 2.0 }
+    let whole = town.f((bar + 0.004).to_u64())
+    if (whole == 19.0 || whole == 51.0 || whole == 55.0) && bar < whole + 0.66 { return whole + 0.6667 }
+    whole + 1.0
+}
+const HOME: [str; 16] = [
+    "G2 D3 G3 B3 D4", "F#2 D3 F#3 A3 D4", "E2 C3 E3 G3 C4", "D2 B2 D3 G3 B3", "C2 G2 E3 G3 B3", "B1 F#2 D3 F#3 A3", "A1 E2 C3 E3 G3", "D2 A2 C3 F#3 A3"
+    "G2 D3 G3 B3 D4", "F#2 B2 D#3 A3 B3", "E2 B2 E3 G3 B3", "D2 B2 F3 G3 B3", "C2 G2 C3 E3 G3", "C2 G2 C3 Eb3 A3", "D2 B2 D3 G3 B3", "G2 D3 B3 D4 G4"
+]
+const HIGHER: [str; 15] = [
+    "A1+A2 E3 A3 C#4 E4", "G#1+G#2 E3 G#3 B3 E4", "F#1+F#2 D3 F#3 A3 D4", "E1+E2 C#3 E3 A3 C#4", "D2 A2 F#3 A3 C#4", "C#2 G#2 E3 G#3 B3", "B1 F#2 D3 F#3 A3", "E2 B2 D3 G#3 B3"
+    "A1+A2 E3 A3 C#4 E4", "G#1+G#2 C#3 F3 B3 C#4", "F#1+F#2 C#3 F#3 A3 C#4", "E1+E2 C#3 G3 A3 C#4", "D1+D2 A2 D3 F#3 A3", "D1+D2 A2 D3 F3 B3", "E1+E2 C#3 E3 A3 C#4"
+]
+const SWEEPS: [str; 14] = [
+    "A3 C#4 E4 A4 C#5 E5 A5", "G#3 B3 E4 G#4 B4 E5 G#5", "F#3 A3 D4 F#4 A4 D5 F#5", "E3 A3 C#4 E4 A4 C#5 E5", "F#3 A3 C#4 F#4 A4 C#5 F#5", "E3 G#3 B3 C#4 E4 G#4 B4", "D3 F#3 A3 B3 D4 F#4 A4", "D3 G#3 B3 E4 G#4 B4 D5"
+    "A3 C#4 E4 A4 C#5 E5 A5", "G#3 B3 C#4 F4 G#4 B4 C#5", "F#3 A3 C#4 F#4 A4 C#5 F#5", "G3 A3 C#4 E4 G4 A4 C#5", "F#3 A3 D4 F#4 A4 D5 F#5", "F3 A3 B3 D4 F4 A4 B4"
+]
+
+fn piano_parts() -> Vec<Part> {
+    [
+        Part { sings: true, bar: 1, push: [(1.0, 58.0), (2.0, 60.0), (3.0, 60.0), (4.0, 52.0)], text: "D6:4 G6:2 | F#6:3 E6:1 D6:2 | E6:4 C6:2 | D6:6" }
+        Part { bar: 1, push: [(1.0, 44.0), (4.9, 40.0)], text: "C3+G3+E4:6~ | B2+F#3+D4:6~ | A2+G3+C4:6~ | D3+A3+C4:6~" }
+        Part { bar: 5, push: [(5.0, 47.0), (8.0, 50.0), (12.0, 55.0), (13.0, 52.0), (17.0, 60.0), (18.9, 60.0)], text: flowing(HOME[0..14], [0, 1, 2, 3, 4, 3]) }
+        Part { bar: 19, push: [(19.0, 58.0), (20.0, 50.0), (20.9, 46.0)], text: "D2:1^ B2:1 G3:1 B3:1 D3+F#3+A3+C4:2 | G2:1^ D3:1 B3:1 D4:1 G4:1 B4:1" }
+        Part { sings: true, bar: 21, push: [(21.0, 70.0), (24.0, 78.0), (24.9, 70.0), (25.0, 72.0), (26.0, 78.0), (28.0, 70.0), (28.9, 58.0)]
+            text: "G5:2^ F#5:1 G5:1 B5:2 | A5:2^ G5:1 A5:1 D6:2 | B5:2^ A5:1 B5:1 E6:2 | D6:3^ C6:1 B5:2 | C6:2^ B5:1 C6:1 E6:2 | D6:2^ C6:1 B5:1 G5:2 | A5:2^ G5:1 A5:1 C6:2 | A5:2^ F#5:2 D5:2" }
+        Part { bar: 21, push: [(21.0, 52.0), (26.0, 56.0), (28.5, 46.0)]
+            text: "E2:2^ G3+B3+E4:2_ G3+B3+E4:2_ | F#2:2^ A3+D4:2_ A3+D4+F#4:2_ | G2:2^ B3+E4:2_ B3+E4+G4:2_ | B2:2^ G3+D4:2_ G3+D4+G4:2_ | A2:2^ C4+E4:2_ C4+E4+G4:2_ | B2:2^ G3+D4:2_ G3+D4:2_ | F2:2^ A3+C4:2_ A3+C4+F4:2_ | D2:2^ A3+C4:2_ F#3+A3+C4:2_" }
+        Part { bar: 29, push: [(29.0, 52.0), (32.0, 54.0), (34.0, 62.0), (36.0, 76.0), (36.9, 80.0)]
+            text: "E6:1 B5:1 G5:1 B5:1 E6:1 B5:1 | D6:1 B5:1 G5:1 B5:1 D6:1 B5:1 | C6:1 A5:1 E5:1 A5:1 C6:1 A5:1 | B5:1 F#5:1 D#5:1 F#5:1 B5:1 F#5:1 | G5:1 E5:1 C5:1 E5:1 G5:1 C6:1 | A5:1 F#5:1 D5:1 F#5:1 A5:1 D6:1 | B5:1 A5:1 E5:1 A5:1 B5:1 D6:1 | E6:1 B5:1 G#5:1 B5:1 D6:1 E6:1" }
+        Part { bar: 29, push: [(29.0, 48.0), (33.0, 52.0), (36.0, 72.0)], text: "E2+B2+G3:6~ | D2+B2+G3:6~ | C2+A2+E3:6~ | B1+F#2+A3:6~ | C2+G2+E3:6~ | D2+A2+F#3:6~ | E2+B2+A3:6~ | E2+B2:2 G#3+D4:2 B3+E4:2" }
+        Part { bar: 37, push: [(37.0, 72.0), (41.0, 70.0), (45.0, 78.0), (49.0, 86.0), (50.0, 88.0), (51.5, 76.0)], text: flowing(HIGHER[0..14], [0, 1, 2, 3, 4, 3]) }
+        Part { bar: 51, push: [(51.0, 80.0), (51.9, 68.0)], text: "E1+E2:1^ C#3:1 A3:1 C#4:1 E3+G#3+B3+D4:2" }
+        Part { sings: true, bar: 45, push: [(45.0, 80.0), (48.0, 88.0), (49.0, 94.0), (50.0, 98.0), (51.0, 90.0), (51.9, 78.0)]
+            text: "E5+E6:4 A5+A6:2 | G#5+G#6:3 A5+A6:1 B5+B6:2 | C#6+C#7:4 A5+A6:2 | B5+B6:3 A5+A6:1 G5+G6:2 | F#5+F#6:2 A5+A6:2 D6+D7:2 | D6+D7:4 B5+B6:2 | C#6+C#7:2 A5+A6:2 B5+B6:2" }
+        Part { sings: true, bar: 52, push: [(52.0, 64.0), (54.0, 58.0), (55.0, 52.0), (56.0, 46.0)], text: "E6:4 A6:2 | G#6:3 F#6:1 E6:2 | F#6:4 D6:2 | E6:6" }
+        Part { bar: 52, push: [(52.0, 58.0), (55.9, 42.0)], text: "D2+A2+F#3+C#4:6~ | C#2+G#2+E3+B3:6~ | B1+F#2+D3+A3:6~ | E2+B2+D3+A3:4~ G#3:2" }
+        Part { bar: 56, push: [(56.0, 48.0), (58.0, 42.0)], text: "A1+E2+C#3+A3:12~ | A2+E3+C#4+A4+E5+A5:12~" }
+        Part { bar: 58, push: [(58.0, 36.0)], text: "r:4 A6:8" }
+    ]
+}
+
+fn harp_parts() -> Vec<Part> {
+    [
+        Part { bar: 1, push: [(1.0, 56.0), (4.0, 58.0)], text: "C2:1^ G2:1 E3:1 G3:1 B3:1 D4:1 | B1:1^ F#2:1 D3:1 F#3:1 A3:1 D4:1 | A1:1^ E2:1 C3:1 E3:1 G3:1 C4:1 | D2:1^ A2:1 C3:1 G3:1 A3:1 D4:1" }
+        Part { bar: 8, push: [(8.0, 62.0), (9.0, 68.0)], text: "r:1 D4:1 G4:1 B4:1 D5:1 G5:1" }
+        Part { bar: 12, push: [(12.0, 62.0), (13.0, 72.0)], text: "r:1 D4:1 F#4:1 A4:1 C5:1 D5:1" }
+        Part { bar: 16, push: [(16.0, 62.0), (17.0, 70.0)], text: "r:2 B4:1 D5:1 G5:1 B5:1" }
+        Part { bar: 20, push: [(20.0, 66.0), (21.0, 78.0)], text: "r:1 B4:1 D5:1 G5:1 B5:1 D6:1" }
+        Part { sings: true, bar: 21, push: [(21.0, 62.0), (24.0, 70.0), (28.0, 66.0)]
+            text: "G4:2^ F#4:1 G4:1 B4:2 | A4:2^ G4:1 A4:1 D5:2 | B4:2^ A4:1 B4:1 E5:2 | D5:3^ G5:1 B5:1 D6:1 | C5:2^ B4:1 C5:1 E5:2 | D5:2^ C5:1 B4:1 G4:2 | A4:2^ G4:1 A4:1 C5:2 | A4:1^ C5:1 D5:1 F#5:1 A5:1 D6:1" }
+        Part { bar: 29, push: [(29.0, 56.0), (34.0, 62.0)], text: "E3+B3+G4:6~ | D3+B3+G4:6~ | C3+A3+E4:6~ | B2+A3+D#4:6~ | C3+G3+E4+C5:6~ | D3+A3+F#4+D5:6~ | E3+B3+A4+D5:6~" }
+        Part { bar: 36, push: [(36.0, 74.0), (37.0, 104.0)], text: "E4:0.5 F#4:0.5 G#4:0.5 B4:0.5 D5:0.5 E5:0.5 F#5:0.5 G#5:0.5 B5:0.5 D6:0.5 E6:0.5 G#6:0.5" }
+        Part { bar: 37, push: [(37.0, 58.0), (41.0, 54.0), (45.0, 60.0), (50.0, 66.0), (51.0, 60.0)], text: swept(SWEEPS) }
+        Part { bar: 51, push: [(51.0, 60.0), (51.9, 54.0)], text: "E3:0.5 A3:0.5 C#4:0.5 E4:0.5 A4:0.5 C#5:0.5 E5:0.5 A5:0.5 G#5:0.5 D5:0.5 B4:0.5 G#4:0.5" }
+        Part { bar: 52, push: [(52.0, 58.0), (55.9, 50.0)], text: "D2:1^ A2:1 F#3:1 A3:1 C#4:1 E4:1 | C#2:1^ G#2:1 E3:1 G#3:1 B3:1 E4:1 | B1:1^ F#2:1 D3:1 F#3:1 A3:1 D4:1 | E2:1^ B2:1 D3:1 E3:1 B3:1 E4:1" }
+        Part { bar: 56, push: [(56.0, 54.0), (57.0, 50.0), (57.9, 46.0)], text: "A2:1^ E3:1 A3:1 C#4:1 E4:1 A4:1 | B4:1 C#5:1 E5:1 A5:1 C#6:1 E6:1" }
+    ]
+}
+
+fn plucked_parts() -> Vec<Part> {
+    [
+        Part { bar: 5, push: [(5.0, 74.0), (12.0, 80.0)], text: "G2:4 D3:2_ | F#2:4 A2:2_ | E2:4 G2:2_ | D2:4 G2:2_ | C2:4 G2:2_ | B2:4 F#2:2_ | A2:4 E2:2_ | D2:2 A2:2_ D3:2_" }
+        Part { bar: 13, push: [(13.0, 74.0), (20.0, 72.0)], text: "G2:4 D3:2_ | F#2:4 B2:2_ | E2:4 B2:2_ | D2:4 G2:2_ | C2:4 G2:2_ | C2:4 G2:2_ | D2:4 D3:2_ | G2:2 D3:2_ G3:2_" }
+        Part { bar: 21, push: [(21.0, 84.0), (24.0, 90.0), (28.0, 80.0)], text: "E2:2 r:2 B2:2_ | F#2:2 r:2 D3:2_ | G2:2 r:2 E3:2_ | B2:2 G2:2_ D2:2_ | A2:2 r:2 E3:2_ | B2:2 r:2 D3:2_ | F2:2 r:2 C3:2_ | D2:2 A2:2_ D3:2_" }
+    ]
+}
+
+fn violin_parts() -> Vec<Part> {
+    [
+        Part { bar: 4, push: [(4.0, 14.0), (4.7, 42.0), (5.0, 58.0), (6.0, 56.0), (7.0, 60.0), (8.0, 54.0), (8.9, 38.0), (9.0, 54.0), (11.0, 62.0), (12.0, 74.0), (12.9, 58.0)]
+            text: "A4:4* B4:1 C5:1 | D5:4* G5:2 | F#5:3 E5:1 D5:2 | E5:4* C5:2 | D5:6 | B4:4* E5:2 | D5:3 C5:1 B4:2 | C5:2* D5:2 E5:2 | A5:4* F#5:2" }
+        Part { bar: 13, push: [(13.0, 60.0), (14.0, 66.0), (15.0, 74.0), (16.0, 68.0), (17.0, 74.0), (18.0, 90.0), (18.6, 84.0), (19.0, 74.0), (20.0, 60.0), (20.9, 22.0)]
+            text: "D5:4* G5:2 | F#5:3 G5:1 A5:2 | B5:4* G5:2 | A5:3 G5:1 F5:2 | E5:2* G5:2 C6:2 | C6:4* A5:2 | B5:2 G5:2 A5:2* | G5:6" }
+        Part { bar: 35, push: [(35.0, 20.0), (35.6, 40.0), (36.0, 60.0), (36.9, 84.0)], text: "r:2 E5:4* | D5:3 B4:1* C#5:1 D5:1" }
+        Part { bar: 37, push: [(37.0, 84.0), (38.0, 80.0), (39.0, 82.0), (40.0, 76.0), (40.9, 62.0), (41.0, 74.0), (43.0, 82.0), (44.0, 92.0), (44.9, 80.0)]
+            text: "E5:4* A5:2 | G#5:3 F#5:1 E5:2 | F#5:4* D5:2 | E5:6 | C#5:4* F#5:2 | E5:3 D5:1 C#5:2 | D5:2* E5:2 F#5:2 | B5:4* G#5:2" }
+        Part { bar: 45, push: [(45.0, 84.0), (46.0, 88.0), (47.0, 94.0), (48.0, 88.0), (49.0, 92.0), (50.0, 106.0), (50.6, 100.0), (51.0, 90.0), (52.0, 78.0), (52.9, 50.0), (53.0, 52.0), (54.0, 46.0), (55.0, 42.0), (56.0, 40.0), (57.0, 30.0), (57.9, 3.0)]
+            text: "E5:4* A5:2 | G#5:3 A5:1 B5:2 | C#6:4* A5:2 | B5:3 A5:1 G5:2 | F#5:2* A5:2 D6:2 | D6:4* B5:2 | C#6:2 A5:2 B5:2* | A5:6 | G#5:6* | F#5:6 | E5:4* D5:2 | C#5:12" }
+    ]
+}
+
+fn cello_parts() -> Vec<Part> {
+    [
+        Part { sings: true, bar: 13, push: [(13.0, 30.0), (14.0, 46.0), (17.0, 54.0), (18.0, 60.0), (19.0, 54.0), (20.0, 44.0), (20.9, 14.0)], text: "B3:4* D4:2 | D#4:4 F#4:2 | G4:6* | F4:6 | E4:6* | Eb4:6 | D4:4* C4:2 | B3:6" }
+        Part { sings: true, bar: 29, push: [(29.0, 58.0), (30.0, 68.0), (31.0, 64.0), (32.0, 60.0), (33.0, 68.0), (34.0, 76.0), (35.0, 84.0), (36.0, 88.0), (36.9, 84.0)]
+            text: "B3:4* E4:2 | D4:3 C4:1 B3:2 | C4:4* A3:2 | B3:6 | E4:4* G4:2 | F#4:3 G4:1 A4:2 | B4:4* A4:2 | G#4:6" }
+        Part { bar: 33, push: [(33.0, 26.0), (35.0, 50.0), (36.9, 66.0)], text: "C3:6* | D3:6 | E3:6* | E3:6" }
+        Part { sings: true, bar: 37, push: [(37.0, 64.0), (40.0, 66.0), (44.0, 72.0), (45.0, 70.0), (49.0, 78.0), (50.0, 84.0), (51.0, 74.0), (52.0, 62.0), (53.0, 46.0), (55.0, 40.0), (56.0, 38.0), (57.0, 26.0), (57.9, 3.0)]
+            text: "A3:2* C#4:2 E4:2 | E4:4 B3:2 | A3:2* D4:2 F#4:2 | E4:2 C#4:2 A3:2 | D4:2* A3:2 F#3:2 | G#3:4 C#4:2 | B3:2* F#3:2 D4:2 | D4:2 B3:2 E4:2 | C#4:4* E4:2 | F4:4 G#4:2 | A4:6* | G4:6 | F#4:6* | F4:6 | E4:4* D4:2 | C#4:6 | B3:6* | A3:6 | A3:4* G#3:2 | A3:12" }
+        Part { bar: 45, push: [(45.0, 56.0), (50.0, 74.0), (52.0, 54.0), (55.0, 36.0), (56.0, 34.0), (57.0, 24.0), (57.9, 3.0)], text: "A2:6* | G#2:6 | F#2:6* | E2:6 | D2:6* | D2:6 | E2:6* | D2:6 | C#2:6* | B2:6 | E2:6* | A2:12" }
+    ]
+}
+
+fn violins_parts() -> Vec<Part> {
+    [
+        Part { bar: 17, push: [(17.0, 20.0), (18.0, 38.0), (19.0, 34.0), (20.9, 8.0)], text: "G4:6* | G4:6 | G4:4 F#4:2 | D4:6" }
+        Part { bar: 25, push: [(25.0, 22.0), (27.0, 38.0), (28.0, 36.0), (28.9, 10.0)], text: "E5:6* | D5:6 | F5:6 | F#5:6" }
+        Part { bar: 33, push: [(33.0, 24.0), (35.0, 50.0), (36.9, 74.0)], text: "G4:6* | A4:6 | A4:6 | B4:6" }
+        Part { bar: 33, push: [(33.0, 24.0), (35.0, 50.0), (36.9, 74.0)], text: "C5:6* | D5:6 | E5:6 | E5:6" }
+        Part { bar: 37, push: [(37.0, 58.0), (40.0, 52.0), (44.0, 66.0), (44.9, 66.0)], text: "C#5:6* | B4:6 | A4:6* | A4:6 | A4:6* | G#4:6 | F#4:6* | G#4:6" }
+        Part { bar: 45, push: [(45.0, 68.0), (47.0, 76.0), (50.0, 90.0), (51.0, 76.0), (52.0, 62.0), (53.0, 40.0), (55.0, 32.0), (56.0, 30.0), (57.0, 20.0), (57.9, 3.0)]
+            text: "E5:4* A5:2 | G#5:3 A5:1 B5:2 | C#6:4* A5:2 | B5:3 A5:1 G5:2 | F#5:2* A5:2 D6:2 | D6:4* B5:2 | C#6:2 A5:2 B5:2* | A5:6 | E5:6* | D5:6 | D5:6* | E5:12" }
+        Part { bar: 45, push: [(45.0, 56.0), (50.0, 76.0), (52.0, 52.0), (53.0, 34.0), (55.0, 28.0), (56.0, 26.0), (57.9, 3.0)]
+            text: "C#5:6* | C#5:6 | C#5:6* | C#5:6 | D5:6* | F5:6 | E5:4* D5:2 | F#4:6 | G#4:6* | F#4:6 | A4:4* G#4:2 | A4:12" }
+    ]
+}
+pub struct Piece { pub piano: Vec<Strike>, pub harp: Vec<Strike>, pub plucked: Vec<Strike>, pub violin: Vec<Stroke>, pub cellos: Vec<Stroke>, pub violins: Vec<Stroke>, pub long: f64 }
+
+fn struck(parts: [Part], mut d: town.Dice, loose: f32, ring: f32) -> Vec<Strike> {
+    let out: Vec<Strike> = []
+    for part in parts {
+        let words = read_part(part)
+        for i in 0..words.len() {
+            let w = words[i]
+            let start = time_of(w.at)
+            let bar_at = w.at - town.f(w.at.to_u64())
+            let first = bar_at < 0.01
+            let beat = town.abs(bar_at * 3.0 - town.f((bar_at * 3.0 + 0.5).to_u64())) < 0.02
+            let base = along_curve(part.push, w.at) + w.lift + (if first { 2.0 } else if beat { 0.0 } else { -2.5 })
+            let ends = w.at + w.long / 6.0
+            let free = time_of(town.max(pedal_after(w.at), ends)) + ring.to_f64()
+            if part.sings && i + 1 < words.len() {
+                let q = words[i + 1]
+                let near = town.max(q.keys[0].to_f32(), w.keys[0].to_f32()) - town.min(q.keys[0].to_f32(), w.keys[0].to_f32()) < 2.5
+                if near && q.at < pedal_after(w.at) + 0.01 { free = time_of(q.at) + 0.09 }
+            }
+            for j in 0..w.keys.len() {
+                let top = j == w.keys.len() - 1
+                let spread: f64 = if w.rolled { 0.052 * j.to_f64() - 0.0011 * (j * j).to_f64() } else { 0.006 * j.to_f64() }
+                let push = base + miss(mut d, 2.4) + (if w.keys.len() > 1 && !top && !w.rolled { -6.0 } else { 0.0 }) + (if w.rolled { town.f(j) * 0.8 } else { 0.0 })
+                let at = start + spread + miss(mut d, loose).to_f64() - (if part.sings { 0.005 } else { 0.0 })
+                out.push(Strike { key: w.keys[j], push: town.min(town.max(push, 18.0), 124.0), gain: ridden(w.at), at: max64(at, 0.02), free })
+            }
+        }
+    }
+    out
+}
+
+fn bowed(parts: [Part], mut d: town.Dice, side: f32, swell: f32) -> Vec<Stroke> {
+    let out: Vec<Stroke> = []
+    for part in parts {
+        let words = read_part(part)
+        for i in 0..words.len() {
+            let w = words[i]
+            let ends = w.at + w.long / 6.0
+            let more: f32 = if w.long >= 4.0 { swell } else { swell * 0.3 }
+            let a = along_curve(part.push, w.at + 0.02)
+            let b = along_curve(part.push, town.mix(w.at, ends, 0.45)) + more
+            let c = along_curve(part.push, ends - 0.03) - more
+            let before = if i > 0 { words[i - 1].keys[0] } else { w.keys[0] }
+            let at = time_of(w.at) + miss(mut d, 0.006).to_f64()
+            let luck = d.seed()
+            out.push(Stroke { key: w.keys[0], at, until: time_of(ends) + 0.02, d0: town.max(a, 1.0) / 100.0, d1: town.max(b, 1.0) / 100.0, d2: town.max(c, 0.5) / 100.0, gain: ridden(town.mix(w.at, ends, 0.3)), bow: w.fresh || i == 0, side, luck, from_key: before })
+        }
+    }
+    out
+}
+
+pub fn compose() -> Piece {
+    let d = town.dice(1912)
+    Piece {
+        piano: struck(piano_parts(), mut d, 0.005, 0.045), harp: struck(harp_parts(), mut d, 0.004, 0.10), plucked: struck(plucked_parts(), mut d, 0.004, 0.12)
+        violin: bowed(violin_parts(), mut d, -0.16, 5.0), cellos: bowed(cello_parts(), mut d, 0.30, 4.0), violins: bowed(violins_parts(), mut d, -0.42, 3.0), long: time_of(LAST) + 5.0
+    }
+}
+
+pub struct Band { piano: Piano, harp: Plucked, plucked: Plucked, violin: Bows, cellos: Bows, violins: Bows }
+
+pub fn open_band(folder: str) -> Band needs { std.sys.Fs } fails { std.sys.IoError } {
+    Band { piano: open_piano(folder)?, harp: open_harp(folder)?, plucked: open_plucked_cello(folder)?, violin: open_violin(folder)?, cellos: open_cellos(folder)?, violins: open_violins(folder)? }
+}
+fn Strike.in_steps(s: Strike) -> Strike { Strike { at: s.at * RATE, free: s.free * RATE, ..s } }
+
+fn colored(mut w: Wave, tones: [Tone], db: f64) {
+    for t in tones {
+        toned(mut w.l, t)
+        toned(mut w.r, t)
+    }
+    scaled(mut w, from_db(db).to_f32())
+}
+
+pub fn Band.stems(b: Band, p: Piece) -> Vec<Wave> needs { std.tasks.Tasks } {
+    let steps = fine_steps()
+    let long = (p.long * RATE).to_u64()
+    let keys: Vec<Voice> = [b.piano.strike(s.in_steps()) for s in p.piano]
+    let strings: Vec<Voice> = [b.harp.pick(s.in_steps()) for s in p.harp]
+    let plucks: Vec<Voice> = [b.plucked.pick(s.in_steps()) for s in p.plucked]
+    let out: Vec<Wave> = [perform(b.piano.takes, keys, long, steps), perform(b.harp.takes, strings, long, steps), perform(b.plucked.takes, plucks, long, steps)]
+    let one: Vec<Voice> = []
+    for s in p.violin { b.violin.draw(Stroke { at: s.at * RATE, until: s.until * RATE, ..s.clone() }, mut one) }
+    let low: Vec<Voice> = []
+    for s in p.cellos { b.cellos.draw(Stroke { at: s.at * RATE, until: s.until * RATE, ..s.clone() }, mut low) }
+    let many: Vec<Voice> = []
+    for s in p.violins { b.violins.draw(Stroke { at: s.at * RATE, until: s.until * RATE, ..s.clone() }, mut many) }
+    out.push(perform(b.violin.takes, one, long, steps))
+    out.push(perform(b.cellos.takes, low, long, steps))
+    out.push(perform(b.violins.takes, many, long, steps))
+    colored(mut out[0], [low_cut(32.0), bell_tone(260.0, -2.0, 1.1), bell_tone(3200.0, 1.4, 0.8)], 0.0)
+    colored(mut out[1], [low_cut(60.0), bell_tone(320.0, -2.0, 1.0), bell_tone(4200.0, 2.0, 0.8)], 0.0)
+    colored(mut out[2], [low_cut(45.0), bell_tone(220.0, -1.5, 1.0)], 0.0)
+    colored(mut out[3], [low_cut(185.0), bell_tone(480.0, 1.0, 1.0), bell_tone(2700.0, -2.5, 0.9), high_cut(12500.0)], 0.0)
+    colored(mut out[4], [low_cut(58.0), bell_tone(300.0, -1.5, 1.0), bell_tone(3100.0, -2.0, 0.8), high_cut(11000.0)], 0.0)
+    colored(mut out[5], [low_cut(190.0), bell_tone(2900.0, -2.5, 0.8), high_cut(10000.0)], 0.0)
+    out
+}
+const LEVELS: [f64; 6] = [-1.0, -4.0, -5.0, 4.5, 1.0, -3.5]
+const SENDS: [f32; 6] = [0.30, 0.42, 0.24, 0.44, 0.42, 0.52]
+
+pub fn mixed(mut stems: Vec<Wave>, loud: f64) -> Wave {
+    let long = stems[0].len()
+    let send = Wave.quiet(long)
+    let dry = Wave.quiet(long)
+    for k in 0..stems.len() {
+        scaled(mut stems[k], from_db(LEVELS[k]).to_f32())
+        let s = SENDS[k]
+        for i in 0..long {
+            let l = stems[k].l[i]
+            let r = stems[k].r[i]
+            dry.l[i] += l
+            dry.r[i] += r
+            send.l[i] += (l * 0.74 + r * 0.26) * s
+            send.r[i] += (r * 0.74 + l * 0.26) * s
+        }
+    }
+    toned(mut send.l, low_cut(170.0))
+    toned(mut send.r, low_cut(170.0))
+    let wet = ring_in(send, hall(3.0, [1.7, 1.9, 1.9, 1.8, 1.6, 1.2, 0.8], [-7.0, -2.0, 0.0, 0.0, -1.0, -3.0, -7.0]))
+    let out = Wave.quiet(long)
+    for i in 0..long {
+        let left = town.f(long - i) / (2.4 * 48000.0)
+        let fade = if left < 1.0 { town.step(0.0, 1.0, left) } else { 1.0 }
+        out.l[i] = (dry.l[i] + wet.l[i]) * fade
+        out.r[i] = (dry.r[i] + wet.r[i]) * fade
+    }
+    scaled(mut out, from_db(loud - program_loudness(out)).to_f32())
+    hold_under(mut out, from_db(-1.4).to_f32())
+    out
+}

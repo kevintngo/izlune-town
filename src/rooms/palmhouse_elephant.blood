@@ -1,0 +1,208 @@
+namespace town
+
+fn ph_on(c: Clay, x: f32, y: f32, out_: f32) -> V3 { let p = c.touch(v3(x, y, 1.2), v3(0.0, 0.0, -1.0)); let n = v3(p.x, p.y * 0.6, 0.30).norm(); p.go(n, out_) }
+fn Kit.ph_hide(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.665, 0.790, 0.830), pitch: 9.0, ink: 12, edge: 0, line: 1.0, most: 0.30 }) }
+fn Kit.ph_rosy(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.790, 0.760), pitch: 9.0, ink: 10, edge: 0, line: 0.9, most: 0.26 }) }
+fn Kit.ph_ivory(mut k: Kit) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.975, 0.890), lined: false, ink: 7, edge: 7, line: 0.9, glow: 0.25 }) }
+
+fn ph_face(trunk: [V3]) -> Clay {
+    let c = Clay.new()
+    c.k = 0.05
+    c.egg(V3 {}, v3(0.345, 0.365, 0.330))
+    for m in [1.0f32, -1.0] { c.egg(v3(0.115 * m, -0.165, 0.165), v3(0.150, 0.138, 0.155)) }
+    c.egg(v3(0.0, -0.300, 0.150), v3(0.095, 0.062, 0.120))
+    c.k = 0.075
+    let line = curve(trunk, 5)
+    c.rope(line, thick_along([0.150, 0.132, 0.106, 0.086, 0.072, 0.060, 0.052], line.len()))
+    c
+}
+
+fn Kit.ph_folds(mut k: Kit, line: [V3], rad: [f32], every: u64, eye: V3, wide: f32) {
+    let n = line.len()
+    for i in 2..n - 1 {
+        if i % every != 0 { continue }
+        let d = line[i + 1].sub(line[i - 1]).norm()
+        let z = eye.go(d, -eye.dot(d)).norm()
+        let x = d.cross(z)
+        let r = rad[i] * 1.012
+        let s: f32 = if (i / every) % 2 == 0 { 0.0 } else { 0.16 }
+        for q in [(0.10f32 + s, 0.95f32 + s), (1.95 - s, 3.02 - s)] {
+            k.touch([line[i].go(x, cos(mix(q.0, q.1, f(j) / 4.0)) * r).go(z, sin(mix(q.0, q.1, f(j) / 4.0)) * r).go(d, 0.010 * sin(PI * f(j) / 4.0)) for j in 0..5], wide, 12, 3, 0.70)
+        }
+    }
+}
+
+fn Kit.ph_ear_of(mut k: Kit, m: f32, flap: f32, hide: u32, rosy: u32) {
+    for side in 0..2 {
+        let out = (m > 0.0) == (side == 0)
+        k.skin(18, 22, { u, v => (if side == 0 && (if out { u } else { 1.0 - u }) > 0.14 && (if out { u } else { 1.0 - u }) < 0.80 && v > 0.12 && v < 0.86 { rosy } else { hide }, 0) }, { u, v => v2(u, v) }, { u, v =>
+            let uu = if out { u } else { 1.0 - u }
+            let g = mix(-0.10, 1.0, v) * PI
+            let far = v2(0.170 + 0.430 * power(max(sin(max(g, 0.0) * 0.88 + 0.22), 0.0), 0.75), 0.330 * cos(g) + 0.020)
+            let root = 0.180 - 0.320 * v
+            let x = far.x * uu
+            let y = mix(root, far.y - 0.110 * v, uu)
+            let wave = 0.026 * sin(v * 8.0) * uu + 0.050 * sin(uu * PI)
+            let off = if side == 0 { 0.007 } else { -0.007 }
+            v3((0.268 + x * cos(flap) + (wave + off) * sin(flap)) * m, y + 0.050, -0.030 - x * sin(flap) + (wave + off) * cos(flap))
+        })
+    }
+}
+
+fn Kit.ph_elephant_head(mut k: Kit, trunk: [V3], flap: f32, shut: bool, eye: V3) {
+    let c = ph_face(trunk)
+    let hide = k.ph_hide()
+    let rosy = k.ph_rosy()
+    let ivory = k.ph_ivory()
+    k.look = hide
+    k.dye = 0
+    let lo = v3(-0.42, -0.42, -0.40)
+    let hi = v3(0.42, 0.42, 0.40)
+    for p in trunk { lo = v3(min(lo.x, p.x - 0.18), min(lo.y, p.y - 0.18), min(lo.z, p.z - 0.18)); hi = v3(max(hi.x, p.x + 0.18), max(hi.y, p.y + 0.18), max(hi.z, p.z + 0.18)) }
+    k.carve(lo, hi, 0.030, { p => depth_in(c.lumps, p) })
+    let line = curve(trunk, 5)
+    k.ph_folds(line, thick_along([0.150, 0.132, 0.106, 0.086, 0.072, 0.060, 0.052], line.len()), 2, eye, 1.9)
+    let e = trunk[trunk.len() - 1]
+    let w = e.sub(trunk[trunk.len() - 2]).norm()
+    let s = any_square(w)
+    for m in [1.0f32, -1.0] { let q = e.go(w, 0.050).go(s, 0.018 * m); k.touch([q.go(s, 0.004), q.go(s, -0.004)], 4.0, 25, 1, 0.8) }
+    for m in [1.0f32, -1.0] {
+        if shut {
+            let lid: Vec<V3> = [ph_on(c, (0.178 + 0.128 * f(j) / 8.0) * m, 0.036 - 0.052 * sin(PI * f(j) / 8.0), 0.016) for j in 0..9]
+            k.touch(lid, 4.6, 25, 3, 1.0)
+            for q in [(2u64, -0.010f32), (4, 0.004), (6, 0.020)] { let a = lid[q.0]; k.touch([a, ph_on(c, a.x + (0.006 + q.1) * m, a.y - 0.034, 0.018)], 2.6, 25, 0, 0.95) }
+            k.touch([ph_on(c, 0.170 * m, 0.125, 0.004), ph_on(c, 0.222 * m, 0.152, 0.004), ph_on(c, 0.272 * m, 0.138, 0.004)], 3.0, 25, 3, 0.75)
+        } else {
+            k.touch([ph_on(c, 0.256 * m, 0.036, 0.004), ph_on(c, 0.261 * m, -0.010, 0.004), ph_on(c, 0.258 * m, -0.034, 0.004)], 15.0, 25, 3, 1.0)
+            k.touch([ph_on(c, 0.262 * m, 0.026, 0.014), ph_on(c, 0.263 * m, 0.010, 0.014)], 6.4, 1, 1, 1.0)
+            k.touch([ph_on(c, 0.266 * m, -0.022, 0.014), ph_on(c, 0.266 * m, -0.028, 0.014)], 3.4, 1, 1, 0.9)
+            k.touch([ph_on(c, 0.216 * m, 0.072, 0.005), ph_on(c, 0.258 * m, 0.084, 0.005), ph_on(c, 0.292 * m, 0.060, 0.005)], 3.0, 25, 2, 0.95)
+        }
+        k.touch([ph_on(c, 0.232 * m, -0.095, 0.004), ph_on(c, 0.248 * m, -0.098, 0.004)], 13.0, 23, 1, 0.42)
+        k.touch([ph_on(c, 0.128 * m, -0.232, 0.005), ph_on(c, 0.180 * m, -0.214, 0.005), ph_on(c, 0.222 * m, -0.166, 0.005), ph_on(c, 0.236 * m, -0.132, 0.005)], 2.8, 25, 3, 0.95)
+        k.look = ivory
+        k.dye = 0
+        k.soft_limb([v3(0.138 * m, -0.185, 0.255), v3(0.176 * m, -0.270, 0.335), v3(0.205 * m, -0.330, 0.375), v3(0.222 * m, -0.352, 0.405)], [0.040, 0.034, 0.024, 0.010], 4, 10)
+        k.dye = 0
+        k.ph_ear_of(m, flap, hide, rosy)
+    }
+    for q in [(0.0f32, 0.085f32), (0.0, 0.140)] { k.touch([ph_on(c, q.0 - 0.055, q.1 + 0.006, 0.004), ph_on(c, q.0, q.1 - 0.006, 0.004), ph_on(c, q.0 + 0.055, q.1 + 0.006, 0.004)], 1.8, 12, 3, 0.6) }
+    k.look = FABRIC
+    k.dye = 0
+}
+
+fn Kit.ph_water(mut k: Kit, line: [V3], t: f32, n: u64, spread: f32, wide: f32) {
+    let fine = curve(line, 6)
+    let m = fine.len()
+    let run: Vec<f32> = [0.0]
+    for i in 1..m { run.push(run[i - 1] + fine[i].sub(fine[i - 1]).len()) }
+    let long = run[m - 1]
+    let each: f32 = 0.24
+    for q in 0..n {
+        let off = (f(q) + 0.5) / f(n) - 0.5
+        let d = dice(500 + q.to_u32() * 7)
+        let i0: f32 = -each * ph_fract(d.roll() - t * 3.0)
+        while i0 < long {
+            let a = max(i0, 0.0)
+            let b = min(i0 + each * (0.62 + 0.20 * sin(f(q) * 2.0)), long)
+            if b - a > 0.02 {
+                let pts: Vec<V3> = []
+                for j in 0..6 {
+                    let s = mix(a, b, f(j) / 5.0)
+                    let g: u64 = 0
+                    while g + 2 < m && run[g + 1] < s { g += 1 }
+                    let p = fine[g].lerp(fine[g + 1], (s - run[g]) / max(run[g + 1] - run[g], 0.0001))
+                    pts.push(p.add(v3(0.0, off * spread * (0.35 + s / long), 0.004 * f(q))))
+                }
+                k.touch(pts, wide * if q % 3 == 1 { 0.8 } else { 1.0 }, if q % 3 == 1 { 1 } else { 17 }, 3, if q % 3 == 1 { 1.0 } else { 0.75 })
+            }
+            i0 += each
+        }
+    }
+}
+fn ph_fract(x: f32) -> f32 { x - std.f32.floor(x) }
+const PH_BIG: f32 = 1.42
+const PH_TUB: V3 = V3 { x: -0.30, y: -4.72, z: -2.12 }
+const PH_TUB_WIDE: f32 = 1.46
+const PH_TUB_HIGH: f32 = 0.80
+const PH_SITS: f32 = 0.22
+fn ph_seat() -> Xf { shift(PH_TUB.x, PH_TUB.y, PH_TUB.z).then(turn_y(PH_SITS)) }
+
+fn Kit.ph_big_body(mut k: Kit) {
+    let look = k.look
+    let was = k.dye
+    let ivory = k.ph_ivory()
+    let hide = k.ph_hide()
+    let rosy = k.ph_rosy()
+    let back = k.put(ph_seat())
+    let c = Clay.new()
+    c.k = 0.10
+    c.egg(v3(0.0, 0.42, -0.22), v3(0.70, 0.52, 0.62))
+    c.egg(v3(0.0, 0.74, -0.20), v3(0.63, 0.54, 0.56))
+    c.egg(v3(0.0, 1.13, -0.28), v3(0.52, 0.36, 0.42))
+    for m in [1.0f32, -1.0] {
+        c.k = 0.12
+        c.bend([v3(0.36 * m, 1.20, -0.26), v3(0.77 * m, 1.17, -0.03), v3(1.10 * m, 1.06, 0.32), v3(1.31 * m, 1.005, 0.60)], 0.205, 0.215, 0.180)
+        c.bend([v3(0.36 * m, 0.48, 0.10), v3(0.52 * m, 0.80, 0.58), v3(0.54 * m, 0.93, 0.98)], 0.26, 0.235, 0.205)
+    }
+    k.look = hide
+    k.dye = 0
+    k.carve(v3(-1.62, 0.25, -0.95), v3(1.62, 1.58, 1.30), 0.042, { p => depth_in(c.lumps, p) })
+    for m in [1.0f32, -1.0] {
+        let f0 = v3(0.545 * m, 0.965, 1.115)
+        let b = k.put(shift(f0.x, f0.y, f0.z).then(turn_y(0.10 * m)).then(turn_x(-0.12)))
+        k.look = hide
+        k.dye = 0
+        k.ball(V3 {}, v3(0.232, 0.236, 0.085), 24)
+        k.look = rosy
+        k.ball(v3(0.0, -0.020, 0.030), v3(0.168, 0.160, 0.072), 22)
+        k.touch([v3(-0.075, -0.030, 0.104), v3(-0.020, -0.055, 0.108), v3(0.030, -0.035, 0.108)], 1.8, 10, 3, 0.55)
+        k.touch([v3(0.0, 0.055, 0.103), v3(0.045, 0.030, 0.104), v3(0.090, 0.045, 0.096)], 1.8, 10, 3, 0.55)
+        k.look = ivory
+        k.dye = 0
+        for q in 0..4 { let a = PI * (0.20 + 0.20 * f(q)); k.ball(v3(cos(a) * 0.205, sin(a) * 0.208, 0.050), v3(0.048, 0.046, 0.040), 10) }
+        k.at = b
+        let way = v3(0.21 * m, -0.02, 0.28).norm()
+        let side = v3(way.z, 0.0, -way.x)
+        for q in 0..3 { let a = 0.75 * (f(q) - 1.0); k.ball(v3(1.31 * m, 0.985, 0.60).go(way, cos(a) * 0.172).go(side, sin(a) * 0.160), v3(0.046, 0.050, 0.046), 10) }
+    }
+    for m in [1.0f32, -1.0] {
+        k.touch([v3(0.62 * m, 0.93, 0.235), v3(0.54 * m, 0.98, 0.235), v3(0.47 * m, 1.05, 0.185)], 2.4, 12, 3, 0.75)
+        k.touch([v3(0.84 * m, 0.995, 0.215), v3(0.86 * m, 1.07, 0.235), v3(0.90 * m, 1.16, 0.240)], 2.0, 12, 3, 0.6)
+    }
+    k.at = back
+    k.look = look
+    k.dye = was
+}
+
+fn Kit.ph_soap(mut k: Kit, c: V3, r: f32) {
+    k.touch([c.add(v3(cos(f(i) / 20.0 * TAU) * r, sin(f(i) / 20.0 * TAU) * r, 0.0)) for i in 0..21], 1.5, 9, 0, 0.80)
+    k.touch([c.add(v3(cos(mix(3.4, 5.4, f(i) / 7.0)) * r * 0.80, sin(mix(3.4, 5.4, f(i) / 7.0)) * r * 0.80, 0.0)) for i in 0..8], 2.4, 23, 3, 0.55)
+    k.touch([c.add(v3(cos(mix(1.9, 2.8, f(i) / 5.0)) * r * 0.74, sin(mix(1.9, 2.8, f(i) / 5.0)) * r * 0.74, 0.0)) for i in 0..6], 2.6, 1, 3, 1.0)
+}
+
+fn Kit.ph_big_head(mut k: Kit, t: f32, child: Who) {
+    let w = sin(t * TAU)
+    let c = cos(t * TAU)
+    let back = k.put(ph_seat())
+    let b = k.put(shift(0.012 * w, 1.655 + 0.010 * c, 0.02).then(turn_y(-0.20 + 0.045 * w)).then(turn_x(-0.10 - 0.020 * c)).then(turn_z(0.040 * w)).then(scale(PH_BIG, PH_BIG, PH_BIG)))
+    let fine = k.fine
+    k.fine = 1.30
+    let sw = 0.018 * sin(t * TAU + 0.8)
+    let trunk = [v3(0.0, -0.020, 0.250), v3(0.010, -0.160, 0.430), v3(0.110, -0.310, 0.560), v3(0.300, -0.385, 0.650), v3(0.510, -0.385, 0.690), v3(0.665 + sw, -0.300, 0.690), v3(0.725 + sw * 1.6, -0.165, 0.670)]
+    k.ph_elephant_head(trunk, 0.62 + 0.10 * sin(t * TAU + 0.5), true, v3(0.0, 0.20, 1.0).norm())
+    let grow = step(0.12, 0.72, t)
+    if t > 0.12 && t < 0.86 { let r = 0.018 + 0.080 * grow; k.ph_soap(v3(0.735 + sw * 1.6, -0.105 + r + 0.10 * step(0.74, 0.92, t), 0.67), r) }
+    k.ph_suds([(-0.200f32, 0.285f32, 0.08f32, 0.100f32), (-0.090, 0.335, 0.120, 0.095), (0.030, 0.300, 0.150, 0.075), (0.135, 0.290, 0.11, 0.070), (0.215, 0.275, 0.05, 0.058), (-0.265, 0.235, 0.02, 0.060), (-0.23, 0.285, -0.08, 0.085), (0.05, 0.310, 0.02, 0.075), (0.16, 0.290, -0.04, 0.070)], 71)
+    k.fine = fine
+    k.at = b
+    k.ph_pourer(child, t, ph_on_head(t))
+    let o = ph_on_head(t).then(scale(0.667, 0.667, 0.667)).point(v3(0.0, 0.345, 0.720))
+    k.ph_water([o, o.add(v3(0.05, -0.02, 0.05)), o.add(v3(0.08, -0.10, 0.12)), o.add(v3(0.09, -0.24, 0.17))], t, 5, 0.03, 2.2)
+    k.at = back
+}
+
+fn ph_on_head(t: f32) -> Xf {
+    let w = sin(t * TAU)
+    shift(0.012 * w, 1.655 + 0.010 * cos(t * TAU), 0.02).then(turn_y(-0.20 + 0.045 * w)).then(turn_z(0.040 * w)).then(shift(-0.235, 0.315 * PH_BIG, -0.050 * PH_BIG)).then(turn_y(1.20))
+}

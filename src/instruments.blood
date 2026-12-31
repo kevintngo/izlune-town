@@ -1,0 +1,72 @@
+namespace town
+
+pub fn Kit.hourglass(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(scale(s, s, s)))
+    k.look = GOLD
+    for q in [0.0f32, 0.30] { k.turned(0.0, q, 0.0, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.10, 0.03), v2(0.0, 0.03)], 16) }
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.3; k.rod(v3(cos(a) * 0.085, 0.03, sin(a) * 0.085), v3(cos(a) * 0.085, 0.30, sin(a) * 0.085), 0.009, 5) }
+    k.look = PLASTER
+    k.dye = SKYBLUE
+    k.lathe([v2(0.060, 0.03), v2(0.066, 0.08), v2(0.012, 0.165), v2(0.066, 0.25), v2(0.060, 0.30)], 16)
+    k.look = STARLIT
+    k.dye = 0
+    k.lathe([v2(0.068, 0.032), v2(0.069, 0.070), v2(0.045, 0.108)], 16)
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.table_lens(mut k: Kit, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = GOLD
+    k.turned(0.0, 0.0, 0.0, [v2(r * 0.8, 0.0), v2(r * 0.8, 0.02), v2(0.02, 0.05), v2(0.014, 0.12)], 14)
+    let b = k.put(shift(0.0, 0.12 + r, 0.0).then(turn_x(-0.25)))
+    k.roll(ring2(0.0, 0.0, r, 24), 0.0, r * 0.13, true)
+    k.look = PANE
+    k.dye = SKYBLUE
+    k.prism(ring2(0.0, 0.0, r * 0.94, 24), -0.01, 0.01)
+    k.dye = dye
+    k.mark([v3(cos(mix(1.8, 2.8, f(i) / 5.0)) * r * 0.66, sin(mix(1.8, 2.8, f(i) / 5.0)) * r * 0.66, 0.014) for i in 0..6], 1.8, 1)
+    k.at = b
+    k.look = look
+}
+
+pub fn Kit.star_chart(mut k: Kit, w: f32, d: f32, which: u64) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAGE
+    k.sheet(16, 2, { u, v => let e = abs(u * 2.0 - 1.0); v3((u - 0.5) * w, 0.004 + 0.05 * std.f32.pow(max(e, 0.01), 14.0), (v - 0.5) * d) })
+    k.look = PLASTER
+    k.dye = NAVY
+    let r = d * 0.44
+    let _ = k.fresh()
+    for i in 0..36 { let a = f(i) / 36.0 * TAU; let b = f(i + 1) / 36.0 * TAU; k.flat3(v3(0.0, 0.012, 0.0), v3(cos(b) * r, 0.012, sin(b) * r), v3(cos(a) * r, 0.012, sin(a) * r)) }
+    k.dye = dye
+    for q in [0.34f32, 0.67, 0.95] { k.mark([v3(cos(f(i) / 32.0 * TAU) * r * q, 0.016, sin(f(i) / 32.0 * TAU) * r * q) for i in 0..33], 1.1, 3) }
+    for i in 0..4 { let a = f(i) / 4.0 * PI + 0.3; k.mark([v3(cos(a) * r * 0.95, 0.016, sin(a) * r * 0.95), v3(-cos(a) * r * 0.95, 0.016, -sin(a) * r * 0.95)], 1.0, 3) }
+    let list = star_figures()
+    for l in list[which].links { let a = list[which].stars[l.0].mul(r * 0.6); let b = list[which].stars[l.1].mul(r * 0.6); k.mark([v3(a.x, 0.018, -a.y), v3(b.x, 0.018, -b.y)], 1.6, 1) }
+    for s in [1.0f32, -1.0] { for i in 0..5 {
+        let z = (f(i) - 2.0) * d * 0.15
+        let x = s * (r + (w * 0.46 - r) * 0.5)
+        let l = (w * 0.46 - r) * k.dice.span(0.22, 0.42)
+        k.mark([v3(x - l, 0.02, z), v3(x + l, 0.02, z)], 1.1, 7)
+    } }
+    k.look = look
+}
+struct StarFigure { stars: Vec<V2>, links: Vec<(u64, u64)> }
+
+fn star_figures() -> Vec<StarFigure> {
+    [
+        StarFigure { stars: [v2(-1.0, 0.35), v2(-0.60, 0.42), v2(-0.28, 0.22), v2(0.02, 0.0), v2(0.08, -0.42), v2(0.66, -0.46), v2(0.72, 0.06)], links: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 3)] },
+        StarFigure { stars: [v2(-0.9, 0.30), v2(-0.45, -0.25), v2(0.0, 0.20), v2(0.42, -0.30), v2(0.90, 0.25)], links: [(0, 1), (1, 2), (2, 3), (3, 4)] },
+        StarFigure { stars: [v2(-0.50, 0.70), v2(0.45, 0.62), v2(-0.16, 0.05), v2(0.0, 0.0), v2(0.17, -0.06), v2(-0.42, -0.78), v2(0.52, -0.70), v2(0.0, 1.0)], links: [(0, 2), (1, 4), (2, 3), (3, 4), (2, 5), (4, 6), (0, 7), (7, 1), (0, 1)] },
+        StarFigure { stars: [v2(0.0, 1.0), v2(0.0, 0.35), v2(0.02, -0.25), v2(0.06, -1.0), v2(-0.55, 0.52), v2(-1.0, 0.80), v2(0.50, 0.18), v2(0.95, -0.05)], links: [(0, 1), (1, 2), (2, 3), (1, 4), (4, 5), (1, 6), (6, 7)] },
+        StarFigure { stars: [v2(-1.0, -0.20), v2(-0.55, -0.45), v2(0.35, -0.40), v2(0.50, 0.10), v2(0.35, 0.45), v2(0.60, 0.80), v2(0.90, 0.72), v2(-0.50, 0.12)], links: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (3, 7), (7, 0), (7, 1)] },
+        StarFigure { stars: [v2(0.0, 1.0), v2(-0.24, 0.50), v2(0.22, 0.42), v2(0.40, -0.62), v2(-0.10, -0.52)], links: [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4), (4, 1)] },
+        StarFigure { stars: [v2(0.90, 0.90), v2(0.95, 0.50), v2(0.85, 0.10), v2(0.45, 0.35), v2(0.20, 0.10), v2(0.0, -0.25), v2(-0.05, -0.65), v2(-0.35, -0.90), v2(-0.75, -0.85), v2(-0.95, -0.55), v2(-0.75, -0.35)], links: [(0, 3), (1, 3), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10)] },
+    ]
+}

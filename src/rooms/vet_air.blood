@@ -1,0 +1,371 @@
+namespace town
+
+fn Kit.vt_wheel_nest(mut k: Kit) {
+    let b = k.put(shift(-4.92, 11.555, -0.95))
+    k.look = VT_CHERRY
+    k.dye = 0
+    k.tube([v3(cos(TAU * f(i) / 32.0) * 0.560, 0.045, sin(TAU * f(i) / 32.0) * 0.560) for i in 0..33], [0.036], 8)
+    k.look = WOOD
+    k.dye = HONEY
+    for i in 0..10 { let a = TAU * (f(i) + 0.3) / 10.0; k.rod(v3(0.0, 0.050, 0.0), v3(cos(a) * 0.55, 0.045, sin(a) * 0.55), 0.020, 6) }
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.085, 0.0), v2(0.090, 0.05), v2(0.070, 0.09), v2(0.0, 0.09)], 12)
+    k.look = WICKER
+    k.dye = 0
+    k.turned(0.0, 0.065, 0.0, [v2(0.0, 0.0), v2(0.330, 0.0), v2(0.430, 0.070), v2(0.480, 0.175), v2(0.430, 0.220), v2(0.330, 0.150), v2(0.0, 0.110)], 26)
+    let d = dice(41)
+    for i in 0..76 {
+        let a = TAU * f(i) / 76.0 * 5.0 + d.sway(0.2)
+        let y = 0.085 + 0.030 * f(i % 6) + d.sway(0.012)
+        let r = 0.360 + 0.022 * f(i % 6) + d.sway(0.02)
+        let p = v3(cos(a) * r, y, sin(a) * r)
+        let e = v3(-sin(a), d.sway(0.30), cos(a)).norm()
+        let out_ = v3(cos(a), 0.0, sin(a))
+        k.look = if i % 3 == 0 { STRAW } else { BARK }
+        let half = d.span(0.09, 0.17)
+        k.rod(p.go(e, -half), p.go(e, half).go(out_, d.span(0.0, 0.05)), 0.0125, 5)
+    }
+    k.at = b
+}
+
+fn Kit.vt_stork(mut k: Kit, t: f32) {
+    let c = between_(t, 0.30, 0.80, 0.09)
+    let look_ = between_(t, 0.02, 0.24, 0.07)
+    let gape = c * (0.5 + 0.5 * cos(t * TAU * 8.0))
+    let b = k.put(shift(-4.92, 11.620, -0.95).then(scale(1.12, 1.12, 1.12)))
+    k.folk = true
+    let g = k.put(shift(-0.02, 0.0, 0.02).then(turn_y(1.02)))
+    let y = 0.990 - 0.070 * c - 0.230 * look_
+    let z = 0.180 - 0.220 * c + 0.130 * look_
+    let head = v3(0.0, y, z)
+    let up = -0.18 + 2.12 * c - 0.62 * look_
+    let body = Clay.new()
+    body.k = 0.07
+    body.tilted(v3(0.0, 0.500, -0.040), v3(0.150, 0.150, 0.240), turn_x(-0.16))
+    body.rope([v3(0.0, 0.460, -0.240), v3(0.0, 0.420, -0.360)], [0.080, 0.030])
+    body.rope(curve([v3(0.0, 0.560, 0.120), v3(0.0, 0.700 - 0.05 * look_, 0.230 + 0.08 * look_), v3(0.0, 0.850 - 0.13 * look_, 0.150 - 0.040 * c + 0.13 * look_), head], 4), [0.092, 0.078, 0.066, 0.058, 0.052, 0.049, 0.047, 0.045, 0.044, 0.043, 0.042, 0.042, 0.042])
+    body.k = 0.03
+    body.egg(head, v3(0.064, 0.060, 0.072))
+    k.vt_clay(body, 0.021, .Slices(v3(0.0, 1.0, 0.3)), { _ => (VT_SOFT, WHITE) })
+    for m in [-1.0f32, 1.0] {
+        for i in 0..4 { k.look = VT_SOFT; k.dye = if i < 2 { WHITE } else { RAVEN }; k.sheet(4, 8, { u, v => let q = f(3 - i); let half = (0.070 - 0.004 * q) * power(sin(PI * mix(0.14, 0.98, v)), 0.7); v3(m * (0.148 + 0.016 * sin(PI * v) + 0.005 * q), 0.560 - 0.052 * f(i) + (u * 2.0 - 1.0) * half - 0.060 * v, 0.080 - (0.300 + 0.052 * f(i)) * v) }) }
+    }
+    k.look = VT_SOFT
+    let h = k.put(shift(head.x, head.y, head.z).then(turn_x(-up)))
+    k.dye = SCARLET
+    for m in [-1.0f32, 1.0] { let q = 0.085 * gape * m; k.tube([v3(0.0, 0.010 * m - 0.006, 0.050), v3(0.0, 0.007 * m - 0.006 + q * 0.5, 0.190), v3(0.0, 0.003 * m - 0.006 + q, 0.350)], [0.026, 0.018, 0.004], 9) }
+    k.dye = 0
+    for m in [-1.0f32, 1.0] { k.vt_eye(v3(0.055 * m, 0.014, 0.036), v3(0.0, 1.0, 0.0), v3(0.35, 0.0, -0.94 * m), 0.0165, 1.0 - step(0.6, 0.9, c)) }
+    k.at = h
+    for m in [-1.0f32, 1.0] { k.look = VT_SOFT; k.dye = SCARLET; k.rod(v3(0.052 * m, 0.400, 0.0), v3(0.056 * m, 0.170, 0.010), 0.0145, 7) }
+    k.dye = 0
+    k.at = g
+    for i in 0..2 {
+        let a = t + 0.45 * f(i)
+        let hop = abs(sin(a * TAU * 2.0)) * 0.025 + 0.06 * look_
+        let q = k.put(shift([0.270f32, -0.250][i], 0.245 + hop, 0.140).then(turn_y([-0.55f32, 0.45][i] + 0.3 * sin(a * TAU))))
+        k.look = VT_SOFT
+        k.dye = WHITE
+        k.ball(v3(0.0, -0.060, 0.0), v3(0.070, 0.090, 0.066), 12)
+        k.ball(v3(0.0, 0.050, 0.010), v3(0.066, 0.062, 0.062), 14)
+        k.dye = GRAPHITE
+        let open = look_ * 0.9
+        k.tube([v3(0.0, 0.052, 0.062), v3(0.0, 0.050 + 0.040 * open, 0.150)], [0.021, 0.004], 7)
+        k.tube([v3(0.0, 0.040, 0.060), v3(0.0, 0.032 - 0.040 * open, 0.140)], [0.018, 0.004], 7)
+        k.dye = 0
+        for m in [-1.0f32, 1.0] { k.vt_eye(v3(0.034 * m, 0.068, 0.056), v3(0.0, 1.0, 0.0), v3(0.86, 0.0, -0.5 * m), 0.0125, 1.0) }
+        k.at = q
+    }
+    k.at = b
+    k.folk = false
+}
+
+fn Kit.vt_neighbor(mut k: Kit, q: V2, back_: u32, breast: u32, out_: f32, turn: f32, shut: f32, gape: f32) {
+    if out_ < 0.05 { return }
+    let r: f32 = 0.070
+    let b = k.put(shift(q.x, VT_T + q.y - 0.058, -0.075 + 0.125 * out_).then(turn_y(turn * out_)))
+    k.vt_bird(r, back_, breast, shut, gape)
+    k.at = b
+}
+fn vt_home(i: u64) -> V2 { let all = vt_nests(vt_ark(0.175, 0.0, 40)); all[i] }
+
+fn Kit.vt_gossip(mut k: Kit, t: f32) {
+    k.folk = true
+    let one = 1.0 - between_(t, 0.42, 0.62, 0.06)
+    let two = 1.0 - between_(t, 0.86, 1.06, 0.06) - between_(t, -0.14, 0.06, 0.06)
+    let say = between_(t, 0.08, 0.38, 0.03) * (0.5 + 0.5 * cos(t * TAU * 6.0))
+    let answer = between_(t, 0.48, 0.80, 0.03) * (0.5 + 0.5 * cos(t * TAU * 6.0))
+    k.vt_neighbor(vt_home(12), COBALT, CORAL, one, 0.95, 0.0, say)
+    k.vt_neighbor(vt_home(11), YELLOW, WHITE, two, -0.95, 0.0, answer)
+    k.folk = false
+}
+
+fn Kit.vt_goodbye(mut k: Kit, t: f32) {
+    let w = sin(t * TAU * 2.0)
+    let who = gd_who((Body { tall: 1.46, girth: 1.18 }, Wear { garb: .Coat, main: MUSTARD, vest: WHITE, under: WHITE, legs: NAVY, hose: 0, shoes: CHERRY, long: 2.6, flare: 0.07, band: CREAM, buttons: GOLD, collar: 1, skin: PEACH, hair: RAVEN, style: .Short, beard: .Lip, eyes: 16 }), 95)
+    let place = shift(4.88, VT_T, -0.50).then(turn_y(0.28))
+    let p = Pose { face: .Glad, chest: v3(0.0, -0.06, 0.05 * w), head: v3(0.16, -0.24, 0.08 * w), ..stand(t, 1.0).arms(
+        reach(v3(0.312 + 0.048 * w, 1.120 - 0.020 * abs(w), 0.070), v3(0.9, -0.2, -0.3), v3(0.25 + 0.5 * w, 0.9, 0.1), v3(0.0, 0.0, 1.0), 1),
+        reach(v3(-0.200, 0.560, 0.120), v3(0.8, -0.2, -0.6), v3(0.0, -0.9, 0.3), v3(0.9, 0.0, 0.0), 1)) }
+    let q = k.vt_person(who, p, place)
+    k.folk = true
+    let b = k.put(vt_frame(who, place))
+    let g = grip_at(q, 0)
+    let h = k.put(shift(g.x, g.y + 0.014, g.z + 0.004).then(turn_z(-0.16 - 0.42 * w)).then(shift(0.112, 0.0, 0.0)).then(turn_x(-0.30)))
+    k.look = VT_SOFT
+    k.dye = CHERRY
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.165, 0.0), v2(0.170, 0.012), v2(0.098, 0.022), v2(0.090, 0.100), v2(0.050, 0.118), v2(0.0, 0.112)], 22)
+    k.dye = CREAM
+    k.turned(0.0, 0.022, 0.0, [v2(0.099, 0.0), v2(0.101, 0.026), v2(0.094, 0.028)], 22)
+    k.at = h
+    let c = grip_at(q, 1)
+    let e = k.put(shift(c.x, c.y - 0.330, c.z + 0.010).then(turn_y(0.5 + 0.05 * w)))
+    k.look = VT_BRASS
+    k.dye = 0
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.108, 0.0), v2(0.112, 0.022), v2(0.0, 0.022)], 18)
+    for i in 0..9 { let a = TAU * (f(i) + 0.5) / 10.0 + 0.5; let d = v3(sin(a), 0.0, cos(a)); k.tube(curve([v3(0.0, 0.02, 0.0).go(d, 0.102), v3(0.0, 0.180, 0.0).go(d, 0.102), v3(0.0, 0.262, 0.0).go(d, 0.066), v3(0.0, 0.300, 0.0)], 3), [0.0075], 5) }
+    k.tube([v3(sin(TAU * f(i) / 18.0) * 0.102, 0.180, cos(TAU * f(i) / 18.0) * 0.102) for i in 0..19], [0.0085], 5)
+    k.ball(v3(0.0, 0.308, 0.0), v3(0.016, 0.016, 0.016), 8)
+    k.at = e
+    k.at = b
+    let hop = max(sin(t * TAU * 2.0), 0.0) * between_(t, 0.5, 1.0, 0.04) * 0.045
+    let r: f32 = 0.092
+    let s = k.put(shift(4.690, VT_T + 0.515 + r + hop, 0.052).then(turn_y(0.55)).then(turn_x(-0.12)))
+    k.vt_bird(r, TEAL, LEMON, between_(t, 0.20, 0.27, 0.02), between_(t, 0.55, 0.92, 0.04) * 0.6)
+    if hop > 0.004 { k.vt_flaps(r, 0.5, TEAL) }
+    k.look = VT_SOFT
+    k.dye = ORANGE
+    for m in [-1.0f32, 1.0] { k.ball(v3(0.026 * m, -r - 0.004, 0.024), v3(0.012, 0.012, 0.024), 6) }
+    k.at = s
+    k.look = VT_CHERRY
+    k.dye = 0
+    let u = k.put(shift(4.845, VT_T + 0.512, 0.055).then(turn_y(0.12)))
+    k.box(-0.062, 0.0, -0.024, 0.062, 0.084, 0.024)
+    k.look = VT_BRASS
+    for x in [-0.036f32, 0.036] { k.box(x - 0.007, 0.0, -0.026, x + 0.007, 0.085, 0.0265) }
+    k.tube([v3(-0.022, 0.084, 0.0), v3(-0.018, 0.104, 0.0), v3(0.018, 0.104, 0.0), v3(0.022, 0.084, 0.0)], [0.0065], 6)
+    k.at = u
+    k.folk = false
+}
+
+fn Kit.vt_little_ones(mut k: Kit, t: f32) {
+    let w = sin(t * TAU)
+    k.folk = true
+    let gulp = between_(t, 0.30, 0.55, 0.08)
+    let b = k.put(shift(1.90, 0.004, 0.300).then(turn_y(0.25)).then(scale(1.35, 1.35, 1.35)))
+    let c = Clay.new()
+    c.k = 0.03
+    c.egg(v3(0.0, 0.052, -0.010), v3(0.062, 0.056 + 0.004 * w, 0.060))
+    c.egg(v3(0.0, 0.108, 0.010), v3(0.072, 0.046, 0.056))
+    for m in [-1.0f32, 1.0] { c.egg(v3(0.066 * m, 0.032, -0.010), v3(0.030, 0.032, 0.052)); c.egg(v3(0.036 * m, 0.150, 0.014), v3(0.024, 0.024, 0.024)); c.rope([v3(0.042 * m, 0.060, 0.040), v3(0.046 * m, 0.012, 0.062)], [0.014, 0.012]); c.egg(v3(0.078 * m, 0.009, 0.052), v3(0.026, 0.009, 0.030)) }
+    k.vt_clay(c, 0.0125, .Slices(v3(0.0, 1.0, 0.3)), { p => if p.z > 0.022 && p.y < 0.094 && abs(p.x) < 0.040 { (VT_SOFT, LEMON) } else { (VT_SOFT, GREEN) } })
+    for m in [-1.0f32, 1.0] {
+        k.look = VT_CLEAN
+        k.dye = 0
+        k.ball(v3(0.036 * m, 0.153, 0.026), v3(0.021, 0.021, 0.016), 10)
+        if gulp > 0.5 { k.look = VT_SOFT; k.dye = GREEN; k.ball(v3(0.036 * m, 0.153, 0.028), v3(0.022, 0.022, 0.017), 10); k.vt_eye(v3(0.036 * m, 0.150, 0.047), v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0), 0.0135, 0.0) }
+        else { k.vt_eye(v3(0.036 * m, 0.152, 0.044), v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0), 0.0128, 1.0) }
+        k.touch([v3(0.0, 0.092, 0.066), v3(0.032 * m, 0.094, 0.062), v3(0.060 * m, 0.106, 0.044)], 2.0, 25, 3, 1.0)
+        k.vt_dab(v3(0.054 * m, 0.114, 0.056), v3(1.0, 0.0, -0.5 * m), 0.022, 0.014, 13, 0.7)
+    }
+    k.look = VT_KNIT
+    k.dye = 0
+    k.tube([v3(cos(TAU * f(i) / 14.0) * 0.062, 0.078 + 0.004 * sin(TAU * f(i) / 7.0), 0.002 + sin(TAU * f(i) / 14.0) * 0.060) for i in 0..15], [0.019], 7)
+    k.sheet(3, 4, { u, v => v3(0.034 + (u - 0.5) * 0.026 + 0.010 * v, 0.076 - 0.060 * v, 0.064 + 0.006 * v) })
+    k.at = b
+    let knock = between_(t, 0.55, 0.90, 0.05) * (0.5 + 0.5 * cos(t * TAU * 6.0))
+    let m0 = k.put(shift(2.800, 0.006, 0.210).then(turn_y(0.92)).then(scale(1.30, 1.30, 1.30)))
+    let d = Clay.new()
+    d.k = 0.02
+    d.egg(v3(0.0, 0.062, 0.0), v3(0.042, 0.058, 0.040))
+    d.egg(v3(0.0, 0.138, 0.010), v3(0.040, 0.036, 0.038))
+    d.egg(v3(0.0, 0.130, 0.042), v3(0.020, 0.017, 0.022))
+    k.vt_clay(d, 0.0110, .Slices(v3(0.0, 1.0, 0.3)), { p => if p.z > 0.020 && p.y < 0.100 && abs(p.x) < 0.024 { (VT_SOFT, CREAM) } else { (VT_SOFT, CLAY) } })
+    k.look = VT_SOFT
+    for m in [-1.0f32, 1.0] {
+        k.dye = CLAY
+        k.ball(v3(0.034 * m, 0.182, -0.004), v3(0.027, 0.028, 0.009), 10)
+        k.dye = PINK
+        k.ball(v3(0.034 * m, 0.181, 0.003), v3(0.018, 0.019, 0.006), 9)
+        k.vt_eye(v3(0.018 * m, 0.146, 0.044), v3(0.0, 1.0, 0.0), v3(0.9, 0.0, -0.4 * m), 0.0088, 1.0)
+        k.rod(v3(0.018 * m, 0.012, 0.0), v3(0.019 * m, 0.004, 0.018), 0.0090, 6)
+    }
+    k.dye = CHERRY
+    k.ball(v3(0.0, 0.132, 0.064), v3(0.0075, 0.006, 0.006), 7)
+    k.dye = CLAY
+    k.rod(v3(0.034, 0.090, 0.012), v3(0.044, 0.094 + 0.022 * knock, 0.060), 0.0085, 6)
+    k.rod(v3(-0.034, 0.088, 0.012), v3(-0.024, 0.070, 0.042), 0.0085, 6)
+    k.dye = PINK
+    let a = v3(0.0, 0.026, -0.036)
+    let e = v3(-0.010, 0.150 + 0.008 * w, -0.118)
+    k.tube(curve([a, v3(0.0, 0.020, -0.090), v3(-0.004, 0.080, -0.128), e, v3(-0.012, 0.190 + 0.008 * w, -0.090)], 3), [0.0085, 0.0075, 0.0070, 0.0065, 0.0060, 0.0060, 0.0055, 0.0055, 0.0050, 0.0045, 0.0040, 0.0035, 0.0030], 6)
+    k.look = VT_CLEAN
+    k.dye = 0
+    k.tube([v3(-0.003, 0.076, -0.126), v3(-0.006, 0.108, -0.125), v3(-0.009, 0.140, -0.121)], [0.0165, 0.0185, 0.0155], 9)
+    k.look = VT_CHERRY
+    for m in [-1.0f32, 1.0] { k.ball(v3(-0.006, 0.110 + 0.0 * m, -0.144), v3(0.006, 0.010, 0.006), 6); k.ball(v3(-0.006 + 0.014 * m, 0.112, -0.146), v3(0.012, 0.009, 0.005), 7) }
+    k.at = m0
+    let go_ = step(0.0, 0.45, t) * step(1.0, 0.55, t)
+    let s = k.put(shift(3.800 - 0.022 * go_, 0.004, 0.260).then(turn_y(PI + 0.35)).then(scale(1.35, 1.35, 1.35)))
+    k.look = VT_SOFT
+    k.dye = SAND
+    let long = 0.100 + 0.030 * go_
+    k.tube(curve([v3(-0.075, 0.008, 0.0), v3(0.0, 0.014, 0.0), v3(long * 0.75, 0.018, 0.0), v3(long, 0.056, 0.0)], 4), [0.004, 0.011, 0.015, 0.017, 0.018, 0.018, 0.018, 0.018, 0.018, 0.018, 0.018, 0.018, 0.016], 9)
+    for m in [-1.0f32, 1.0] { let q = v3(long + 0.018 + 0.006 * w * m, 0.096, 0.013 * m); k.rod(v3(long + 0.002, 0.062, 0.006 * m), q, 0.0042, 5); k.ball(q, v3(0.0075, 0.0075, 0.0075), 7) }
+    k.dye = CORAL
+    k.ball(v3(-0.012, 0.058, 0.0), v3(0.052, 0.052, 0.030), 16)
+    k.touch([v3(-0.012 + 0.0062 * f(i) * cos(f(i) * 0.80), 0.058 + 0.0062 * f(i) * sin(f(i) * 0.80), -0.031 + 0.0016 * f(i)) for i in 1..8], 2.0, 10, 2, 0.9)
+    k.touch([v3(-0.042, 0.082, -0.026), v3(0.014, 0.090, -0.027)], 0.022 * 1.35 * FINER, 13, 2, 1.0)
+    k.dye = 0
+    k.at = s
+    k.folk = false
+}
+fn vt_croc_head(up: f32) -> Xf { shift(0.0, 0.225 + up, 0.330).then(turn_y(0.50)).then(turn_x(-0.06)) }
+fn vt_croc_band(a: f32, v: f32) -> V3 { v3(cos(a) * 0.137, 0.055 + sin(a) * 0.124, 0.205 - 0.066 * (v - 0.5) - 0.105 * sin(a)) }
+
+fn Kit.vt_crocodile(mut k: Kit, t: f32) {
+    let w = sin(t * TAU)
+    let blink = between_(t, 0.42, 0.50, 0.03)
+    let hop = max(sin(t * TAU * 3.0), 0.0) * between_(t, 0.55, 1.0, 0.04) * 0.030
+    let up = 0.012 * w
+    let hf = vt_croc_head(up)
+    let b = k.put(shift(-1.44, 0.004, 0.520).then(turn_y(-1.20)))
+    k.folk = true
+    let c = Clay.new()
+    c.k = 0.07
+    c.rope([v3(0.0, 0.150, -0.300), v3(0.0, 0.165 + 0.004 * w, 0.000), v3(0.0, 0.165, 0.260)], [0.115, 0.158 + 0.005 * w, 0.125])
+    c.rope(curve([v3(0.0, 0.140, -0.360), v3(0.060, 0.095, -0.600), v3(0.020 + 0.030 * w, 0.065, -0.840), v3(-0.150 + 0.060 * w, 0.055, -0.980)], 3), [0.105, 0.092, 0.080, 0.068, 0.056, 0.046, 0.036, 0.026, 0.017, 0.010])
+    c.k = 0.025
+    for m in [-1.0f32, 1.0] { for z in [0.190f32, -0.235] { c.rope([v3(0.105 * m, 0.110, z), v3(0.190 * m, 0.060, z + 0.020), v3(0.195 * m, 0.024, z + 0.060)], [0.056, 0.046, 0.036]); c.egg(v3(0.200 * m, 0.018, z + 0.100), v3(0.044, 0.018, 0.056)) } }
+    k.vt_clay(c, 0.022, .Slices(v3(0.0, 1.0, 0.3)), { p => if p.y < 0.085 && abs(p.x) < 0.12 && p.z > -0.42 || p.z > 0.20 && p.y < 0.130 && abs(p.x) < 0.090 { (VT_SOFT, LEMON) } else { (VT_SOFT, JADE) } })
+    k.look = VT_SOFT
+    k.dye = PETROL
+    for i in 0..12 { let z = 0.215 - 0.092 * f(i); let near = vt_onto(c, v3(0.045 * step(-0.75, -0.30, z) + 0.05 * step(-0.45, -0.70, z), 0.80, z), v3(0.0, -1.0, 0.0), 0.0).0; let s = mix(1.0, 0.5, step(-0.3, -0.85, z)); for m in [-1.0f32, 1.0] { if z < -0.45 && m < 0.0 { continue }; let q = v3(near.x * m, near.y - 0.008, z); k.tube([q, q.add(v3(0.010 * m, 0.046 * s, -0.016 * s))], [0.026 * s, 0.003], 6) } }
+    let h = k.put(hf)
+    let d = Clay.new()
+    d.k = 0.05
+    d.rope([v3(0.0, -0.040, -0.070), v3(0.0, 0.035, 0.080)], [0.120, 0.114])
+    d.egg(v3(0.0, 0.062, 0.160), v3(0.126, 0.092, 0.125))
+    d.k = 0.045
+    d.rope([v3(0.0, 0.038, 0.260), v3(0.0, 0.024, 0.450), v3(0.0, 0.026, 0.560)], [0.092, 0.072, 0.072])
+    d.egg(v3(0.074, 0.016, 0.300), v3(0.062, 0.062, 0.072))
+    d.k = 0.025
+    for m in [-1.0f32, 1.0] { d.egg(v3(0.068 * m, 0.150, 0.180), v3(0.048, 0.046, 0.046)); d.egg(v3(0.034 * m, 0.082, 0.565), v3(0.025, 0.020, 0.028)) }
+    k.vt_clay(d, 0.020, .Slices(v3(0.0, 1.0, 0.3)), { p => if p.y < 0.006 - 0.030 * step(0.30, 0.05, p.z) { (VT_SOFT, LEMON) } else { (VT_SOFT, JADE) } })
+    for m in [-1.0f32, 1.0] {
+        let o = v3(0.070 * m, 0.160, 0.208)
+        k.look = VT_CLEAN
+        k.dye = 0
+        k.ball(o, v3(0.037, 0.037, 0.026), 12)
+        if blink > 0.5 { k.look = VT_SOFT; k.dye = JADE; k.ball(o.add(v3(0.0, 0.0, 0.003)), v3(0.039, 0.039, 0.028), 12); k.vt_eye(o.add(v3(0.0, -0.006, 0.034)), v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0), 0.024, 0.0) }
+        else { k.vt_eye(o.add(v3(-0.012 * m, 0.001, 0.029)), v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0), 0.0195, 1.0) }
+        let line: Vec<V3> = []
+        for i in 0..9 { let u = f(i) / 8.0; line.push(vt_onto(d, v3(0.40 * m, 0.012 + 0.056 * power(u, 4.0), mix(0.622, 0.190, u)), v3(-m, 0.0, 0.0), 0.004).0) }
+        k.touch(line, 3.2, 25, 2, 1.0)
+        k.look = VT_CLEAN
+        k.dye = 0
+        for i in [1u64, 2, 4] { let q = line[i]; k.tube([q.add(v3(0.0, 0.004, 0.0)), q.add(v3(0.004 * m, -0.032, 0.0))], [0.014, 0.002], 6) }
+        k.touch([v3(0.034 * m, 0.098, 0.585), v3(0.040 * m, 0.094, 0.592)], 3.2, 25, 1, 1.0)
+    }
+    k.touch([v3(-0.060, 0.012, 0.612), v3(0.0, 0.010, 0.636), v3(0.060, 0.012, 0.612)], 3.2, 25, 2, 1.0)
+    k.vt_dab(vt_onto(d, v3(0.40, 0.030, 0.300), v3(-1.0, 0.0, 0.0), 0.005).0, v3(0.0, 0.0, 1.0), 0.074, 0.058, 13, 0.9)
+    k.look = VT_CHERRY
+    k.dye = 0
+    k.sheet(30, 3, { u, v => vt_croc_band(TAU * u, v) })
+    for i in 0..13 { let a = TAU * (f(i) + 0.5) / 13.0; let p = vt_croc_band(a, if i % 2 == 0 { 0.28 } else { 0.72 }); let n = v3(cos(a), sin(a), 0.0); let e = v3(-sin(a), cos(a), 0.0); let o = p.go(n, 0.005); k.touch([o.go(e, -0.007), o.go(e, 0.007)], 0.022 * FINER, 1, 1, 1.0) }
+    let o = v3(0.0, 0.186, 0.110)
+    for m in [-1.0f32, 1.0] {
+        k.look = VT_CHERRY
+        k.dye = 0
+        k.ball(o.add(v3(0.066 * m, 0.028, 0.0)), v3(0.064, 0.042, 0.024), 12)
+        for q in [v3(0.052, 0.022, 0.026), v3(0.088, 0.044, 0.020), v3(0.094, 0.012, 0.018)] { k.touch([o.add(v3(q.x * m, q.y, q.z)), o.add(v3((q.x + 0.010) * m, q.y, q.z))], 0.020 * FINER, 1, 1, 1.0) }
+        k.sheet(2, 3, { u, v => o.add(v3(m * (0.012 + 0.080 * v) + (u - 0.5) * 0.036, 0.004 - 0.050 * v + 0.010 * w * v, 0.016 + 0.014 * v)) })
+    }
+    k.ball(o.add(v3(0.0, 0.018, 0.008)), v3(0.022, 0.022, 0.020), 8)
+    let r: f32 = 0.058
+    let q = k.put(shift(0.0, 0.094 + r + hop, 0.480).then(turn_y(PI - 0.72 - 0.45 * between_(t, 0.10, 0.40, 0.06))))
+    k.vt_bird(r, SAND, WHITE, 0.0, between_(t, 0.12, 0.40, 0.03) * (0.5 + 0.5 * cos(t * TAU * 7.0)))
+    k.look = VT_SOFT
+    k.dye = RAVEN
+    k.ball(v3(0.0, r * 1.26, r * 0.20), v3(r * 0.60, r * 0.36, r * 0.62), 12)
+    k.dye = ORANGE
+    for m in [-1.0f32, 1.0] { k.rod(v3(0.016 * m, -r + 0.012, 0.0), v3(0.017 * m, -r - 0.006 - hop, 0.004), 0.0045, 5) }
+    k.dye = 0
+    k.at = q
+    k.at = h
+    k.at = b
+    k.folk = false
+}
+const VT_FLYER: u32 = 40
+const VT_COATS: u64 = 4
+
+fn Kit.vt_flyer(mut k: Kit, n: u64) {
+    let coat = [(COBALT, WHITE), (YELLOW, WHITE), (TEAL, LEMON), (VIOLET, CREAM)][n / 9]
+    let m0 = n % 9
+    let phase: u64 = if m0 == 8 { 1 } else { m0 % 4 }
+    let turn: f32 = if m0 == 8 { 0.16 } else if m0 < 4 { 1.08 } else { -1.08 }
+    let a = if m0 == 8 { 0.42 } else { [1.12f32, 0.76, -0.56, 0.30][phase] }
+    let long_ = [2.05f32, 2.15, 1.95, 1.45][phase]
+    let r: f32 = 0.076
+    k.folk = true
+    let b = k.put(shift(0.0, [-0.012f32, 0.0, 0.016, 0.004][phase], 0.0).then(turn_y(turn)).then(turn_x(if m0 == 8 { -0.62 } else { -0.12 })).then(scale(r, r, r)))
+    k.look = VT_SOFT
+    k.dye = coat.0
+    k.ball(v3(0.0, 0.0, -0.05), v3(0.82, 0.80, 1.26), 16)
+    k.ball(v3(0.0, 0.54, 1.12), v3(0.70, 0.67, 0.70), 16)
+    k.dye = coat.1
+    k.ball(v3(0.0, -0.15, 0.20), v3(0.70, 0.70, 1.04), 14)
+    k.ball(v3(0.0, 0.41, 1.29), v3(0.53, 0.43, 0.56), 12)
+    k.dye = coat.0
+    k.sheet(9, 4, { u, v => let q = u * 3.0; let g = q - std.f32.floor(min(q, 2.999)); v3((u - 0.5) * mix(0.40, 1.15, v), 0.10 + 0.10 * v, -1.05 - (1.02 + 0.14 * sin(PI * g)) * v) })
+    k.dye = ORANGE
+    for m in [-1.0f32, 1.0] { k.tube([v3(0.26 * m, -0.62, -0.50), v3(0.28 * m, -0.74, -0.86), v3(0.29 * m, -0.66, -1.16)], [0.075, 0.070, 0.030], 6) }
+    k.tube([v3(0.0, 0.50, 1.68), v3(0.0, 0.46, 2.14)], [0.18, 0.02], 8)
+    k.dye = coat.0
+    for m in [-1.0f32, 1.0] {
+        let o = v3(0.60 * m, 0.34, 0.36)
+        let e = v3(cos(a) * m, sin(a), -0.12)
+        k.sheet(15, 6, { u, v => let q = u * 3.0; let g = q - std.f32.floor(min(q, 2.999)); let l = long_ * v * (1.0 - 0.40 * u * u + 0.10 * sin(PI * g)); o.go(e, l).add(v3(0.0, 0.16 * sin(PI * v), -(u - 0.24) * (1.12 - 0.16 * v))) })
+    }
+    k.look = VT_CHERRY
+    k.dye = 0
+    let ring = [v3(0.70 * cos(TAU * f(i) / 16.0), 0.27 + 0.60 * sin(TAU * f(i) / 16.0), 0.80 - 0.30 * sin(TAU * f(i) / 16.0)) for i in 0..17]
+    k.tube(ring, [0.17], 7)
+    let w = f(phase) * PI * 0.5
+    k.sheet(3, 9, { u, v => v3(0.20 + (u - 0.5) * 0.16, 0.86 + 0.24 * v * sin(5.2 * v - w) + (u - 0.5) * mix(0.30, 0.52, v), 0.52 - 2.35 * v) })
+    k.dye = 0
+    for m in [-1.0f32, 1.0] {
+        let p = v3(0.52 * m, 0.64, 1.64)
+        let n1 = v3(0.70 * m, 0.25, 0.66).norm()
+        k.vt_eye(p.go(n1, 0.05), v3(0.0, 1.0, 0.0), v3(0.68 * m, 0.0, -0.72).mul(m), 0.235, 1.0)
+        k.vt_dab(v3(0.60 * m, 0.30, 1.62).go(n1, 0.06), v3(0.68 * m, 0.0, -0.72).mul(m), 0.26, 0.17, 13, 0.75)
+    }
+    k.at = b
+    k.folk = false
+}
+
+fn Stage.vt_fly(mut s: Stage, coat: u64, path: [V3], beats: u64, first: u64) {
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for i in 0..beats {
+        let t = f(i) / f(beats)
+        let way = on_ring(path, t + 0.6 / f(beats)).sub(on_ring(path, t - 0.6 / f(beats)))
+        let q = (i + first) % 18
+        let phase: u64 = if q < 12 { q % 4 } else { 1 }
+        let lift = if q < 12 { -cos(PI * f(q) / 12.0) } else { cos(PI * f(q - 12) / 6.0) }
+        let n = coat * 9 + if abs(way.x) < 0.30 * way.len() { 8 } else if way.x > 0.0 { phase } else { 4 + phase }
+        let cel = plan(mut shots, Shot { who: VT_FLYER, part: 1, t: (f(n) + 0.5) / f(VT_COATS * 9) })
+        track.push(Beat { cel, at: on_ring(path, t).add(v3(0.0, 0.050 * lift, 0.0)) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 270.0, airy: true })
+}
+
+fn Stage.vt_air(mut s: Stage) needs { std.tasks.Tasks } {
+    let ring = [v3(4.95, 9.95, 0.40), v3(4.75, 11.05, 0.40), v3(3.85, 12.10, 0.40), v3(2.60, 12.75, 0.40), v3(1.25, 13.05, 0.40), v3(0.00, 13.12, 0.40), v3(-0.90, 12.72, 0.40), v3(-0.60, 12.10, 0.40), v3(0.60, 11.75, 0.40), v3(1.75, 11.55, 0.40), v3(2.85, 11.05, 0.40), v3(3.80, 10.25, 0.40), v3(4.45, 9.55, 0.40)]
+    for i in 0..6 {
+        let d = dice((i * 37 + 11).to_u32())
+        let aside = v3(d.sway(0.14), d.sway(0.12), -0.05 * f(i))
+        let late = [0.0f32, 0.064, 0.140, 0.196, 0.268, 0.338][i]
+        let path = [on_ring(ring, f(q) / 18.0 - late).add(aside) for q in 0..18]
+        s.vt_fly(i % VT_COATS, path, 180, i * 7)
+    }
+}

@@ -1,0 +1,256 @@
+namespace town
+
+fn Kit.or_arch(mut k: Kit) {
+    let z: f32 = -2.98
+    let half: f32 = 0.745
+    let foot: f32 = OR_FLAT - 0.02
+    let bend: f32 = 1.42
+    let line: Vec<V3> = []
+    for i in 0..9 { line.push(v3(-half, foot + (bend - foot) * f(i) / 9.0, z)) }
+    for i in 0..19 { let a = PI - PI * f(i) / 18.0; line.push(v3(cos(a) * half, bend + sin(a) * 0.80, z)) }
+    for i in 0..9 { line.push(v3(half, bend - (bend - foot) * f(i + 1) / 9.0, z)) }
+    k.look = OR_BARK
+    k.dye = 0
+    k.tube(line, [0.020], 7)
+    let d = dice(311)
+    let n = line.len()
+    for i in 3..n - 3 {
+        let p = line[i]
+        let way = line[i + 1].sub(line[i - 1]).norm()
+        let side = v3(-way.y, way.x, 0.0)
+        for m in [1.0f32, -1.0, 0.2] {
+            k.look = OR_LEAF
+            k.dye = [SAGE, GREEN, OLIVE, SAGE][(d.roll() * 3.99).to_u64()]
+            let e = way.go(side, m * d.span(0.8, 1.5)).go(v3(0.0, 0.0, 1.0), 0.30).norm()
+            k.leaf(p.add(v3(d.sway(0.02), d.sway(0.02), 0.02)), e, v3(-0.2, 0.2, 1.0).norm(), d.span(0.115, 0.155), d.span(0.050, 0.064))
+        }
+    }
+    k.dye = 0
+    let at: [(u64, f32); 13] = [(8, 0.13), (10, 0.15), (12, 0.17), (14, 0.15), (16, 0.17), (17, 0.20), (18, 0.21), (19, 0.20), (21, 0.17), (23, 0.15), (25, 0.17), (27, 0.14), (29, 0.12)]
+    k.dice = dice(12)
+    for q in at {
+        let p = line[q.0]
+        let m: f32 = if q.0 % 2 == 0 { 1.0 } else { -1.0 }
+        let o = p.add(v3(0.035 * m, 0.02 * m, 0.050))
+        k.or_rosette(o, v3(-0.12, 0.10, 1.0).norm(), q.1 * 1.05, OR_SNOW, OR_BLUSH)
+        k.or_bloom(o.add(v3(0.02 * m, 0.0, 0.040)), v3(0.20 * m, 0.15, 0.95).norm(), q.1 * 0.78, 0)
+    }
+}
+
+fn Kit.or_lantern(mut k: Kit, p: V3, drop: f32, r: f32, color: u32) {
+    let o = or_at(p.x, p.y, p.z)
+    k.mark([o, o.add(v3(0.004, -drop * 0.5, 0.0)), o.add(v3(0.0, -drop, 0.0))], 1.5, 0)
+    k.paper_lantern(o.add(v3(0.0, -drop, 0.0)), r, 0.94, color)
+}
+
+fn Kit.or_strings(mut k: Kit) {
+    k.dice = dice(41)
+    let z: f32 = -2.92
+    k.or_flags(or_at(-2.40, 3.02, z), or_at(-0.02, 2.56, z), 0.34, 15, 0)
+    k.or_flags(or_at(0.02, 2.56, z), or_at(2.60, 2.84, z), 0.36, 16, 2)
+    k.or_lantern(v3(-2.02, 3.26, -3.12), 0.06, 0.150, LEMON)
+    k.or_lantern(v3(-1.44, 3.36, -3.05), 0.42, 0.170, WHITE)
+    k.or_lantern(v3(-0.92, 3.36, -3.00), 0.12, 0.125, LEMON)
+    k.or_lantern(v3(1.52, 2.90, -3.00), 0.03, 0.125, WHITE)
+    k.or_lantern(v3(0.60, 3.02, -3.05), 0.13, 0.150, LEMON)
+    k.or_flags(or_at(-3.02, 2.72, -3.05), or_at(-4.52, 3.44, -3.35), 0.26, 10, 1)
+    k.or_flags(or_at(3.00, 2.76, -3.15), or_at(4.50, 3.40, -3.35), 0.26, 10, 0)
+    k.or_lantern(v3(-3.86, 2.98, -3.12), 0.22, 0.160, WHITE)
+    k.or_lantern(v3(-4.32, 3.36, -3.40), 0.26, 0.130, LEMON)
+    k.or_lantern(v3(3.72, 3.02, -3.20), 0.20, 0.160, LEMON)
+    k.or_lantern(v3(4.24, 3.34, -3.45), 0.30, 0.130, WHITE)
+}
+
+fn Kit.or_finches(mut k: Kit) {
+    k.pk_bird(or_at(-1.30, 3.44, -3.24).add(v3(0.0, 0.112, 0.02)), 1.40, 0.95, GRAPHITE, CORAL)
+    k.pk_bird(or_at(-1.045, 3.43, -3.21).add(v3(0.0, 0.108, 0.02)), 1.32, -0.85, GRAPHITE, CORAL)
+}
+
+fn Kit.or_flags(mut k: Kit, a: V3, b: V3, sag: f32, n: u64, first: u64) {
+    k.mark([slung(a, b, sag, f(i) / 22.0) for i in 0..23], 1.7, 0)
+    k.look = OR_PAPER
+    let hues: [u32; 4] = [WHITE, LEMON, WHITE, BLUSH]
+    for i in 0..n {
+        let g = (f(i) + 0.5) / f(n)
+        let w = 0.34 / f(n)
+        let p = slung(a, b, sag, g - w)
+        let q = slung(a, b, sag, g + w)
+        let m = p.lerp(q, 0.5).add(v3(0.006 * sin(f(i) * 2.1), -0.155, 0.030 * sin(f(i) * 1.3)))
+        k.dye = hues[(i + first) % 4]
+        let _ = k.fresh()
+        let o = v2(0.0, 0.0)
+        let nn = v3(-0.10, 0.12, 0.98).norm()
+        k.tri(p, m, q, nn, nn, nn, o, o, o)
+    }
+    k.dye = 0
+}
+
+fn Kit.or_fence(mut k: Kit, x0: f32, x1: f32, z: f32) {
+    k.look = PAINTED
+    k.dye = WHITE
+    let y = or_lawn(0.0, z)
+    for h in [0.090f32, 0.215] { k.box(x0, y + h, z - 0.012, x1, y + h + 0.026, z + 0.006) }
+    let n = umax(((x1 - x0) / 0.112).to_u64(), 1)
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        let top = 0.300 + 0.010 * sin(f(i) * 1.9)
+        k.prism([v2(x - 0.025, y - 0.03), v2(x + 0.025, y - 0.03), v2(x + 0.025, y + top - 0.030), v2(x, y + top), v2(x - 0.025, y + top - 0.030)], z + 0.006, z + 0.022)
+    }
+    k.dye = 0
+}
+const OR_GATE: f32 = 2.20
+
+fn Kit.or_gate(mut k: Kit) {
+    let y = or_lawn(0.0, -0.10)
+    k.look = FLAGS
+    k.dye = 0
+    k.box(OR_GATE - 0.42, -0.02, -0.05, OR_GATE + 0.42, 0.198, 0.16)
+    k.box(OR_GATE - 0.50, -0.02, 0.10, OR_GATE + 0.50, 0.100, 0.42)
+    k.look = PAINTED
+    k.dye = WHITE
+    for m in [-1.0f32, 1.0] {
+        let x = OR_GATE + 0.445 * m
+        k.block(x, y - 0.03, -0.09, 0.085, 0.520, 0.085)
+        k.box(x - 0.058, y + 0.470, -0.148, x + 0.058, y + 0.495, -0.032)
+        k.ball(v3(x, y + 0.548, -0.09), v3(0.052, 0.052, 0.052), 14)
+        let b = k.put(shift(x - 0.045 * m, y, -0.11).then(turn_y(if m < 0.0 { 1.02 } else { PI - 1.02 })))
+        for h in [0.085f32, 0.260] { k.box(0.0, h, -0.010, 0.36, h + 0.028, 0.010) }
+        for i in 0..4 {
+            let q = 0.045 + 0.092 * f(i)
+            let top = 0.340 + 0.050 * sin(PI * (f(i) + 0.5) / 4.0)
+            k.prism([v2(q - 0.022, 0.030), v2(q + 0.022, 0.030), v2(q + 0.022, top - 0.026), v2(q, top), v2(q - 0.022, top - 0.026)], 0.010, 0.024)
+        }
+        k.at = b
+        k.or_tulips(x + 0.10 * m, 0.0, 0.34, if m < 0.0 { 3 } else { 8 })
+        k.look = PAINTED
+        k.dye = WHITE
+    }
+    k.dye = 0
+    k.look = FLAGS
+    let d = dice(8)
+    for q in [(2.24f32, -0.36f32, 0.17f32), (2.10, -0.68, 0.15), (2.28, -0.98, 0.14)] {
+        let o = v3(q.0, or_lawn(q.0, q.1), q.1)
+        let plan = [v2(o.x + cos(f(i) / 9.0 * TAU) * q.2 * (1.0 + d.sway(0.12)), -(o.z + sin(-f(i) / 9.0 * TAU) * q.2 * 0.66 * (1.0 + d.sway(0.10)))) for i in 0..9]
+        let b = k.put(turn_x(-PI * 0.5))
+        k.prism(plan, o.y - 0.03, o.y + 0.014)
+        k.at = b
+    }
+}
+
+fn Kit.or_tulips(mut k: Kit, x: f32, y: f32, z: f32, seed: u32) {
+    k.look = PAINTED
+    k.dye = CLAY
+    let h: f32 = 0.170
+    k.or_pot(v3(x, y, z), [v2(0.0, 0.66), v2(0.06, 0.70), v2(0.74, 0.96), v2(0.78, 1.10), v2(1.0, 1.10)], h, 0.105, 22, 10)
+    k.dye = CREAM
+    k.turned(x, y + h * 0.40, z, [v2(0.086, 0.0), v2(0.093, 0.004), v2(0.0945, 0.020), v2(0.088, 0.024)], 22)
+    k.look = EARTH
+    k.dye = 0
+    k.turned(x, y + h * 0.92, z, [v2(0.100, 0.0), v2(0.0, 0.012)], 14)
+    let d = dice(seed)
+    for i in 0..9 {
+        let a = f(i) * 2.4 + d.sway(0.2)
+        let q = 0.066 * sqrt((f(i) + 0.3) / 9.0)
+        let b = v3(x + cos(a) * q, y + h * 0.95, z + sin(a) * q)
+        let tall = d.span(0.190, 0.280)
+        let e = b.add(v3(cos(a) * q * 1.15, tall, sin(a) * q * 0.9))
+        k.look = OR_LEAF
+        k.dye = SAGE
+        k.tube(curve([b, b.lerp(e, 0.5).add(v3(cos(a) * -0.006, 0.0, 0.0)), e], 3), [0.0085, 0.0075], 5)
+        k.dye = if i % 2 == 0 { GREEN } else { SAGE }
+        k.leaf(b, v3(cos(a + 0.7) * 0.62, 1.5, sin(a + 0.7) * 0.6).norm(), v3(-cos(a) * 0.2, 0.2, 1.0).norm(), tall * 0.86, 0.040)
+        k.look = OR_FLOWER
+        k.dye = [WHITE, LEMON, PINK, LEMON, WHITE, ROSE][i % 6]
+        for p in 0..5 { let g = f(p) / 5.0 * TAU + a; k.leaf(e.add(v3(cos(g) * 0.013, -0.006, sin(g) * 0.013)), v3(cos(g) * 0.24, 1.0, sin(g) * 0.24).norm(), v3(cos(g) * 0.7, 0.2, sin(g)).norm(), 0.066, 0.046) }
+    }
+    k.dye = 0
+}
+
+fn Kit.or_box(mut k: Kit, x: f32, z: f32, wide: f32, h: f32, turn: f32) {
+    let b = k.put(shift(x, or_lawn(x, z), z).then(turn_y(turn)))
+    k.look = OAK
+    k.dye = OCHRE
+    let q = wide * 0.5
+    k.box(-q + 0.012, 0.01, -q * 0.8 + 0.012, q - 0.012, h - 0.012, q * 0.8 - 0.012)
+    for i in 0..3 { let y = 0.012 + (h - 0.012) / 3.0 * f(i); k.box(-q, y, -q * 0.8, q, y + (h - 0.012) / 3.0 - 0.014, q * 0.8) }
+    k.box(-q - 0.006, h - 0.016, -q * 0.8 - 0.006, q + 0.006, h, q * 0.8 + 0.006)
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.or_hive(mut k: Kit, x: f32, z: f32, turn: f32, s: f32, color: u32) {
+    let b = k.put(shift(x, or_lawn(x, z), z).then(turn_y(turn)).then(scale(s, s, s)))
+    k.look = PAINTED
+    k.dye = WHITE
+    for sx in [-0.19f32, 0.19] { for sz in [-0.17f32, 0.17] { k.block(sx, 0.0, sz, 0.05, 0.20, 0.05) } }
+    k.dye = color
+    for i in 0..3 { let w = 0.52 - 0.03 * f(i); k.taper(0.0, 0.20 + 0.215 * f(i), 0.0, w, w * 0.92, 0.205, w - 0.05, w * 0.92 - 0.05) }
+    k.dye = WHITE
+    k.box(-0.27, 0.18, -0.26, 0.27, 0.205, 0.34)
+    k.prism([v2(0.33, 0.845), v2(0.0, 1.06), v2(-0.33, 0.845), v2(-0.33, 0.800), v2(0.33, 0.800)], -0.29, 0.29)
+    k.look = LEATHER
+    k.dye = UMBER
+    k.box(-0.085, 0.215, 0.23, 0.085, 0.245, 0.252)
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.or_tuft(mut k: Kit, x: f32, z: f32, s: f32, n: u64) {
+    let y = or_lawn(x, z)
+    k.look = OR_LEAF
+    for i in 0..n {
+        let g = (f(i) + 0.5) / f(n) * 2.0 - 1.0
+        let b = v3(x + g * s * 0.42 + k.dice.sway(s * 0.08), y - 0.008, z + k.dice.sway(s * 0.16))
+        k.dye = [SAGE, GREEN, SAGE, OLIVE][(k.dice.roll() * 3.99).to_u64()]
+        k.leaf(b, v3(g * 0.75 + k.dice.sway(0.15), 1.25, k.dice.sway(0.2)).norm(), v3(-0.2, 0.35, 1.0).norm(), s * (1.0 - 0.38 * g * g) * k.dice.span(0.8, 1.1), s * 0.155)
+    }
+    k.dye = 0
+}
+
+fn Kit.or_daisy(mut k: Kit, x: f32, z: f32, s: f32, kind: u64) {
+    let b = v3(x, or_lawn(x, z), z)
+    let e = b.add(v3(k.dice.sway(0.02), s, 0.01))
+    k.mark([b, b.lerp(e, 0.5).add(v3(0.006, 0.0, 0.0)), e], 1.7, 6)
+    let up = v3(k.dice.sway(0.30), 0.80, 0.62).norm()
+    if kind == 0 { k.bloom(e, up, 0.088, WHITE, YELLOW, 8) } else { k.bloom(e, up, 0.078, YELLOW, AMBER, 11) }
+}
+
+fn Kit.or_flora(mut k: Kit) {
+    k.dice = dice(640)
+    for q in [(-4.62f32, -0.14f32, 0.15f32), (-3.42, -0.10, 0.17), (-3.30, -0.16, 0.13), (-1.86, -0.10, 0.16), (-1.72, -0.15, 0.12), (-0.52, -0.12, 0.17), (-0.36, -0.08, 0.13), (0.62, -0.10, 0.15), (1.06, -0.24, 0.12), (4.56, -0.20, 0.16)] { k.or_tuft(q.0, q.1, q.2, 7) }
+    for q in [(-4.45f32, -3.05f32, 0.20f32), (-4.12, -2.90, 0.24), (-3.22, -2.90, 0.20), (-3.02, -3.10, 0.16), (3.36, -3.05, 0.20), (3.62, -2.92, 0.24), (4.32, -3.02, 0.22), (4.56, -3.20, 0.16), (-2.10, -5.10, 0.22), (-1.70, -5.02, 0.26), (-1.24, -5.12, 0.20)] { k.or_tuft(q.0, q.1, q.2, 7) }
+    for i in 0..26 {
+        let v = k.dice.span(0.90, 0.985)
+        let u = (f(i) + k.dice.span(0.15, 0.85)) / 26.0
+        let z = -0.02 - OR_DEEPEST * power(v, 1.35)
+        let x = mix(or_left(v), or_right(v), u) / or_size(z)
+        if noise2(x * 0.8, 3.0, 91) > -0.12 { k.or_tuft(x, z, k.dice.span(0.17, 0.30), 6) }
+    }
+    let beds: [(f32, f32, f32, u64, u64); 12] = [(-4.35, -0.55, 0.34, 6, 0), (-3.62, -0.34, 0.24, 4, 1), (-1.62, -0.42, 0.26, 5, 0), (-0.42, -0.52, 0.34, 6, 1), (0.22, -0.30, 0.30, 6, 0), (1.12, -0.62, 0.34, 6, 0), (1.42, -0.26, 0.20, 3, 1), (2.92, -0.38, 0.24, 5, 0), (4.40, -0.62, 0.34, 6, 1), (4.86, -1.30, 0.20, 4, 0), (-5.30, -2.60, 0.24, 5, 0), (5.90, -4.40, 0.40, 6, 0)]
+    for b in beds { for i in 0..b.3 {
+        let a = f(i) * 2.4 + k.dice.sway(0.3)
+        let r = b.2 * sqrt((f(i) + 0.4) / f(b.3))
+        k.or_daisy(b.0 + cos(a) * r, b.1 + sin(a) * r * 0.55, k.dice.span(0.055, 0.110), b.4)
+        if i % 3 == 0 { k.or_tuft(b.0 + cos(a) * r + 0.04, b.1 + sin(a) * r * 0.55 - 0.02, k.dice.span(0.07, 0.10), 5) }
+    } }
+    k.look = OR_FLOWER
+    for i in 0..150 {
+        let z = -0.10 - 3.1 * power(k.dice.roll(), 1.3)
+        let x = k.dice.sway(4.7) / or_size(z)
+        let g = or_fallen(x, z)
+        if g < -0.20 || g > 0.10 { continue }
+        if abs(x) < OR_ENDS + 0.05 && z < OR_NEAR + 0.15 && z > -2.9 { continue }
+        let a = k.dice.roll() * TAU
+        k.dye = if i % 3 == 0 { PINK } else if i % 3 == 1 { BLUSH } else { WHITE }
+        k.leaf(v3(x, or_lawn(x, z) + 0.008, z), v3(cos(a), 0.05, sin(a)).norm(), v3(-0.1, 1.0, 0.25).norm(), k.dice.span(0.045, 0.065), k.dice.span(0.036, 0.048))
+    }
+    k.dye = 0
+}
+
+fn Kit.or_snowfall(mut k: Kit) {
+    let hues: [u32; 5] = [WHITE, BLUSH, PINK, BLUSH, WHITE]
+    k.petals(v3(0.4, OR_FLAT, -3.9), 4.0, 5.2, 40, hues)
+    k.petals(v3(0.34, OR_FLAT + 0.55, -2.45), 0.58, 2.85, 30, [PINK, BLUSH, ROSE, WHITE, PINK])
+    k.petals(v3(-3.8, OR_FLAT, -1.7), 1.5, 3.4, 12, hues)
+    k.petals(v3(4.4, OR_FLAT, -1.7), 1.5, 3.4, 12, hues)
+}

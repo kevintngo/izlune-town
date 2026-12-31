@@ -1,0 +1,157 @@
+namespace town
+
+const SW_GREEN: u32 = SURF
+const SW_STICK: (f32, f32, f32, f32, f32) = (2.02, -1.25, 0.185, 12.35, 0.40)
+const SW_TILES: f32 = 0.222
+
+fn Kit.sw_cane(mut k: Kit, line: [V2], z: f32, r: f32, turns: f32, stripes: u64, fine: u64, one: u32, two: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = CHINA
+    k.cloth(stripes * 6, fine, 1.0, 0, { u, _ => (CHINA, if (u * f(stripes) * 2.0).to_u64() % 2 == 0 { one } else { two }) }, { u, v =>
+        let p = along2(line, v)
+        let d = along2(line, min(v + 0.01, 1.0)).sub(along2(line, max(v - 0.01, 0.0)))
+        let l = d.len()
+        let a = (u + v * turns) * TAU
+        v3(p.x + d.y / l * -cos(a) * r, p.y + d.x / l * cos(a) * r, z + sin(a) * r)
+    })
+    k.look = look
+    k.dye = dye
+}
+
+fn sw_crook() -> Vec<V2> {
+    let x = SW_STICK.0
+    let y = SW_STICK.3
+    let c = SW_STICK.4
+    let line: Vec<V2> = [v2(x, sw_roof_at(x) - 0.10)]
+    for i in 0..5 { line.push(v2(x, mix(sw_roof_at(x), y, f(i + 1) / 5.0))) }
+    for i in 1..17 { let a = PI - PI * f(i) / 16.0; line.push(v2(x + c + c * cos(a), y + c * sin(a))) }
+    line.push(v2(x + c * 2.0, y - 0.16))
+    line
+}
+
+fn Kit.sw_roof(mut k: Kit) {
+    let x = SW_STICK.0
+    let z = SW_STICK.1
+    let r = SW_STICK.2
+    k.sw_cane(sw_crook(), z, r, 5.2, 3, 120, WHITE, CORAL)
+    k.look = CHINA
+    k.dye = CORAL
+    let steep = (SW_PEAK - SW_EAVE) / SW_HALF
+    let b = k.put(shift(x, sw_roof_at(x) + SW_TILES + 0.10, z).then(turn_z(-std.f32.atan2(steep, 1.0) * 0.72)).then(scale(1.0, 0.48, 1.0)))
+    k.dye = WHITE
+    k.sw_scoop(V3 {}, 0.36)
+    k.at = b
+    k.look = VOID
+    k.dye = 0
+    let c = SW_STICK.4
+    k.turned(x + c * 2.0, SW_STICK.3 - 0.172, z, [v2(r * 0.70, 0.0), v2(0.0, 0.002)], 20)
+    let d = dice(91)
+    let colors: [u32; 7] = [ROSE, SW_GREEN, YELLOW, SKYBLUE, LILAC, WHITE, CORAL]
+    k.look = CHINA
+    let set: Vec<V2> = []
+    for i in 0..260 {
+        if set.len() >= 62 { break }
+        let side: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let u = d.span(0.34, SW_HALF + 0.30)
+        let w = d.span(-3.15, 0.05)
+        let p = v2(u * side * 1.36, w)
+        let free = abs(u * side - x) > 0.55 || abs(w - z) > 0.62
+        if u < 0.95 && w > -2.9 && w < 0.0 { free = false }
+        for q in set { if q.sub(p).len() < 0.38 { free = false } }
+        if !free { continue }
+        set.push(p)
+        let over = max(u - SW_HALF, 0.0)
+        let y = sw_roof_at(min(u, SW_HALF)) - over * steep * 0.66 + SW_TILES + 0.022
+        let e = k.put(shift(u * side, y, w).then(turn_z(-side * std.f32.atan2(steep, 1.0))).then(turn_y(d.span(0.0, PI))))
+        k.dye = colors[set.len() % 7]
+        k.ball(V3 {}, v3(0.092, 0.030, 0.032), 9)
+        k.at = e
+    }
+    k.dye = 0
+}
+
+fn Kit.sw_attic(mut k: Kit) {
+    let y = SW_DOOR
+    let light = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(1.0, 0.87, 0.56), lined: false, ink: 16, line: 0.6 })
+    k.look = light
+    k.dye = 0
+    k.box(-0.62, y - 0.05, -0.32, 0.62, y + 1.50, -0.30)
+    k.curtain(-0.545, -0.150, y + 0.02, y + 1.42, -0.20, FABRIC, WHITE, 1.0)
+    k.curtain(0.545, 0.150, y + 0.02, y + 1.42, -0.20, FABRIC, WHITE, 1.0)
+    k.sash(0.0, y, 1.06, 1.44, 0.015, .Round, 2, 4, SW_GREEN, 1, 71)
+    k.look = PAINTED
+    k.dye = SW_GREEN
+    for m in [-1.0f32, 1.0] { k.box(min(m * 0.02, m * 0.53), y, -0.100, max(m * 0.02, m * 0.53), y + 0.34, -0.070); k.raised(min(m * 0.075, m * 0.475), y + 0.06, max(m * 0.075, m * 0.475), y + 0.28, -0.070, 0.012, 0.018) }
+    for m in [-1.0f32, 1.0] {
+        let c = m * 0.845
+        k.look = PAINTED
+        k.dye = SW_GREEN
+        k.box(c - 0.185, y + 0.03, 0.004, c + 0.185, y + 1.12, 0.034)
+        for i in 0..2 { k.raised(c - 0.140, y + 0.09 + 0.50 * f(i), c + 0.140, y + 0.53 + 0.50 * f(i), 0.034, 0.012, 0.016) }
+        k.look = PAINTED
+        k.dye = WALNUT
+        let heart: Vec<V2> = [v2(c + 0.056 * power(abs(sin(f(i) / 24.0 * TAU)), 3.0) * if sin(f(i) / 24.0 * TAU) < 0.0 { -1.0 } else { 1.0 }, y + 0.835 + 0.0036 * (13.0 * cos(f(i) / 24.0 * TAU) - 5.0 * cos(f(i) / 12.0 * TAU) - 2.0 * cos(f(i) / 8.0 * TAU) - cos(f(i) / 6.0 * TAU))) for i in 0..24]
+        let round: Vec<V2> = []
+        for i in 0..24 { round.push(heart[23 - i]) }
+        k.prism(round, 0.044, 0.052)
+    }
+    let half: f32 = 1.02
+    let deep: f32 = 0.42
+    let floor = y - 0.045
+    k.look = PAINTED
+    k.dye = CREAM
+    k.box(-half, floor - 0.075, 0.004, half, floor, deep)
+    k.sw_icing([v2(-half - 0.01, floor + 0.012), v2(half + 0.01, floor + 0.012)], deep, 0.035, 0.105, 23)
+    k.dye = WALNUT
+    for m in [-1.0f32, 1.0] {
+        let e = k.put(shift(m * 0.70, floor - 0.075, 0.004).then(turn_y(-PI * 0.5)))
+        k.prism([v2(0.0, 0.0), v2(0.0, -0.26), v2(0.050, -0.27), v2(0.085, -0.20), v2(0.110, -0.11), v2(0.180, -0.050), v2(0.320, -0.040), v2(0.320, 0.0)], -0.040, 0.040)
+        k.at = e
+    }
+    let rail = floor + SW_RAILING
+    let zf = deep - 0.055
+    for i in 0..13 { let x = mix(-half + 0.045, half - 0.045, f(i) / 12.0); k.sw_cane([v2(x, floor), v2(x, floor + 0.12), v2(x, floor + 0.24), v2(x, rail)], zf, 0.0225, 1.6, 2, 10, WHITE, CORAL) }
+    for m in [-1.0f32, 1.0] { for i in 0..2 { k.sw_cane([v2(m * (half - 0.045), floor), v2(m * (half - 0.045), floor + 0.24), v2(m * (half - 0.045), rail)], 0.075 + 0.145 * f(i), 0.0225, 1.6, 2, 10, WHITE, CORAL) } }
+    k.look = PAINTED
+    k.dye = SW_GREEN
+    k.box(-half, rail, zf - 0.045, half, rail + 0.034, zf + 0.055)
+    for m in [-1.0f32, 1.0] { k.box(min(m * (half - 0.09), m * half), rail, 0.005, max(m * (half - 0.09), m * half), rail + 0.034, zf - 0.045) }
+    k.flower_box(-0.92, -0.18, rail + 0.045, deep + 0.012, CREAM, [ROSE, CORAL, WHITE], true)
+    k.dye = 0
+}
+const SW_RAILING: f32 = 0.40
+
+fn Kit.sw_pavement(mut k: Kit) {
+    k.sw_big_cone(4.50, 0.52)
+    k.potted(-4.50, 0.0, 0.50, 0.42, 5, ROSE, 0)
+}
+const SWP_PUFF: u32 = 150
+
+fn Kit.sw_roof_part(mut k: Kit, i: u64, t: f32) {
+    if i != SWP_PUFF.to_u64() { return }
+    let pink = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.80, 0.83), pitch: 12.0, ink: 13, edge: 13, line: 0.7, most: 0.03 })
+    k.look = pink
+    k.dye = 0
+    let from = v2(SW_STICK.0 + SW_STICK.4 * 2.0, SW_STICK.3 - 0.20)
+    let n: u64 = 4
+    for q in 0..n {
+        let s = (f(q) + t) / f(n)
+        let x = from.x + 0.07 * sin(s * 7.0) + 0.20 * step(0.0, 0.16, s) + 0.10 * s + 0.62 * s * s
+        let y = from.y - 0.10 * sin(min(s * 5.0, 1.0) * PI) + 1.80 * max(s - 0.10, 0.0)
+        let r = (0.195 * step(0.0, 0.50, s) + 0.045) * (1.0 - step(0.82, 1.0, s))
+        if r < 0.03 { continue }
+        let d = dice(300)
+        for j in 0..6 {
+            let a = f(j) / 5.0 * TAU + 0.5 * s + d.sway(0.3)
+            let far = if j == 5 { 0.0 } else { 0.62 }
+            let g = if j == 5 { 0.70 } else { d.span(0.42, 0.60) }
+            k.ball(v3(x + cos(a) * r * far * 1.12, y + sin(a) * r * far * 0.74, SW_STICK.1 + 0.02 * f(j)), v3(r * g, r * g * 0.92, r * g), 12)
+        }
+    }
+}
+
+fn sw_roof_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    s.part(SWP_PUFF, v3(SW_STICK.0 + 1.0, SW_STICK.3, SW_STICK.1), 10, 3, AFOOT)
+    s.rest(Doing { act: .Cat, gait: 0.0, high: 1.05, dye: RAVEN }, v3(0.40, SW_DOOR - 0.045 + SW_RAILING + 0.036, 0.360), -0.55, 12, 4)
+}

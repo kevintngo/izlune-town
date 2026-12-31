@@ -1,0 +1,182 @@
+namespace town
+
+const TH_L: f32 = -5.72
+const TH_R: f32 = 4.10
+const TH_M0: f32 = -0.08
+const TH_M1: f32 = 0.16
+const TH_CX: f32 = -0.81
+const TH_OUT: f32 = 5.41
+const TH_PIT: f32 = 0.10
+const TH_DECK: f32 = 1.30
+const TH_HALL_TOP: f32 = 5.05
+const TH_UP: f32 = 5.45
+const TH_UP_TOP: f32 = 8.10
+const TH_LOFT: f32 = 8.50
+const TH_LOFT_TOP: f32 = 11.05
+const TH_DEEP: f32 = 3.4
+const TH_LOFT_HALF: f32 = 4.36
+const TH_LOW: f32 = -4.70
+const TH_LOW_TOP: f32 = -1.52
+const TH_MR: f32 = 0.52
+const TH_GX: f32 = 3.30
+const TH_GHALF: f32 = 1.78
+const TH_TX: f32 = 5.33
+const TH_TR: f32 = 0.84
+const TH_TD: f32 = 0.56
+const TH_FZ: f32 = -1.15
+const TH_F0: f32 = -3.98
+const TH_F1: f32 = 0.71
+const TH_FTOP: f32 = 4.36
+const TH_EYE: V3 = V3 { x: -0.81, y: 2.35, z: 8.0 }
+const TH_CREAM: u32 = COMMON
+const TH_BLOCKS: u32 = COMMON + 1
+const TH_RED: u32 = COMMON + 2
+const TH_GOLD: u32 = COMMON + 3
+const TH_SCALES: u32 = COMMON + 4
+const TH_VELVET: u32 = COMMON + 5
+const TH_DECKING: u32 = COMMON + 6
+const TH_BACK: u32 = COMMON + 7
+const TH_TIMBER: u32 = COMMON + 8
+const TH_SLATEBOARD: u32 = COMMON + 9
+const TH_NIGHT: u32 = COMMON + 10
+const TH_WHITEBOARD: u32 = COMMON + 11
+const TH_CARD: u32 = COMMON + 12
+const TH_VAULT: u32 = COMMON + 13
+const TH_DUSK: u32 = COMMON + 14
+const TH_SEA: u32 = COMMON + 30
+const TH_MOONSHINE: u32 = COMMON + 34
+const TH_SILK: u32 = COMMON + 35
+const TH_CARPET: u32 = COMMON + 36
+const TH_PAPERED: u32 = COMMON + 38
+const TH_BLUSHSTONE: u32 = COMMON + 39
+const TH_SHEET: u32 = COMMON + 40
+const TH_PARQUET: u32 = COMMON + 41
+const TH_MIRROR: u32 = COMMON + 42
+const TH_LACQUER: u32 = COMMON + 43
+const TH_TULLE: u32 = COMMON + 44
+const TH_PANE: u32 = COMMON + 45
+const TH_LINEN: u32 = COMMON + 46
+const TH_GOUACHE: u32 = COMMON + 47
+const TH_GRASS: u32 = COMMON + 48
+const TH_OLD: u32 = COMMON + 37
+
+fn th_looks() -> Vec<Look> {
+    let out: Vec<Look> = [
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.965, 0.865, 0.665), pitch: 8.5, ink: 7, line: 0.9, most: 0.36 },
+        Look { lay: .Ashlar, w: 0.62, h: 0.30, bevel: 0.012, pale: 1.0, rough: 0.03, mixed: 0.07, motley: 0.5, wash: v3(0.960, 0.850, 0.645), pitch: 9.0, ink: 7, most: 0.36 },
+        Look { pale: 0.70, rough: 0.0, wash: v3(0.45, 0.050, 0.095), pitch: 8.5, ink: 10, line: 0.9, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.765, 0.315), pitch: 7.5, ink: 7, edge: 7, line: 0.9, most: 0.40 },
+        Look { lay: .Scale, w: 0.30, h: 0.26, bevel: 0.012, pale: 0.96, rough: 0.0, mixed: 0.16, motley: 0.6, wash: v3(0.50, 0.085, 0.125), pitch: 8.5, ink: 10, line: 0.9, most: 0.44 },
+        Look { pale: 0.76, rough: 0.0, wash: v3(0.54, 0.030, 0.075), pitch: 7.5, line: 0.85, crease: 0.7, ink: 10, most: 0.50 },
+        Look { lay: .Plank, w: 2.4, h: 0.17, bevel: 0.007, pale: 0.92, mixed: 0.14, motley: 0.5, wash: v3(0.60, 0.40, 0.29), pitch: 8.0, ink: 7, line: 0.85, most: 0.5, level: true },
+        Look { lay: .Ashlar, w: 0.40, h: 0.145, bevel: 0.010, pale: 1.0, rough: 0.03, mixed: 0.12, motley: 0.6, wash: v3(0.62, 0.49, 0.56), lined: false, pitch: 12.0, ink: 12, line: 0.8, most: 0.20 },
+        Look { pale: 0.95, rough: 0.06, motley: 0.3, wash: v3(0.60, 0.38, 0.21), pitch: 7.0, ink: 7, most: 0.55 },
+        Look { lay: .Plank, w: 2.8, h: 0.27, bevel: 0.010, pale: 1.45, rough: 0.0, mixed: 0.12, motley: 0.35, wash: v3(0.400, 0.525, 0.720), pitch: 12.0, ink: 8, line: 0.8, most: 0.07, upright: true },
+        Look { lay: .Plank, w: 3.0, h: 0.34, bevel: 0.008, pale: 1.15, rough: 0.0, mixed: 0.12, wash: v3(0.125, 0.175, 0.450), pitch: 12.0, ink: 8, line: 0.8, most: 0.06, upright: true },
+        Look { lay: .Plank, w: 3.2, h: 0.24, bevel: 0.008, pale: 1.35, rough: 0.0, mixed: 0.05, wash: v3(0.970, 0.945, 0.900), pitch: 11.0, ink: 16, line: 0.7, most: 0.035 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.95, 0.90, 0.80), pitch: 8.0, ink: 8, line: 0.8, most: 0.22, tinted: true },
+        Look { pale: 1.25, rough: 0.0, wash: v3(0.570, 0.290, 0.400), pitch: 12.0, ink: 10, line: 0.8, most: 0.06 },
+    ]
+    let sky = [v3(1.0, 0.84, 0.62), v3(1.0, 0.74, 0.58), v3(0.96, 0.60, 0.58), v3(0.80, 0.50, 0.63), v3(0.60, 0.41, 0.64), v3(0.42, 0.33, 0.61), v3(0.30, 0.26, 0.55), v3(0.22, 0.20, 0.47)]
+    for i in 0..16 { let t = f(i) / 15.0 * 6.999; let j = t.to_u64(); out.push(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: sky[j].lerp(sky[j + 1], t - f(j)), lined: false, ink: 21, edge: 21, line: 0.0 }) }
+    for c in [v3(0.085, 0.285, 0.455), v3(0.10, 0.435, 0.575), v3(0.30, 0.635, 0.700), v3(0.55, 0.835, 0.850)] { out.push(Look { pale: 1.0, rough: 0.0, wash: c, pitch: 8.5, ink: 8, line: 0.8, most: 0.20 }) }
+    out.push(Look { pale: 1.0, rough: 0.0, glow: 0.35, wash: v3(1.0, 0.905, 0.58), pitch: 10.0, ink: 7, line: 0.8, most: 0.16 })
+    out.push(Look { lay: .Damask, w: 0.36, h: 0.52, bevel: 0.0, pale: 0.62, rough: 0.0, wash: v3(0.480, 0.060, 0.115), pair: RUBY, net: CHERRY, spot: ROSE, pitch: 9.5, ink: 10, line: 0.8, most: 0.20 })
+    out.push(Look { pale: 0.72, rough: 0.05, wash: v3(0.44, 0.060, 0.13), pitch: 9.0, ink: 10, line: 0.8, most: 0.26 })
+    out.push(Look { pale: 1.0, rough: 0.0, wash: v3(0.900, 0.570, 0.165), pitch: 7.5, ink: 7, edge: 7, line: 0.9, most: 0.40 })
+    out.push(Look { lay: .Sprigs, w: 0.30, h: 0.34, bevel: 0.0, pale: 1.25, rough: 0.0, wash: v3(0.475, 0.215, 0.350), pair: ROSE, net: MAUVE, spot: PEACH, pitch: 13.0, ink: 10, line: 0.8, most: 0.05 })
+    out.push(Look { pale: 1.0, rough: 0.05, motley: 0.4, wash: v3(0.780, 0.430, 0.430), pitch: 10.0, ink: 10, line: 0.85, most: 0.12 })
+    out.push(Look { pale: 1.5, rough: 0.0, wash: v3(1.0, 0.990, 0.965), pitch: 12.0, ink: 8, line: 1.0, most: 0.0 })
+    out.push(Look { lay: .Herring, w: 0.085, h: 0.30, bevel: 0.004, pale: 1.05, rough: 0.0, mixed: 0.14, wash: v3(0.880, 0.660, 0.470), pitch: 10.0, ink: 7, line: 0.7, most: 0.20, level: true })
+    out.push(Look { pale: 1.30, rough: 0.0, glow: 0.42, wash: v3(0.800, 0.915, 0.950), pitch: 12.0, ink: 8, line: 0.8, most: 0.0 })
+    out.push(Look { pale: 1.40, rough: 0.0, wash: v3(0.985, 0.955, 0.930), pitch: 11.0, ink: 7, line: 0.9, most: 0.06 })
+    out.push(Look { pale: 1.25, rough: 0.0, wash: v3(0.975, 0.950, 0.935), pitch: 10.0, ink: 8, line: 0.9, most: 0.09 })
+    out.push(Look { pale: 1.2, rough: 0.0, glow: 0.85, wash: v3(0.880, 0.945, 0.985), pitch: 12.0, ink: 8, line: 0.7, most: 0.0 })
+    out.push(Look { pale: 1.30, rough: 0.02, wash: v3(0.965, 0.905, 0.790), pitch: 12.0, ink: 16, line: 0.8, most: 0.03 })
+    out.push(Look { pale: 0.98, rough: 0.0, motley: 0.7, wash: v3(0.95, 0.90, 0.80), pitch: 12.0, ink: 8, line: 0.7, most: 0.0, tinted: true })
+    out.push(Look { pale: 1.05, rough: 0.0, motley: 0.9, wash: v3(0.520, 0.740, 0.250), pitch: 12.0, ink: 6, line: 0.7, most: 0.02 })
+    out
+}
+fn Kit.th_gilt(mut k: Kit) { k.look = TH_GOLD; k.dye = 0 }
+fn Kit.th_cream(mut k: Kit) { k.look = TH_CREAM; k.dye = 0 }
+fn th_rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<V2> { [v2(x1, y0), v2(x1, y1), v2(x0, y1), v2(x0, y0)] }
+
+fn th_arch(x0: f32, x1: f32, y0: f32, spring: f32, top: f32) -> Vec<V2> {
+    let c = (x0 + x1) * 0.5
+    let a = (x1 - x0) * 0.5
+    let out: Vec<V2> = [v2(x1, y0)]
+    for i in 0..41 {
+        let t = f(i) / 40.0 * PI
+        let q = cos(t)
+        let s: f32 = if q < 0.0 { -1.0 } else { 1.0 }
+        out.push(v2(c + a * s * power(abs(q), 0.62), spring + (top - spring) * power(max(sin(t), 0.0), 0.80)))
+    }
+    out.push(v2(x0, y0))
+    out
+}
+fn th_back(e: V3, x: f32, y: f32, z: f32) -> V3 { let t = e.z / (e.z - z); v3(e.x + (x - e.x) / t, e.y + (y - e.y) / t, z) }
+
+pub fn theater() -> Room {
+    let k = Kit.new(139)
+    k.own = th_looks()
+    k.east = stands("theater")
+    k.th_machine_room()
+    k.th_ghost_room()
+    k.th_hall()
+    k.th_stage()
+    k.th_fly_loft()
+    k.th_dressing_room()
+    k.th_paint_loft()
+    k.th_facade()
+    k.th_roof()
+    k.th_tower()
+    k.cut_ground(-6.4, 6.4, -5.0, FLAGS, 0, [th_rect(TH_L, TH_LOW - 0.03, TH_MR, TH_LOW_TOP), bay_hole(TH_GX, TH_LOW - 0.03, TH_GHALF * 2.0, 1.35, 1.72)], 49)
+    let fronts: Vec<Front> = [
+        Front { x0: TH_L, y0: TH_LOW, x1: TH_MR, y1: TH_LOW_TOP, eye: v3((TH_L + TH_MR) * 0.5, TH_LOW + 2.0, 8.0), mood: v3(0.80, 0.86, 0.72) },
+        Front { x0: TH_GX - TH_GHALF, y0: TH_LOW, x1: TH_GX + TH_GHALF, y1: -1.58, eye: v3(TH_GX, TH_LOW + 1.9, 8.0), mood: v3(0.62, 1.0, 0.72) },
+        Front { x0: TH_L, y0: TH_PIT - 0.02, x1: TH_R, y1: TH_HALL_TOP, eye: TH_EYE, mood: v3(0.60, 1.0, 0.80) },
+        Front { x0: TH_L, y0: TH_UP, x1: TH_M0, y1: TH_UP_TOP, eye: v3((TH_L + TH_M0) * 0.5, TH_UP + 1.95, 8.0), mood: v3(1.20, 1.05, 0.62) },
+        Front { x0: TH_M1, y0: TH_UP, x1: TH_R, y1: TH_UP_TOP, eye: v3((TH_M1 + TH_R) * 0.5, TH_UP + 2.0, 8.0), mood: v3(0.46, 0.86, 0.74) },
+        Front { x0: TH_CX - TH_LOFT_HALF, y0: TH_LOFT, x1: TH_CX + TH_LOFT_HALF, y1: TH_LOFT_TOP, eye: v3(TH_CX, TH_LOFT + 2.0, 8.0), mood: v3(0.62, 0.62, 0.62) }]
+    k.as_room(morning(), 6.4, 6.4, 14.5, 5.6, fronts)
+}
+
+pub fn theater_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.own = th_looks()
+    match i {
+        TH_P_DRIVE => k.th_drive(t)
+        TH_P_ROW | TH_P_ROW1 | TH_P_ROW2 => k.th_wave_row(i - TH_P_ROW)
+        TH_P_SHIP => k.th_hero(t, stage)
+        TH_P_MOON => k.th_diva(t, stage)
+        TH_P_FISH => k.th_fisher(t, stage)
+        TH_P_BATON => k.th_maestro(t, stage)
+        TH_P_CAPSTAN => k.th_capstan(t, stage)
+        TH_P_ROPES => k.th_ropes(t)
+        TH_P_TEARS => k.th_tears(t, stage)
+        TH_P_HAT => k.th_big_hat(t, stage)
+        TH_P_BONBON => k.th_bonbon(t, stage)
+        TH_P_SUN => k.th_sun_actor(t, stage)
+        TH_P_WIND => k.th_wind(t, stage)
+        TH_P_GHOST => k.th_ghost(t)
+        TH_P_SNOW => k.th_snowman(t, stage)
+        TH_P_NET => k.th_dozer(t, stage)
+        TH_P_LACES => k.th_lacing(t, stage)
+        TH_P_LION => k.th_lion(t, stage)
+        TH_P_BEARD => k.th_beard(t, stage)
+        TH_P_GREEN => k.th_painter_a(t, stage)
+        TH_P_POPPY => k.th_painter_b(t, stage)
+        TH_P_JUDGE => k.th_judge(t, stage)
+        TH_P_CAT => k.th_greencat(t)
+        TH_P_PAGE => k.th_hauler(t, stage)
+        TH_P_FLORA => k.th_flowergirl(t, stage)
+        TH_P_POST => k.th_post(t > 0.25)
+        TH_P_GLASS => k.th_opera_glass(t, stage)
+        _ => {}
+    }
+}
+
+pub fn theater_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(139)
+    s.th_cast()
+    s
+}

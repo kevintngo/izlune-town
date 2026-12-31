@@ -1,0 +1,369 @@
+namespace town
+
+fn wm_opening(i: u64) -> Vec<V2> {
+    let y = WM_FLOORS[i]
+    let foot = [2.08f32, 1.78, 1.52][i]
+    let half = [1.99f32, 1.71, 1.475][i]
+    let spring = [1.72f32, 4.05, 6.38][i]
+    let rise = [1.00f32, 0.97, 1.00][i]
+    let out: Vec<V2> = [v2(foot, y)]
+    for q in 0..33 {
+        let a = PI * f(q) / 32.0
+        let c = cos(a)
+        out.push(v2(half * if c < 0.0 { -power(-c, 0.86) } else { power(c, 0.86) }, spring + rise * power(sin(a), 0.86)))
+    }
+    out.push(v2(-foot, y))
+    out
+}
+
+fn wm_rooms() -> Vec<Front> {
+    let moods: [V3; 3] = [v3(0.80, 0.66, 0.50), v3(0.78, 0.66, 0.48), v3(0.72, 0.62, 0.80)]
+    let list: Vec<Front> = [Front { x0: WM_CX - WM_ROUND[i] + 0.06, y0: if i == 0 { 0.10 } else { WM_FLOORS[i] - 0.004 }, x1: WM_CX + WM_ROUND[i] - 0.06, y1: [2.92f32, 5.24, 7.62][i], eye: v3(WM_CX, WM_FLOORS[i] + 1.98, 8.0), mood: moods[i], half: 1.9 } for i in 0..3]
+    list.push(Front { x0: WM_CX - 1.62, y0: 7.63, x1: WM_CX + 1.62, y1: 13.9, eye: v3(WM_CX, WM_WIND, 8.0), mood: v3(0.95, 0.70, 0.40), half: 1.9 })
+    list
+}
+
+fn Kit.wm_curve(mut k: Kit, r: f32, y0: f32, y1: f32) {
+    let d = std.f32.asin(-WM_AXIS / r)
+    k.sheet(60, 2, { u, v => let a = mix(PI + d, -d, u); v3(r * cos(a), mix(y0, y1, v), WM_AXIS - r * sin(a)) })
+}
+fn wm_against(r: f32, y: f32, a: f32, off: f32) -> Xf { let q = r - off; shift(q * cos(a), y, WM_AXIS - q * sin(a)).then(turn_y(a - PI * 0.5)) }
+fn wm_belly(y: f32, a: f32) -> V3 { let h = wm_half(y); v3(h * sin(a), y, 0.50 * h * cos(a)) }
+fn Kit.wm_petal(mut k: Kit, p: V3, d: V3, long: f32, wide: f32) { k.leaf(p, d, v3(0.0, 0.0, 1.0), long, wide) }
+
+fn Kit.wm_flower(mut k: Kit, p: V3, r: f32, n: u64, petals: u32, heart: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = petals
+    k.dye = 0
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU + PI * 0.5
+        let c = v2(p.x + cos(a) * r * 0.58, p.y + sin(a) * r * 0.58)
+        k.prism([v2(c.x + cos(f(q) / 9.0 * TAU) * r * 0.42, c.y + sin(f(q) / 9.0 * TAU) * r * 0.42) for q in 0..9], p.z, p.z + 0.006)
+    }
+    k.look = heart
+    k.prism([v2(p.x + cos(f(q) / 10.0 * TAU) * r * 0.30, p.y + sin(f(q) / 10.0 * TAU) * r * 0.30) for q in 0..10], p.z + 0.005, p.z + 0.011)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.wm_garland(mut k: Kit, line: [V3], s: f32, blooms: [f32]) {
+    let look = k.look
+    let dye = k.dye
+    let n = line.len()
+    k.touch(line, 2.4, 17, 2, 1.0)
+    let long: f32 = 0.0
+    for i in 1..n { long += line[i].sub(line[i - 1]).len() }
+    let count = (long / (s * 0.62)).to_u64()
+    k.look = WM_BLUE
+    k.dye = 0
+    for i in 0..count {
+        let g = (f(i) + 0.5) / f(count)
+        let free = true
+        for b in blooms { if abs(b - g) * long < s * 0.62 { free = false } }
+        if !free { continue }
+        let q = g * f(n - 1)
+        let j = umin(q.to_u64(), n - 2)
+        let p = line[j].lerp(line[j + 1], q - f(j))
+        let e = line[j + 1].sub(line[j]).norm()
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let d = e.mul(0.62).add(v3(-e.y * m, e.x * m, 0.0).mul(0.80)).norm()
+        k.wm_petal(p.add(v3(0.0, 0.0, 0.005)), d, s, s * 0.50)
+    }
+    for b in blooms {
+        let q = b * f(n - 1)
+        let j = umin(q.to_u64(), n - 2)
+        let p = line[j].lerp(line[j + 1], q - f(j))
+        k.wm_flower(p.add(v3(0.0, 0.0, 0.006)), s * 0.62, 5, WM_BLUE, WM_GILD)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn wm_swell(h: f32, out: f32, u: f32, o: f32) -> V3 {
+    let x = (u * 2.0 - 1.0) * (h + o)
+    v3(x, 0.0, (out + o) * sqrt(max(1.0 - power(abs(x) / (h + o), 2.4), 0.0)) + 0.062)
+}
+
+fn Kit.wm_sill(mut k: Kit, y: f32, tall: f32, out: f32) {
+    let h = wm_half(y) + 0.05
+    k.look = WM_LIME
+    k.dye = 0
+    k.sheet(48, 2, { u, v => wm_swell(h, out, u, 0.0).add(v3(0.0, y - tall + (tall - 0.004) * v, 0.0)) })
+    for q in [(y - 0.045, y - 0.004), (y - tall, y - tall + 0.035)] { k.sheet(48, 1, { u, v => wm_swell(h, out, u, 0.028).add(v3(0.0, mix(q.0, q.1, v), 0.0)) }) }
+    k.sheet(48, 1, { u, v => let p = wm_swell(h, out, u, 0.028); v3(p.x, y - 0.004, mix(p.z, -0.02, v)) })
+    k.sheet(48, 1, { u, v => let p = wm_swell(h, out, u, 0.028); v3(p.x, y - tall + 0.035, mix(p.z, 0.02, v)) })
+    for m in [-1.0f32, 1.0] { k.ball(v3(m * (h + 0.030), y - tall * 0.5, 0.045), v3(0.040, tall * 0.56, 0.055), 12) }
+    let n: u64 = 9
+    let mid = y - tall * 0.5 - 0.002
+    let line: Vec<V3> = [wm_swell(h, out, 0.03 + 0.94 * f(i) / f(n * 6), 0.006).add(v3(0.0, mid + tall * 0.20 * sin(f(i) / 6.0 * PI), 0.0)) for i in 0..n * 6 + 1]
+    k.touch(line, 2.2, 17, 2, 1.0)
+    for i in 0..n {
+        let p = line[i * 6 + 3]
+        let s: f32 = if i % 2 == 0 { -1.0 } else { 1.0 }
+        k.wm_flower(v3(p.x, p.y + s * tall * 0.26, p.z + 0.004), tall * 0.20, 5, if i % 2 == 0 { WM_POPPY } else { WM_BLUE }, WM_GILD)
+        k.look = WM_BLUE
+        for m in [-1.0f32, 1.0] { k.wm_petal(v3(p.x + m * tall * 0.10, p.y, p.z + 0.006), v3(m * 0.8, s * 0.6, 0.0).norm(), tall * 0.42, tall * 0.18) }
+        k.look = WM_LIME
+    }
+}
+
+fn wm_wider(ring: [V2], floor_: f32, o: f32) -> Vec<V2> {
+    [v2(q.x + (if q.x > 0.0 { o } else { -o }) * sat(abs(q.x) * 3.0), q.y + o * sat((q.y - floor_ - 0.8) * 1.2)) for q in ring]
+}
+
+fn Kit.wm_tower(mut k: Kit) {
+    let base = k.put(shift(WM_CX, 0.0, 0.0))
+    k.dye = 0
+    k.look = WM_LIME
+    let line: Vec<V2> = []
+    for i in 0..21 { let y = mix(0.60, WM_CLOSED + 0.05, f(i) / 20.0); line.push(v2(wm_half(y), y)) }
+    for i in 0..21 { let y = mix(WM_CLOSED + 0.05, 0.60, f(i) / 20.0); line.push(v2(-wm_half(y), y)) }
+    k.plate(line, [wm_opening(i) for i in 0..3], 0.0, 0.060)
+    for m in [-1.0f32, 1.0] { k.touch([v3(m * wm_half(mix(0.66, WM_CLOSED - 0.02, f(i) / 30.0)), mix(0.66, WM_CLOSED - 0.02, f(i) / 30.0), 0.066) for i in 0..31], 3.0, 0, 2, 1.0) }
+    for i in 0..3 {
+        let ring = wm_opening(i)
+        k.look = PAINTED
+        k.dye = LAPIS
+        k.bar(wm_wider(ring, WM_FLOORS[i], 0.045), 0.058, 0.080, 0.030, false)
+        k.dye = 0
+        k.look = WM_GILD
+        k.touch([v3(q.x, q.y, 0.064) for q in wm_wider(ring, WM_FLOORS[i], 0.115)], 1.8, 3, 2, 1.0)
+    }
+    for i in 0..3 { for m in [-1.0f32, 1.0] {
+        let y = WM_FLOORS[i]
+        let foot = [2.08f32, 1.78, 1.52][i]
+        let top = [2.78f32, 5.06, 7.44][i]
+        let half = (wm_half(y + 0.8) + foot) * 0.5 + 0.05
+        let pts: Vec<V3> = [v3(m * half, y + 0.36, 0.066), v3(m * (half - 0.02), y + 0.85, 0.066), v3(m * ((wm_half(y + 1.4) + foot) * 0.5 + 0.03), y + 1.35, 0.066), v3(m * (wm_half(top) - 0.24), top - 0.28, 0.066), v3(m * (wm_half(top) - 0.55), top - 0.05, 0.066), v3(m * (wm_half(top) - 0.98), top + 0.075, 0.066)]
+        k.wm_garland(curve(pts, 6), [0.125f32, 0.115, 0.105][i], [0.02f32, 0.33, 0.66, 0.99])
+    } }
+    k.look = WM_BASE
+    let slit: Vec<V2> = hole(0.0, 0.15, 0.52, 0.40, .Round)
+    k.plate([v2(2.76, 0.0), v2(2.70, 0.66), v2(-2.70, 0.66), v2(-2.76, 0.0)], [slit.clone()], 0.0, 0.11)
+    k.look = KERB
+    k.bar(slit, 0.108, 0.085, 0.030, false)
+    k.wm_sill(WM_KITCHEN, 0.15, 0.20)
+    k.wm_sill(WM_MEAL, 0.21, 0.27)
+    k.wm_sill(WM_STONES, 0.21, 0.25)
+    k.wm_whole()
+    k.wm_shells()
+    k.wm_kitchen()
+    k.wm_meal()
+    k.wm_grind()
+    k.at = base
+}
+fn wm_on_wall(x: f32, y: f32, o: f32) -> V3 { let h = wm_half(y); v3(x, y, 0.50 * sqrt(max(h * h - x * x, 0.0)) + o) }
+const WM_SLIT: f32 = 0.25
+const WM_SILL: f32 = WM_CLOSED + 0.42
+const WM_SPRING: f32 = WM_CURB - 0.62
+fn wm_slit(x: f32, y: f32) -> bool { abs(x) < WM_SLIT && y > WM_SILL && (y < WM_SPRING || x * x + (y - WM_SPRING) * (y - WM_SPRING) < WM_SLIT * WM_SLIT) }
+
+fn Kit.wm_whole(mut k: Kit) {
+    let w = WM_SLIT
+    let sill = WM_SILL
+    let spring = WM_SPRING
+    k.look = WM_LIME
+    k.dye = 0
+    let n: u64 = 144
+    let mid = (sill + spring) * 0.5
+    let near: Vec<f32> = []
+    let far: Vec<f32> = []
+    for i in 0..n + 1 {
+        let a = -PI * 0.5 - f(i) / f(n) * TAU
+        let e = v2(cos(a), sin(a))
+        let lo: f32 = 0.0
+        let hi: f32 = 1.6
+        for _ in 0..20 { let r = (lo + hi) * 0.5; if wm_slit(e.x * r, mid + e.y * r) { lo = r } else { hi = r } }
+        near.push(lo)
+        lo = 0.0
+        hi = 4.0
+        for _ in 0..20 { let r = (lo + hi) * 0.5; let y = mid + e.y * r; if y > WM_CLOSED && y < WM_CURB && abs(e.x * r) < wm_half(y) - 0.0005 { lo = r } else { hi = r } }
+        far.push(lo)
+    }
+    k.sheet(n, 14, { u, v => let i = umin((u * f(n) + 0.5).to_u64(), n); let a = -PI * 0.5 - u * TAU; let r = mix(near[i], far[i], v); wm_on_wall(cos(a) * r, mid + sin(a) * r, 0.0) })
+    let deep = 0.50 * wm_half(sill)
+    k.box(-w, sill - 0.10, 0.42, w, sill, deep - 0.012)
+    for m in [-1.0f32, 1.0] { k.box(min(m * w, m * (w + 0.05)), sill - 0.1, 0.0, max(m * w, m * (w + 0.05)), WM_CURB, deep - 0.05) }
+    k.look = PAINTED
+    k.dye = LAPIS
+    let q = w + 0.03
+    let ring: Vec<V2> = [v2(q, sill)]
+    for i in 0..7 { ring.push(v2(q, mix(sill, spring, f(i + 1) / 7.0))) }
+    for i in 1..12 { let a = PI * f(i) / 12.0; ring.push(v2(cos(a) * q, spring + sin(a) * q)) }
+    for i in 0..8 { ring.push(v2(-q, mix(spring, sill, f(i) / 7.0))) }
+    k.tube([wm_on_wall(p.x, p.y, 0.004) for p in ring], [0.036], 7)
+    k.look = WM_LIME
+    k.dye = 0
+    k.tube([wm_on_wall((w + 0.12) * (f(i) / 5.0 - 1.0), sill - 0.02, 0.03) for i in 0..11], [0.045], 8)
+    for q in [(WM_CLOSED + 0.03, 0.050f32, WM_LIME, 0u32), (WM_CLOSED + 0.13, 0.020, PAINTED, LAPIS), (WM_CURB - 0.10, 0.060, WM_OAK, 0)] {
+        k.look = q.2
+        k.dye = q.3
+        k.tube([wm_belly(q.0, mix(-PI * 0.5, PI * 0.5, f(i) / 40.0)).add(v3(0.0, 0.0, 0.012)) for i in 0..41], [q.1], 8)
+    }
+    k.dye = 0
+    for m in [-1.0f32, 1.0] {
+        let c = v2(m * 0.88, 9.28)
+        k.wm_garland([wm_on_wall(c.x + 0.29 * sin(f(i) / 28.0 * TAU), c.y + 0.35 * cos(f(i) / 28.0 * TAU), 0.006) for i in 0..29], 0.115, [0.0f32, 0.25, 0.5, 0.75])
+    }
+}
+
+fn Kit.wm_shells(mut k: Kit) {
+    let tops: [f32; 3] = [2.90, 5.25, 7.66]
+    for i in 0..3 {
+        let y = WM_FLOORS[i]
+        let r = WM_ROUND[i]
+        k.dye = 0
+        if i == 0 { k.look = WM_CHECKS; k.box(-r, y - 0.12, -3.6, r, y - 0.002, -0.004) } else { k.floorboards(-r, r, y - 0.002, -3.4, -0.004, [0u32, SAND, HONEY][i]) }
+        k.look = BOARDS
+        k.dye = [CREAM, WHITE, HONEY][i]
+        k.wm_disc(tops[i] + 0.04, r, 0.04)
+        k.dye = 0
+        k.wm_joists(r, tops[i] - 0.002, [7u64, 7, 5][i])
+        k.look = [WM_CHALK, WM_SKYBOARD, WM_GREENWALL][i]
+        k.dye = 0
+        k.wm_curve(r, y - 0.02, tops[i] + 0.02)
+    }
+    k.dye = 0
+    k.look = WM_NIGHT
+    k.wm_curve(1.42, 7.70, WM_CURB + 0.80)
+    k.sheet(60, 24, { u, v => let y = mix(WM_CURB + 0.72, WM_TIP - 0.20, v); let r = max(min(wm_cap_half(y) - 0.12, 1.62 + 0.24 * sat((y - WM_CURB - 0.72) / 0.9)), 0.05); let d = std.f32.asin(min(-WM_AXIS / max(r, 0.95), 1.0)); let a = mix(PI + d, -d, u); v3(r * cos(a), y, WM_AXIS - r * sin(a)) })
+    k.wm_disc(7.76, 1.44, 0.06)
+    k.wm_head_frame()
+    k.dye = 0
+}
+
+fn Kit.wm_disc(mut k: Kit, y: f32, r: f32, thick: f32) {
+    let d = std.f32.asin(-WM_AXIS / r)
+    let plan: Vec<V2> = [v2(r * cos(mix(-d, PI + d, f(i) / 48.0)), WM_AXIS - r * sin(mix(-d, PI + d, f(i) / 48.0)) - 0.004) for i in 0..49]
+    k.solid(plan, y - thick, y)
+}
+
+fn Kit.wm_joists(mut k: Kit, r: f32, y: f32, n: u64) {
+    k.look = BEAMS
+    k.dye = HONEY
+    let half = sqrt(r * r - WM_AXIS * WM_AXIS)
+    for i in 0..n {
+        let x = mix(-half, half, (f(i) + 0.5) / f(n))
+        let deep = -WM_AXIS + sqrt(r * r - x * x)
+        k.box(x - 0.045, y - 0.10, -deep, x + 0.045, y, -0.006)
+    }
+    k.dye = 0
+}
+const WM_TIP: f32 = WM_CURB + 3.95
+
+fn wm_cap_half(y: f32) -> f32 {
+    let list: [V2; 10] = [v2(0.0, 2.00), v2(0.10, 2.05), v2(0.25, 2.03), v2(0.42, 1.88), v2(0.57, 1.58), v2(0.70, 1.18), v2(0.81, 0.76), v2(0.90, 0.40), v2(0.96, 0.18), v2(1.0, 0.06)]
+    through(list, sat((y - WM_CURB) / 3.95))
+}
+const WM_HOLE: f32 = WM_WIND + 0.195
+const WM_HOLE_R: f32 = 1.30
+fn wm_cap_at(x: f32, y: f32) -> V3 { let r = wm_cap_half(y); v3(x, y, 0.02 + 0.42 * sqrt(max(r * r - x * x, 0.0))) }
+
+fn wm_cap_reach(a: f32) -> f32 {
+    let lo = WM_HOLE_R
+    let hi: f32 = 4.0
+    for _ in 0..22 {
+        let r = (lo + hi) * 0.5
+        let x = cos(a) * r
+        let y = WM_HOLE + sin(a) * r
+        if y > WM_CURB && y < WM_TIP && abs(x) < wm_cap_half(y) { lo = r } else { hi = r }
+    }
+    lo
+}
+
+fn wm_cap_point(far: [f32], u: f32, v: f32) -> V3 {
+    let n = far.len() - 1
+    let a = -u * TAU
+    let r = mix(WM_HOLE_R, far[umin((u * f(n) + 0.5).to_u64(), n)], v)
+    wm_cap_at(cos(a) * r, WM_HOLE + sin(a) * r)
+}
+
+fn Kit.wm_grain(mut k: Kit, p: V3, d: V3, long: f32, fat: f32) {
+    let line: Vec<V3> = [p.go(d, long * f(i) / 5.0) for i in 0..6]
+    k.tube(line, [fat * 0.35, fat * 0.9, fat, fat * 0.85, fat * 0.5, 0.002], 6)
+}
+
+fn Kit.wm_cap(mut k: Kit) {
+    let base = k.put(shift(WM_CX, 0.0, 0.0))
+    k.dye = 0
+    let n: u64 = 120
+    let far: Vec<f32> = [wm_cap_reach(-f(i) / f(n) * TAU) for i in 0..n + 1]
+    k.look = WM_SLATE
+    k.skin(n, 22, { _, _ => (WM_SLATE, 0) }, { u, v => let p = wm_cap_point(far, u, v); let r = max(wm_cap_half(p.y), 0.05); v2(r * std.f32.asin(min(max(p.x / r, -1.0), 1.0)), p.y) }, { u, v => wm_cap_point(far, u, v) })
+    k.look = WM_LIME
+    k.tube([wm_cap_at(cos(f(i) / 72.0 * TAU) * (WM_HOLE_R + 0.055), WM_HOLE + sin(f(i) / 72.0 * TAU) * (WM_HOLE_R + 0.055)).add(v3(0.0, 0.0, 0.020)) for i in 0..73], [0.085], 10)
+    k.look = PAINTED
+    k.dye = LAPIS
+    k.tube([wm_cap_at(cos(f(i) / 72.0 * TAU) * (WM_HOLE_R + 0.150), WM_HOLE + sin(f(i) / 72.0 * TAU) * (WM_HOLE_R + 0.150)).add(v3(0.0, 0.0, 0.024)) for i in 0..73], [0.030], 7)
+    k.dye = 0
+    let m: u64 = 26
+    for i in 0..m {
+        let a0 = mix(-PI * 0.5, PI * 0.5, f(i) / f(m))
+        let a1 = mix(-PI * 0.5, PI * 0.5, f(i + 1) / f(m))
+        k.look = if i % 2 == 0 { WM_LIME } else { PAINTED }
+        k.dye = if i % 2 == 0 { 0 } else { LAPIS }
+        k.sheet(6, 3, { u, v => let a = mix(a0, a1, u); let drop = 0.10 + 0.075 * sqrt(max(1.0 - power(abs(u * 2.0 - 1.0), 2.0), 0.0)); v3(2.07 * sin(a), WM_CURB + 0.07 - drop * (1.0 - v), 0.03 + 0.43 * 2.07 * cos(a)) })
+    }
+    k.look = WM_LIME
+    k.dye = 0
+    k.tube([v3(2.07 * sin(mix(-PI * 0.5, PI * 0.5, f(i) / 40.0)), WM_CURB + 0.085, 0.03 + 0.43 * 2.07 * cos(mix(-PI * 0.5, PI * 0.5, f(i) / 40.0))) for i in 0..41], [0.038], 8)
+    k.look = WM_GILD
+    k.ball(v3(0.0, WM_TIP + 0.05, 0.05), v3(0.115, 0.115, 0.10), 16)
+    let stem: Vec<V3> = curve([v3(0.0, WM_TIP + 0.12, 0.05), v3(0.01, WM_TIP + 0.42, 0.05), v3(0.05, WM_TIP + 0.70, 0.05), v3(0.14, WM_TIP + 0.95, 0.05)], 5)
+    k.tube(stem, [0.020, 0.016, 0.012], 7)
+    for i in 0..13 {
+        let g = 0.36 + 0.64 * f(i) / 12.0
+        let q = g * f(stem.len() - 1)
+        let j = umin(q.to_u64(), stem.len() - 2)
+        let p = stem[j].lerp(stem[j + 1], q - f(j))
+        let e = stem[j + 1].sub(stem[j]).norm()
+        let m: f32 = if i == 12 { 0.0 } else if i % 2 == 0 { 1.0 } else { -1.0 }
+        let d = e.add(v3(-e.y * m, e.x * m, 0.0).mul(0.62)).norm()
+        k.wm_grain(p, d, 0.150, 0.030)
+        k.touch([p.go(d, 0.13), p.go(d.add(e.mul(0.9)).norm(), 0.30)], 1.4, 3, 0, 1.0)
+    }
+    k.at = base
+}
+const WM_KEEL: f32 = 4.6
+
+fn Kit.wm_sails(mut k: Kit, t: f32) {
+    let base = k.put(shift(0.0, WM_KEEL, 0.0).then(turn_z(t * TAU * 0.25 + 0.42)))
+    let g = WM_REACH
+    let r0: f32 = 1.12
+    let w: f32 = 0.86
+    for q in 0..4 {
+        let b = k.put(turn_z(f(q) * TAU * 0.25))
+        let far: f32 = if q % 2 == 0 { 0.055 } else { -0.055 }
+        k.dye = 0
+        k.look = WM_STOCK
+        k.prism([v2(0.085, 0.0), v2(0.048, g - 0.26), v2(-0.048, g - 0.26), v2(-0.085, 0.0)], far - 0.045, far + 0.045)
+        k.look = WM_CLOTH
+        k.box(-0.056, g - 0.26, far - 0.050, 0.056, g + 0.02, far + 0.052)
+        k.look = WM_LATH
+        let n: u64 = 10
+        for i in 0..n { let y = mix(r0, g - 0.10, f(i) / f(n - 1)); k.flat([v3(-0.20, y - 0.019, far - 0.020), v3(w, y - 0.019, far - 0.020), v3(w, y + 0.019, far - 0.020), v3(-0.20, y + 0.019, far - 0.020)]) }
+        for x in [-0.200f32, w * 0.50, w] { k.flat([v3(x - 0.020, r0 - 0.04, far - 0.010), v3(x + 0.020, r0 - 0.04, far - 0.010), v3(x + 0.020, g - 0.06, far - 0.010), v3(x - 0.020, g - 0.06, far - 0.010)]) }
+        k.look = WM_CLOTH
+        let y0 = mix(r0, g - 0.10, 2.0 / 9.0) + 0.03
+        let y1 = g - 0.085
+        k.sheet(5, 14, { u, v => v3(mix(0.050, w - 0.10, u), mix(y0, y1, v), far + 0.004 + 0.032 * sin(PI * u)) })
+        k.look = PAINTED
+        k.dye = LAPIS
+        k.flat([v3(w - 0.205, y0 + 0.014, far + 0.038), v3(w - 0.135, y0 + 0.014, far + 0.030), v3(w - 0.135, y1 - 0.014, far + 0.030), v3(w - 0.205, y1 - 0.014, far + 0.038)])
+        k.dye = 0
+        k.touch([v3(w - 0.250, y0 + 0.02, far + 0.042), v3(w - 0.250, y1 - 0.02, far + 0.042)], 3.0, 17, 2, 0.9)
+        for i in 0..3 {
+            let y = mix(y0, y1, (f(i) + 0.5) / 3.0)
+            k.touch([v3(0.10, y + 0.22, far + 0.030), v3(0.22, y + 0.05, far + 0.040), v3(0.44, y - 0.03, far + 0.044)], 1.6, 7, 0, 0.55)
+            k.touch([v3(w - 0.11, y - 0.02, far + 0.022), v3(w, y - 0.01, far + 0.004)], 2.0, 7, 2, 0.9)
+        }
+        k.at = b
+    }
+    k.look = IRON
+    k.box(-0.15, -0.15, -0.12, 0.15, 0.15, 0.125)
+    k.look = WM_GILD
+    k.prism([v2(cos(f(i) / 16.0 * TAU) * if i % 2 == 0 { 0.135 } else { 0.060 }, sin(f(i) / 16.0 * TAU) * if i % 2 == 0 { 0.135 } else { 0.060 }) for i in 0..16], 0.125, 0.150)
+    k.at = base
+    k.dye = 0
+}

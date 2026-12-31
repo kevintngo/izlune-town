@@ -1,0 +1,373 @@
+namespace town
+
+fn Kit.vt_low_front(mut k: Kit) {
+    let n: u64 = 33
+    let y = VT_LOW + VT_SPRING
+    let a0 = VT_VAULT - 0.01
+    let b0 = VT_BOW - 0.01
+    k.look = VT_TRIM
+    for j in 0..n {
+        let a = PI * f(j) / f(n)
+        let b = PI * f(j + 1) / f(n)
+        let key = j == n / 2
+        let e: f32 = if key { 0.34 } else if j % 2 == 0 { 0.22 } else { 0.18 }
+        k.dye = if key { 0 } else if j % 2 == 0 { 0 } else { CLOUD }
+        k.prism([v2(a0 * cos(a), y + b0 * sin(a)), v2((a0 + e) * cos(a), y + (b0 + e) * sin(a)), v2((a0 + e) * cos(b), y + (b0 + e) * sin(b)), v2(a0 * cos(b), y + b0 * sin(b))], -0.30, if key { 0.075 } else if j % 2 == 0 { 0.042 } else { 0.030 })
+        k.mark([v3((a0 + 0.01) * cos(a), y + (b0 + 0.01) * sin(a), 0.048), v3((a0 + e) * cos(a), y + (b0 + e) * sin(a), 0.048)], 1.5, 7)
+    }
+    k.dye = 0
+    k.vt_crescent(v3(0.0, y + b0 + 0.17, 0.080), 0.085, 0.5)
+    k.look = VT_TRIM
+    for s in [-1.0f32, 1.0] {
+        k.box(min(s * a0, s * (a0 + 0.27)), VT_LOW, -0.30, max(s * a0, s * (a0 + 0.27)), y - 0.07, 0.045)
+        k.box(min(s * (a0 - 0.04), s * (a0 + 0.33)), y - 0.07, -0.30, max(s * (a0 - 0.04), s * (a0 + 0.33)), y + 0.02, 0.095)
+    }
+    k.box(-a0 - 0.38, VT_LOW - 0.16, -0.30, a0 + 0.38, VT_LOW - 0.012, 0.0)
+    k.box(-a0 - 0.38, VT_LOW - 0.16, 0.0, a0 + 0.38, VT_LOW, 0.055)
+}
+
+fn Kit.vt_crescent(mut k: Kit, p: V3, r: f32, turn: f32) {
+    let look = k.look
+    let dye = k.dye
+    let b = k.put(shift(p.x, p.y, p.z).then(turn_z(turn)).then(scale(r, r, r)))
+    k.look = VT_BRASS
+    k.dye = 0
+    k.vt_sickle(0.14)
+    k.at = b
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.vt_paw(mut k: Kit, x: f32, y: f32, s: f32, turn: f32, ink: u32, strong: f32) {
+    let b = k.put(shift(x, y, 0.0).then(turn_z(turn)))
+    let w = s * FINER * k.at.x.len()
+    k.touch([v3(-0.10 * s, -0.17 * s, 0.0), v3(0.0, -0.13 * s, 0.0), v3(0.10 * s, -0.17 * s, 0.0)], 0.42 * w, ink, 1, strong)
+    for q in [(-0.36f32, 0.06f32, 0.35f32), (-0.135, 0.27, 0.10), (0.135, 0.27, -0.10), (0.36, 0.06, -0.35)] {
+        k.touch([v3((q.0 + 0.055 * sin(q.2)) * s, (q.1 - 0.065) * s, 0.0), v3((q.0 - 0.055 * sin(q.2)) * s, (q.1 + 0.065) * s, 0.0)], 0.205 * w, ink, 1, strong)
+    }
+    k.at = b
+}
+
+fn Kit.vt_beam(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32) {
+    k.look = VT_MINT
+    k.dye = 0
+    k.box(x0, y0, -0.05, x1, y1, 0.095)
+    k.look = VT_TRIM
+    k.box(x0 - 0.012, y1 - 0.055, -0.05, x1 + 0.012, y1 + 0.004, 0.150)
+    k.box(x0 - 0.006, y0 - 0.004, -0.05, x1 + 0.006, y0 + 0.042, 0.122)
+    let n = umax(((x1 - x0) / 0.30 + 0.5).to_u64(), 1)
+    let mid = (y0 + 0.042 + y1 - 0.055) * 0.5
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        k.look = VT_TRIM
+        k.prism(ring2(x, mid, 0.072, 14), 0.09, 0.108)
+        let b = k.put(shift(0.0, 0.0, 0.114))
+        k.vt_paw(x, mid - 0.002, 0.088, if i % 2 == 0 { -0.30 } else { 0.30 }, 2, 0.95)
+        k.at = b
+    }
+}
+
+fn Kit.vt_post(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32) {
+    k.look = VT_PLASTER
+    k.dye = 0
+    k.box(x0, y0, -0.05, x1, y1, 0.070)
+    k.look = VT_MINT
+    for q in [(x0 - 0.004, x0 + 0.062), (x1 - 0.062, x1 + 0.004)] { k.box(q.0, y0, -0.045, q.1, y1, 0.098) }
+    k.box(x0 - 0.018, y0, -0.045, x1 + 0.018, y0 + 0.13, 0.125)
+    k.box(x0 - 0.018, y1 - 0.10, -0.045, x1 + 0.018, y1, 0.125)
+}
+
+fn Kit.vt_brace(mut k: Kit, x: f32, y: f32, w: f32, h: f32) {
+    let s: f32 = if w > 0.0 { 1.0 } else { -1.0 }
+    let a = abs(w)
+    let shape: Vec<V2> = [v2(x, y), v2(x, y - h)]
+    for i in 0..13 { let q = f(i) / 12.0 * PI * 0.5; shape.push(v2(x + s * (0.045 + (a - 0.045) * (1.0 - cos(q))), y - 0.045 - (h - 0.045) * (1.0 - sin(q)))) }
+    shape.push(v2(x + w, y))
+    let back: Vec<V2> = [shape[shape.len() - 1 - i] for i in 0..shape.len()]
+    k.look = VT_MINT
+    k.dye = 0
+    k.prism(if s > 0.0 { shape.clone() } else { back.clone() }, -0.02, 0.058)
+}
+
+fn Kit.vt_little_door(mut k: Kit, x: f32, w: f32, open: bool) {
+    let h = w * 1.30
+    let line = hole(x, 0.012, w, h, .Round)
+    k.look = VT_TRIM
+    k.dye = 0
+    k.sweep([v3(q.x, q.y, 0.052) for q in line], [v2(-0.16 * w - 0.006, 0.0), v2(-0.16 * w - 0.006, 0.016), v2(-0.02, 0.020), v2(0.0, 0.012), v2(0.0, -0.004)], v3(0.0, 0.0, 1.0), false)
+    if open {
+        k.look = VT_NIGHT
+        k.flat([v3(q.x, q.y, 0.056) for q in line])
+        let b = k.put(shift(x - w * 0.5, 0.0, 0.066).then(turn_y(-1.15)))
+        k.look = VT_MINT
+        k.prism(hole(w * 0.5, 0.014, w * 0.96, h * 0.98, .Round), -0.004, 0.006)
+        k.at = b
+    } else {
+        k.look = VT_MINT
+        k.prism(line, 0.046, 0.060)
+        if w > 0.10 { for i in 1..3 { let q = x + w * (f(i) / 3.0 - 0.5); k.touch([v3(q, 0.03, 0.066), v3(q, h * 0.86, 0.066)], 1.3, 9, 2, 0.8) } }
+        k.look = VT_BRASS
+        k.ball(v3(x + w * 0.30, h * 0.46, 0.066), v3(0.055 * w + 0.003, 0.055 * w + 0.003, 0.055 * w + 0.003), 8)
+    }
+    k.look = VT_TRIM
+    k.box(x - w * 0.72, 0.0, 0.04, x + w * 0.72, 0.014 + 0.02 * w, 0.09 + 0.25 * w)
+}
+
+fn Kit.vt_awning(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32) {
+    k.look = VT_BRASS
+    k.dye = 0
+    k.rod(v3(x0 - 0.02, y1 + 0.004, 0.120), v3(x1 + 0.02, y1 + 0.004, 0.120), 0.018, 8)
+    let n = umax(((x1 - x0) / 0.24 + 0.5).to_u64(), 2)
+    if n % 2 == 0 { n += 1 }
+    let tall = y1 - y0
+    for i in 0..n {
+        k.look = if i % 2 == 0 { VT_CHERRY } else { VT_TRIM }
+        let a = mix(x0, x1, f(i) / f(n))
+        let b = mix(x0, x1, f(i + 1) / f(n))
+        k.sheet(10, 5, { u, v => let c = u * 2.0 - 1.0; v3(mix(a, b, u), y1 - v * (tall * (0.62 + 0.38 * sqrt(max(1.0 - c * c, 0.0)))), 0.115 + 0.045 * v + 0.012 * (1.0 - c * c)) })
+    }
+}
+
+fn Kit.vt_front(mut k: Kit) {
+    let w = VT_OUT + 0.34
+    k.look = VT_PLASTER
+    k.dye = 0
+    k.box(-w - 0.04, 0.0, -0.30, w + 0.04, VT_G - 0.06, 0.05)
+    k.look = VT_TRIM
+    k.box(-w - 0.08, VT_G - 0.07, -0.30, w + 0.08, VT_G - 0.015, 0.0)
+    k.box(-w - 0.08, VT_G - 0.07, 0.0, w + 0.08, VT_G + 0.004, 0.115)
+    for q in [(0.95f32, 0.30f32, false), (1.62, 0.235, false), (2.17, 0.18, false), (2.62, 0.135, false), (2.985, 0.10, false), (3.28, 0.070, true)] { k.vt_little_door(q.0, q.1, q.2) }
+    for y in [(VT_G + 0.004, VT_G1 + 0.02), (VT_U + 0.004, VT_U1 + 0.03)] {
+        k.vt_post(-w, -VT_OUT, y.0, y.1)
+        k.vt_post(VT_OUT, w, y.0, y.1)
+        k.look = VT_MINT
+        k.dye = 0
+        k.box(-VT_IN - 0.005, y.0, -0.05, VT_IN + 0.005, y.1, 0.085)
+        k.box(-VT_IN - 0.02, y.0, -0.045, VT_IN + 0.02, y.0 + 0.13, 0.115)
+        k.box(-VT_IN - 0.02, y.1 - 0.10, -0.045, VT_IN + 0.02, y.1, 0.115)
+        k.look = VT_TRIM
+        k.box(-0.042, y.0 + 0.22, 0.08, 0.042, y.1 - 0.20, 0.098)
+    }
+    let g = vt_gap()
+    k.vt_beam(-w - 0.03, VT_HOLE.x - g - 0.015, VT_G1, VT_U + 0.004)
+    k.vt_beam(VT_HOLE.x + g + 0.015, w + 0.03, VT_G1, VT_U + 0.004)
+    k.look = VT_BRASS
+    for s in [-1.0f32, 1.0] { let x = VT_HOLE.x + s * (g + 0.004); k.box(x - 0.022, VT_G1 - 0.02, -0.06, x + 0.022, VT_U + 0.03, 0.165) }
+    k.vt_beam(-w - 0.03, w + 0.03, VT_U1 + 0.02, VT_T - 0.02)
+    k.look = VT_TRIM
+    k.dye = 0
+    k.box(-w - 0.10, VT_T - 0.045, -0.06, w + 0.10, VT_T + 0.004, 0.24)
+    k.look = VT_MINT
+    k.box(-w - 0.06, VT_T - 0.085, -0.06, w + 0.06, VT_T - 0.045, 0.19)
+    k.look = VT_TRIM
+    k.box(-VT_OUT - 0.2, VT_G1 + 0.07, -0.24, VT_HOLE.x - VT_HOLE_R - 0.10, VT_U - 0.02, -0.055)
+    k.box(VT_HOLE.x + VT_HOLE_R + 0.10, VT_G1 + 0.07, -0.24, VT_OUT + 0.2, VT_U - 0.02, -0.055)
+    k.box(-VT_OUT - 0.2, VT_U1 + 0.07, -0.24, VT_OUT + 0.2, VT_T - 0.02, -0.055)
+    for y in [(VT_G, VT_G1), (VT_U, VT_U1)] { k.box(-VT_IN + 0.065, y.0, -3.4, VT_IN - 0.065, y.1, -0.055) }
+    for y in [VT_G1 + 0.01, VT_U1 + 0.03] { for q in [(-VT_OUT, 0.42f32), (-VT_IN, -0.42), (VT_IN, 0.42), (VT_OUT, -0.42)] { k.vt_brace(q.0, y, q.1, 0.50) } }
+    k.vt_awning(-VT_OUT - 0.02, -VT_IN - 0.02, VT_G1 - 0.31, VT_G1 + 0.005)
+    k.vt_awning(VT_IN + 0.02, VT_HOLE.x - g - 0.06, VT_G1 - 0.31, VT_G1 + 0.005)
+    k.vt_awning(VT_HOLE.x + g + 0.06, VT_OUT + 0.02, VT_G1 - 0.31, VT_G1 + 0.005)
+    k.vt_sign(-w, 2.72)
+}
+
+fn Kit.vt_sign(mut k: Kit, x: f32, y: f32) {
+    let b = k.put(shift(x, y, 0.06))
+    k.look = IRON
+    k.dye = 0
+    k.box(-0.012, -0.20, -0.02, 0.012, 0.16, 0.03)
+    k.tube([v3(0.0, 0.10, 0.0), v3(-0.44, 0.10, 0.0)], [0.014], 7)
+    k.tube(curve([v3(0.0, -0.16, 0.0), v3(-0.12, -0.10, 0.0), v3(-0.20, 0.02, 0.0), v3(-0.14, 0.075, 0.0), v3(-0.10, 0.03, 0.0)], 5), [0.012, 0.011, 0.008], 6)
+    k.ball(v3(-0.45, 0.10, 0.0), v3(0.022, 0.022, 0.022), 8)
+    for q in [-0.36f32, -0.13] { k.mark([v3(q, 0.09, 0.0), v3(q, 0.035, 0.0)], 2.2, 0) }
+    k.look = VT_MINT
+    k.prism(ring2(-0.245, -0.150, 0.200, 26), -0.022, 0.016)
+    k.look = VT_TRIM
+    k.prism(ring2(-0.245, -0.150, 0.166, 26), -0.026, 0.022)
+    let c = k.put(shift(-0.245, -0.150, 0.028))
+    k.vt_paw(0.0, -0.005, 0.215, 0.0, 2, 1.0)
+    k.at = c
+    k.at = b
+}
+
+fn Kit.vt_roof(mut k: Kit) {
+    let base = k.put(shift(0.0, VT_T, 0.0))
+    let outer = vt_ark(0.36, 0.0, 26)
+    let inner = vt_ark(-0.015, 0.0, 26)
+    let ring: Vec<V2> = []
+    for q in outer { ring.push(q) }
+    for i in 0..inner.len() { ring.push(inner[inner.len() - 1 - i]) }
+    let line = vt_ark(0.175, 0.0, 40)
+    let nests = vt_nests(line)
+    let holes: Vec<Vec<V2>> = [ring2(q.x, q.y, 0.075, 14) for q in nests]
+    k.look = VT_TRIM
+    k.dye = 0
+    k.plate(ring, holes, -0.02, 0.085)
+    for q in nests {
+        k.look = VT_NIGHT
+        k.prism(ring2(q.x, q.y, 0.079, 14), -0.012, 0.010)
+        k.look = VT_MINT
+        k.vt_ring_at(q.x, q.y, 0.074, 0.096, 0.080, 0.104)
+        k.rod(v3(q.x, q.y - 0.105, 0.08), v3(q.x, q.y - 0.105, 0.155), 0.011, 6)
+    }
+    k.look = VT_MINT
+    k.tube([v3(q.x, q.y, 0.080) for q in vt_ark(0.012, 0.0, 26)], [0.030], 8)
+    let back = -VT_DEEP - 0.12
+    for s in [-1.0f32, 1.0] {
+        let path: Vec<V2> = []
+        let all = vt_ark(0.40, VT_SIDE - 0.10, 26)
+        for q in all { if q.x * s >= -0.001 { path.push(q) } }
+        if s < 0.0 { path = [path[path.len() - 1 - i] for i in 0..path.len()] }
+        path[0] = v2(path[0].x + s * 0.16, path[0].y - 0.10)
+        let run: Vec<f32> = [0.0]
+        for i in 1..path.len() { run.push(run[i - 1] + path[i].sub(path[i - 1]).len()) }
+        let long = run[run.len() - 1]
+        k.look = VT_SHINGLE
+        k.skin(2, 46, { _, _ => (VT_SHINGLE, 0) }, { u, v => v2(mix(0.0, back, if s > 0.0 { u } else { 1.0 - u }) + 3.0 * s, v * long) }, { u, v => let p = vt_along(path, run, v * long); v3(p.x, p.y, mix(0.17, back, if s > 0.0 { u } else { 1.0 - u })) })
+        let n = (long / 0.27).to_u64()
+        for i in 0..n {
+            let p = vt_along(path, run, long * (f(i) + 0.02) / f(n))
+            let q = vt_along(path, run, long * (f(i) + 0.98) / f(n))
+            let d = q.sub(p).norm()
+            let w = v2(d.y * s, -d.x * s).mul(1.0)
+            let e = v2(-w.x, -w.y)
+            let m = p.lerp(q, 0.5)
+            let r = q.sub(p).len() * 0.5
+            let shape: Vec<V2> = [p.add(w.mul(0.012)), q.add(w.mul(0.012))]
+            for j in 0..7 { let a = PI * f(j) / 6.0; shape.push(m.add(d.mul(cos(a) * r)).add(e.mul(0.035 + 0.055 * sin(a)))) }
+            let turned_: Vec<V2> = [shape[shape.len() - 1 - j] for j in 0..shape.len()]
+            k.look = VT_SHINGLE
+            k.dye = if i % 2 == 0 { 0 } else { VERDIGRIS }
+            k.prism(if s > 0.0 { turned_.clone() } else { shape.clone() }, 0.10, 0.175)
+        }
+        k.dye = 0
+    }
+    let peak = VT_SIDE + VT_RISE + 0.50
+    k.look = VT_MINT
+    for i in 0..12 { let z = 0.20 - 0.31 * f(i); k.rod(v3(0.0, peak - 0.03, z), v3(0.0, peak - 0.015, z - 0.33), 0.075, 10) }
+    k.look = VT_CLEAN
+    k.dye = 0
+    let e = k.put(shift(0.0, peak - 0.030, 0.0))
+    k.prism([v2(0.112 * cos(TAU * f(i) / 24.0), 0.112 * sin(TAU * f(i) / 24.0)) for i in 0..24], 0.195, 0.235)
+    k.look = VT_BRASS
+    k.prism_ring(0.104, 0.128, 0.190, 0.245, 24)
+    let _ = k.put(shift(0.0, 0.0, 0.241))
+    k.vt_paw(0.0, -0.004, 0.150, 0.0, 2, 1.0)
+    k.at = e
+    k.vt_vane(0.0, peak + 0.055, -2.75)
+    k.at = base
+    k.vt_terraces()
+}
+
+fn Kit.vt_vane(mut k: Kit, x: f32, y: f32, z: f32) {
+    let b = k.put(shift(x, y, z))
+    k.look = VT_BRASS
+    k.dye = 0
+    k.turned(0.0, -0.030, 0.0, [v2(0.060, 0.0), v2(0.050, 0.030), v2(0.022, 0.060), v2(0.018, 0.100), v2(0.046, 0.130), v2(0.052, 0.158), v2(0.040, 0.188), v2(0.016, 0.204), v2(0.0, 0.206)], 14)
+    k.rod(v3(0.0, 0.16, 0.0), v3(0.0, 0.340, 0.0), 0.0145, 7)
+    k.rod(v3(-0.36, 0.330, 0.0), v3(0.34, 0.330, 0.0), 0.0150, 7)
+    k.prism([v2(0.455, 0.330), v2(0.325, 0.392), v2(0.350, 0.330), v2(0.325, 0.268)], -0.012, 0.012)
+    for i in 0..3 { let q = -0.375 + 0.050 * f(i); k.prism([v2(q, 0.330), v2(q - 0.042, 0.385), v2(q - 0.074, 0.385), v2(q - 0.032, 0.330), v2(q - 0.074, 0.275), v2(q - 0.042, 0.275)], -0.010, 0.010) }
+    let shape: [(f32, f32); 41] = [(-0.22, 0.0), (-0.155, 0.0), (-0.150, 0.18), (-0.115, 0.33), (0.055, 0.33), (0.068, 0.17), (0.062, 0.0), (0.127, 0.0), (0.140, 0.20), (0.160, 0.40),
+        (0.180, 0.52), (0.238, 0.77), (0.275, 0.865), (0.355, 0.835), (0.412, 0.835), (0.424, 0.872), (0.365, 0.928), (0.305, 0.960), (0.308, 1.03), (0.276, 1.03), (0.273, 0.970), (0.250, 0.970), (0.245, 1.03), (0.213, 1.03), (0.216, 0.962),
+        (0.150, 0.965), (0.196, 0.915), (0.188, 0.860), (0.105, 0.665), (0.025, 0.570), (-0.120, 0.548), (-0.212, 0.505), (-0.262, 0.42), (-0.282, 0.30), (-0.296, 0.22), (-0.258, 0.22), (-0.256, 0.30), (-0.238, 0.38), (-0.226, 0.36), (-0.236, 0.20), (-0.228, 0.10)]
+    let tall: f32 = 0.50
+    k.prism([v2(shape[i].0 * tall, 0.342 + shape[i].1 * tall) for i in 0..41], -0.013, 0.013)
+    for q in [(-0.140f32, 0.455f32, 0.075f32), (-0.045, 0.470, 0.080), (0.055, 0.455, 0.075), (-0.090, 0.385, 0.050), (0.010, 0.390, 0.050), (0.108, 0.560, 0.062), (0.150, 0.665, 0.052), (0.188, 0.760, 0.044)] { k.touch([v3((q.0 - 0.014) * tall, 0.342 + q.1 * tall, 0.018), v3((q.0 + 0.014) * tall, 0.342 + (q.1 + 0.006) * tall, 0.018)], q.2 * tall * FINER, 7, 1, 0.75) }
+    k.touch([v3(0.292 * tall, 0.342 + 0.915 * tall, 0.018), v3(0.300 * tall, 0.342 + 0.915 * tall, 0.018)], 3.4, 25, 1, 1.0)
+    k.at = b
+}
+
+fn vt_along(line: [V2], run: [f32], d: f32) -> V2 {
+    let i: u64 = 1
+    while i + 1 < line.len() && run[i] < d { i += 1 }
+    line[i - 1].lerp(line[i], sat((d - run[i - 1]) / max(run[i] - run[i - 1], 0.0001)))
+}
+
+fn vt_nests(line: [V2]) -> Vec<V2> {
+    let run: Vec<f32> = [0.0]
+    for i in 1..line.len() { run.push(run[i - 1] + line[i].sub(line[i - 1]).len()) }
+    let long = run[run.len() - 1]
+    let n: u64 = 19
+    let out: Vec<V2> = []
+    for i in 0..n {
+        let d = mix(0.45, long - 0.45, f(i) / f(n - 1))
+        let j: u64 = 1
+        while run[j] < d { j += 1 }
+        out.push(line[j - 1].lerp(line[j], (d - run[j - 1]) / (run[j] - run[j - 1])))
+    }
+    out
+}
+fn Kit.vt_ring_at(mut k: Kit, x: f32, y: f32, r0: f32, r1: f32, z0: f32, z1: f32) { let b = k.put(shift(x, y, 0.0)); k.prism_ring(r0, r1, z0, z1, 16); k.at = b }
+
+fn Kit.vt_terraces(mut k: Kit) {
+    let w = VT_OUT + 0.44
+    k.look = VT_PALE
+    k.dye = 0
+    let zb: f32 = -1.62
+    for s in [-1.0f32, 1.0] { k.box(min(s * 4.46, s * w), VT_T - 0.05, zb, max(s * 4.46, s * w), VT_T, 0.0) }
+    k.look = VT_PLASTER
+    for s in [-1.0f32, 1.0] { k.box(min(s * 4.14, s * 4.46), VT_T, -VT_DEEP - 0.05, max(s * 4.14, s * 4.46), VT_T + VT_SIDE, -0.03) }
+    for s in [-1.0f32, 1.0] {
+        let a = s * 4.52
+        let b = s * (w - 0.02)
+        k.look = VT_MINT
+        k.box(min(a, b), VT_T + 0.46, 0.02, max(a, b), VT_T + 0.51, 0.085)
+        k.box(min(a, b), VT_T + 0.05, 0.03, max(a, b), VT_T + 0.085, 0.075)
+        k.box(b - 0.04, VT_T, 0.015, b + 0.04, VT_T + 0.56, 0.095)
+        k.look = VT_BRASS
+        k.ball(v3(b, VT_T + 0.60, 0.055), v3(0.048, 0.048, 0.048), 12)
+        k.look = VT_TRIM
+        for i in 0..5 { let x = mix(a, b, (f(i) + 0.5) / 5.4); k.turned(x, VT_T + 0.085, 0.052, [v2(0.018, 0.0), v2(0.020, 0.05), v2(0.034, 0.13), v2(0.020, 0.21), v2(0.016, 0.30), v2(0.022, 0.375)], 10) }
+        for i in 0..7 { k.rod(v3(b, VT_T + 0.08, mix(-0.05, zb, (f(i) + 0.6) / 7.2)), v3(b, VT_T + 0.47, mix(-0.05, zb, (f(i) + 0.6) / 7.2)), 0.015, 6) }
+        for i in 0..5 { let x = mix(a, b, (f(i) + 0.5) / 5.4); k.rod(v3(x, VT_T + 0.08, zb), v3(x, VT_T + 0.47, zb), 0.015, 6) }
+        k.look = VT_MINT
+        k.box(b - 0.03, VT_T + 0.46, zb, b + 0.03, VT_T + 0.51, 0.02)
+        k.box(b - 0.03, VT_T + 0.05, zb, b + 0.03, VT_T + 0.085, 0.02)
+        k.box(min(a, b), VT_T + 0.46, zb - 0.03, max(a, b), VT_T + 0.51, zb + 0.03)
+    }
+    k.vt_chimney(-4.92, -0.95)
+    k.vt_wheel_nest()
+    let c = k.put(shift(-4.92, VT_T, -0.63).then(scale(0.60, 0.60, 0.60)))
+    k.climber(-0.46, 0.48, 5.4, 5, [GREEN, SAGE, MOSS], CORAL, 0.55)
+    k.at = c
+    k.flower_box(-5.14, -4.56, VT_T + 0.36, 0.20, TEAL, [SCARLET, CORAL, PINK], true)
+    k.vt_neighbor(vt_home(3), CRIMSON, CREAM, 1.0, 0.25, 1.0, 0.0)
+    k.vt_neighbor(vt_home(7), GREEN, LEMON, 1.0, -0.30, 1.0, 0.0)
+    k.vt_neighbor(vt_home(15), PLUM, PINK, 1.0, 0.20, 1.0, 0.0)
+}
+
+fn Kit.vt_chimney(mut k: Kit, x: f32, z: f32) {
+    let top: f32 = 11.55
+    k.look = VT_PLASTER
+    k.dye = 0
+    k.block(x, VT_T, z, 0.62, top - VT_T, 0.60)
+    k.block(x, VT_T, z, 0.74, 0.42, 0.72)
+    k.look = VT_MINT
+    k.block(x, VT_T + 0.42, z, 0.78, 0.05, 0.76)
+    k.look = BRICK
+    k.dye = CORAL
+    k.block(x, top - 0.62, z, 0.68, 0.40, 0.66)
+    k.look = VT_MINT
+    k.dye = 0
+    k.block(x, top - 0.68, z, 0.76, 0.06, 0.74)
+    k.block(x, top - 0.22, z, 0.76, 0.07, 0.74)
+    k.look = VT_TRIM
+    k.block(x, top - 0.15, z, 0.86, 0.09, 0.84)
+    k.block(x, top - 0.06, z, 0.74, 0.06, 0.72)
+}
+
+fn Kit.vt_pavement(mut k: Kit) {
+    k.stoop(-3.62, 1.30, VT_G, 3, 0.20)
+    let c = k.put(shift(5.00, 0.02, 0.13).then(scale(0.60, 0.60, 0.60)))
+    k.climber(-0.34, 0.40, 6.6, 4, [GREEN, SAGE, MOSS], CORAL, 0.45)
+    k.at = c
+    for q in [(-4.72f32, 0.40f32, 0.27f32), (-2.60, 0.36, 0.24)] { k.potted(q.0, 0.0, q.1, q.2, 0, TERRACOTTA, SCARLET) }
+    k.look = VT_SOFT
+    k.dye = TERRACOTTA
+    k.box(4.755, 0.0, 0.180, 5.275, 0.250, 0.440)
+    k.box(4.725, 0.235, 0.150, 5.305, 0.300, 0.470)
+    k.dye = UMBER
+    k.box(4.760, 0.290, 0.185, 5.270, 0.304, 0.435)
+    k.dye = 0
+}

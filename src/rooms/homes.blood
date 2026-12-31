@@ -1,0 +1,287 @@
+namespace town
+
+const HM_DEEP: f32 = 3.40
+const HM_OUT: f32 = 4.86
+const HM_WELL: f32 = 0.70
+const HM_PIER: f32 = 0.86
+const HM_MID: f32 = 2.73
+const HM_HALF: f32 = 1.87
+const HM_CELLAR: f32 = -4.45
+const HM_CELLAR_TOP: f32 = -1.55
+const HM_ONE: f32 = 0.45
+const HM_ONE_TOP: f32 = 3.15
+const HM_TWO: f32 = 3.47
+const HM_TWO_TOP: f32 = 6.07
+const HM_THREE: f32 = 6.39
+const HM_THREE_TOP: f32 = 8.99
+const HM_LOFT: f32 = 9.42
+const HM_GABLE_HALF: f32 = 1.66
+const HM_LOFT_EAVE: f32 = 10.45
+const HM_LOFT_PEAK: f32 = 12.50
+const HM_BOIL_L: f32 = -4.75
+const HM_BOIL_R: f32 = -0.55
+const HM_TANK: V2 = V2 { x: 2.35, y: -3.0 }
+const HM_TANK_HALF: V2 = V2 { x: 2.50, y: 1.45 }
+const HM_SHORE: f32 = -4.12
+const HM_ROSE: u32 = 108
+const HM_BLUE: u32 = 109
+const HM_TRIM: u32 = 110
+const HM_TILE: u32 = 111
+const HM_OAK: u32 = 112
+const HM_PAINT: u32 = 113
+const HM_DEAL: u32 = 114
+const HM_WALL: u32 = 115
+const HM_CASK: u32 = 116
+const HM_DARK: u32 = 117
+const HM_COPPER: u32 = 118
+const HM_BRASS: u32 = 119
+const HM_MURAL: u32 = 120
+const HM_GLOW: u32 = 121
+const HM_IRON: u32 = 122
+const HM_SAND: u32 = 123
+const HM_ENAMEL: u32 = 124
+const HM_CLOTH: u32 = 125
+
+fn Kit.hm_stuffs(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.04, wash: v3(0.925, 0.600, 0.560), pitch: 12.0, ink: 10, line: 0.85, most: 0.50, lined: false })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.0, wash: v3(0.34, 0.47, 0.66), pitch: 10.0, ink: 8, line: 0.80, most: 0.34 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.955, 0.885), pitch: 12.0, ink: 16, line: 0.80, most: 0.50, lined: false })
+    let _ = k.stuff(Look { lay: .Scale, w: 0.235, h: 0.215, pale: 0.92, bevel: 0.012, mixed: 0.20, motley: 0.9, wash: v3(0.86, 0.385, 0.265), pitch: 11.0, ink: 7, most: 0.60, lined: false })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.05, motley: 0.30, wash: v3(0.66, 0.43, 0.27), pitch: 12.0, ink: 7, line: 0.80, most: 0.24 })
+    let _ = k.stuff(Look { pale: 0.96, rough: 0.0, wash: v3(0.95, 0.90, 0.80), pitch: 12.0, line: 0.72, crease: 0.5, tinted: true, most: 0.18 })
+    let _ = k.stuff(Look { lay: .Plank, w: 2.8, h: 0.24, pale: 0.92, bevel: 0.008, mixed: 0.14, motley: 0.5, wash: v3(0.86, 0.62, 0.38), pitch: 11.0, ink: 7, line: 0.80, most: 0.55, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.975, 0.935, 0.86), pitch: 13.0, ink: 16, line: 0.80, tinted: true, most: 0.46, lined: false })
+    let _ = k.stuff(Look { pale: 0.90, rough: 0.05, along: true, wash: v3(0.78, 0.54, 0.32), pitch: 13.0, ink: 7, line: 0.80, most: 0.30 })
+    let _ = k.stuff(Look { pale: 0.12, rough: 0.0, wash: v3(0.35, 0.37, 0.48), pitch: 11.0, ink: 8, most: 0.50, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.95, 0.56, 0.34), pitch: 13.0, ink: 7, edge: 7, line: 0.55, most: 0.14 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.99, 0.77, 0.32), pitch: 9.0, ink: 7, edge: 7, line: 0.75, most: 0.36 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.98, 0.97), pitch: 14.0, ink: 8, line: 0.45, tinted: true, most: 0.22, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 2.2, wash: v3(1.0, 0.84, 0.42), edge: 7, line: 0.7, lined: false })
+    let _ = k.stuff(Look { pale: 0.36, rough: 0.0, wash: v3(0.40, 0.44, 0.54), pitch: 10.0, ink: 8, line: 0.80, most: 0.50 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.10, wash: v3(0.990, 0.885, 0.680), pitch: 14.0, ink: 7, edge: 7, line: 0.75, most: 0.24, lined: false })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.985, 0.985, 0.975), pitch: 9.0, ink: 8, line: 0.80, most: 0.30 })
+    let _ = k.stuff(Look { pale: 0.97, rough: 0.0, wash: v3(0.95, 0.90, 0.80), pitch: 11.0, line: 0.80, crease: 0.20, tinted: true, most: 0.40, lined: false })
+}
+
+fn Kit.hm_calm(mut k: Kit, people: bool) {
+    for i in 0..k.tris.len() {
+        let t = k.tris[i]
+        let to = t.look
+        if to == PAINTED { to = if t.dye == IVORY || t.dye == WHITE || t.dye == CREAM { HM_ENAMEL } else { HM_PAINT } } else if to == OAK { to = HM_OAK } else if to == BOARDS { to = HM_DEAL } else if to == WALL { to = HM_WALL } else if to == CASK { to = HM_CASK } else if to == VOID { to = HM_DARK } else if to == COPPER { to = HM_COPPER } else if to == GOLD { to = HM_BRASS } else if to == IRON { to = HM_IRON } else if to == FABRIC && !people { to = HM_CLOTH }
+        k.tris[i].look = to
+    }
+}
+
+fn Kit.hm_soft(mut k: Kit, look: u32, line: f32, most: f32, pitch: f32) -> u32 {
+    let i = (look - k.first).to_u64()
+    k.own[i] = Look { line, most, pitch, ..k.own[i] }
+    look
+}
+fn hm_flat(side: f32, floor_: f32) -> Xf { shift(side * HM_MID, floor_, 0.0) }
+fn hm_at(side: f32, floor_: f32, x: f32, z: f32) -> V3 { v3(side * HM_MID + x, floor_, z) }
+
+pub fn homes() -> Room {
+    let k = Kit.new(134)
+    k.east = stands("homes")
+    k.hm_stuffs()
+    k.hm_boiler_room()
+    k.hm_beach()
+    k.hm_birthday()
+    k.hm_cats()
+    k.hm_bath()
+    k.hm_supper()
+    k.hm_moving()
+    k.hm_lesson()
+    k.hm_student()
+    k.hm_twins()
+    k.hm_stairs()
+    k.cut_ground(-5.4, 5.4, -5.0, FLAGS, 0, [hm_boiler_wide(), hm_beach_mouth(0.06), hm_burrow(0.0)], 44)
+    k.hm_mice()
+    k.hm_low_front()
+    k.hm_front()
+    k.hm_roof()
+    k.hm_terrace()
+    k.hm_yard()
+    k.hm_calm(false)
+    let l = -HM_MID - HM_HALF
+    let r = HM_MID + HM_HALF
+    let fronts: Vec<Front> = [
+        Front { x0: -HM_MID - HM_GABLE_HALF, y0: HM_LOFT, x1: -HM_MID + HM_GABLE_HALF, y1: HM_LOFT_PEAK, eye: v3(-HM_MID, HM_LOFT + 1.80, 8.0), eave: HM_LOFT_EAVE + 0.45, top: 0.92, mood: v3(1.26, 1.02, 0.62) },
+        Front { x0: HM_MID - HM_GABLE_HALF, y0: HM_LOFT, x1: HM_MID + HM_GABLE_HALF, y1: HM_LOFT_PEAK, eye: v3(HM_MID, HM_LOFT + 1.80, 8.0), eave: HM_LOFT_EAVE + 0.45, top: 0.92, mood: v3(1.26, 1.10, 0.66) },
+        Front { x0: -HM_WELL, y0: HM_ONE, x1: HM_WELL, y1: HM_THREE_TOP, eye: v3(0.0, 4.60, 16.0), mood: v3(0.62, 0.62, 0.80) },
+        Front { x0: l, y0: HM_THREE, x1: -HM_PIER, y1: HM_THREE_TOP, eye: v3(-HM_MID, HM_THREE + 2.0, 8.0), mood: v3(0.66, 0.60, 0.62) },
+        Front { x0: HM_PIER, y0: HM_THREE, x1: r, y1: HM_THREE_TOP, eye: v3(HM_MID, HM_THREE + 2.0, 8.0), mood: v3(0.66, 0.98, 0.52) },
+        Front { x0: l, y0: HM_TWO, x1: -HM_PIER, y1: HM_TWO_TOP, eye: v3(-HM_MID, HM_TWO + 2.0, 8.0), mood: v3(0.92, 0.62, 0.56) },
+        Front { x0: HM_PIER, y0: HM_TWO, x1: r, y1: HM_TWO_TOP, eye: v3(HM_MID, HM_TWO + 2.0, 8.0), mood: v3(0.52, 1.02, 0.94) },
+        Front { x0: l, y0: HM_ONE, x1: -HM_PIER, y1: HM_ONE_TOP, eye: v3(-HM_MID, HM_ONE + 2.0, 8.0), mood: v3(0.44, 0.70, 0.94) },
+        Front { x0: HM_PIER, y0: HM_ONE, x1: r, y1: HM_ONE_TOP, eye: v3(HM_MID, HM_ONE + 2.0, 8.0), mood: v3(0.92, 0.68, 0.92) },
+        Front { x0: HM_BOIL_L, y0: HM_CELLAR, x1: HM_BOIL_R, y1: HM_CELLAR_TOP, eye: v3((HM_BOIL_L + HM_BOIL_R) * 0.5, HM_CELLAR + 1.9, 8.0), mood: v3(1.26, 0.92, 0.78) },
+        Front { x0: HM_TANK.x - HM_TANK_HALF.x, y0: HM_TANK.y - HM_TANK_HALF.y, x1: HM_TANK.x + HM_TANK_HALF.x, y1: HM_TANK.y + HM_TANK_HALF.y, eye: v3(HM_TANK.x, HM_SHORE + 1.85, 8.0), mood: v3(0.70, 0.56, 0.52) }]
+    let house = k.as_room(morning(), 5.4, 5.4, 16.0, 5.6, fronts)
+    hm_moves(mut house)
+    house
+}
+const HM_WISHER: u64 = 0
+const HM_GUESTS: u64 = 1
+const HM_SNAPPER: u64 = 7
+const HM_TINY: u64 = 8
+const HM_LADY: u64 = 9
+const HM_BATHERS: u64 = 10
+const HM_EATERS: u64 = 13
+const HM_MOVERS: u64 = 16
+const HM_PUPILS: u64 = 21
+const HM_SCHOLAR: u64 = 23
+const HM_NIGHT: u64 = 24
+const HM_SLIDER: u64 = 26
+const HM_LUGGER: u64 = 27
+const HM_KEEPER: u64 = 28
+const HM_BATHER: u64 = 29
+const HM_BEACH: u64 = 30
+const HM_COUPLE: u64 = 33
+const HM_BLOWER: u64 = 35
+const HM_GARDENER: u64 = 36
+const HM_BELOW: u64 = 37
+const HM_ABOVE: u64 = 38
+const HM_UNDER: u64 = 39
+const HM_SLIDE_PART: u32 = 100
+const HM_CRAB_PART: u32 = 101
+const HM_BASKET_PART: u32 = 102
+const HM_TRADE_PART: u32 = 103
+
+fn hm_cast() -> Vec<(Body, Wear)> {
+    let tiny = haired(girl(3, VERDIGRIS, WHITE), .Bob, BLOND)
+    [
+        hm_grown(haired(girl(5, CRIMSON, WHITE), .Twins, AUBURN), 1.06, 0.26),
+        hm_grown(haired(girl(3, WHITE, CRIMSON), .Long, CHESTNUT), 1.10, 0.28),
+        hm_grown(hm_bare(boy(4, GREEN, UMBER)), 1.02, 0.24),
+        hm_grown(hm_bare(boy(2, NAVY, UMBER)), 1.08, 0.26),
+        hm_grown(haired(girl(6, VIOLET, WHITE), .Curls, RAVEN), 1.00, 0.22),
+        hm_grown(haired(girl(8, TEAL, WHITE), .Bob, UMBER), 1.04, 0.26),
+        hm_grown(hm_bare(boy(5, SKYBLUE, NAVY)), 0.98, 0.20),
+        hm_bare(haired(workman(5, GREEN, UMBER, UMBER), .Bald, UMBER)),
+        hm_grown(tiny, 0.60, 0.0),
+        granny(2, DUSK, CREAM),
+        hm_grown(haired(hm_bare(boy(1, NAVY, NAVY)), .Tousled, UMBER), 1.04, 0.26),
+        hm_grown(haired(girl(3, AMBER, WHITE), .Bun, AUBURN), 1.00, 0.24),
+        hm_soaked(haired(hm_bare(workman(3, NAVY, NAVY, UMBER)), .Short, CHESTNUT)),
+        maid(5, COBALT, WHITE, WHITE),
+        grandpa(3, NAVY, UMBER),
+        hm_grown(haired(girl(1, BUTTER, WHITE), .Curls, BLOND), 0.66, 0.0),
+        haired(hm_bare(workman(5, CORAL, WHITE, UMBER)), .Short, CHESTNUT),
+        haired(hm_bare(workman(1, WHITE, WHITE, UMBER)), .Tousled, AUBURN),
+        haired(maid(3, TEAL, CORAL, CREAM), .Tail, UMBER),
+        haired(hm_bare(workman(2, DEEP_GREEN, NAVY, UMBER)), .Short, BLOND),
+        hm_grown(haired(girl(7, WHITE, CORAL), .Twins, CHESTNUT), 0.92, 0.10),
+        hm_grown(hm_bare(boy(3, MINT, NAVY)), 1.12, 0.32),
+        haired(lady(6, PLUM, SILVER), .Bun, SILVER),
+        haired(cloaked(hm_bare(youth(2, TEAL, NAVY, CREAM)), NAVY), .Tousled, AUBURN),
+        haired(sleeper(4, MINT, COBALT, true), .Short, BLOND),
+        haired(sleeper(4, CORAL, PLUM, true), .Twins, BLOND),
+        hm_grown(haired(hm_bare(boy(1, CRIMSON, NAVY)), .Tousled, CHESTNUT), 1.08, 0.28),
+        haired(hm_bare(youth(6, MUSTARD, NAVY, CREAM)), .Curls, UMBER),
+        hm_keeper(),
+        hm_swimmer(),
+        hm_bathing(hatted(haired(lady(3, COBALT, WHITE), .Bob, AUBURN), .Straw, HONEY, CORAL), COBALT),
+        hm_paddler(),
+        hm_grown(hm_bathing(haired(girl(4, LEMON, WHITE), .Twins, CHESTNUT), LEMON), 1.02, 0.24),
+        haired(hm_bare(youth(4, TEAL, NAVY, CREAM)), .Short, UMBER),
+        haired(lady(3, CORAL, WHITE), .Wavy, AUBURN),
+        hm_grown(haired(girl(1, MINT, WHITE), .Twins, RAVEN), 1.08, 0.26),
+        hm_bare(haired(lady(5, VIOLET, WHITE), .Bun, SILVER)),
+        hm_early(),
+        hm_grown(haired(hm_bare(boy(3, CRIMSON, NAVY)), .Short, BLOND), 1.10, 0.28),
+        hm_grown(haired(girl(4, SKYBLUE, WHITE), .Braids, UMBER), 1.04, 0.26),
+    ]
+}
+fn hm_bathing(p: (Body, Wear), suit: u32) -> (Body, Wear) { (p.0, Wear { garb: .Shirt, under: suit, legs: suit, hose: p.1.skin, shoes: p.1.skin, boots: false, vest: 0, belt: 0, buttons: 0, collar: 0, gloves: 0, arms: 4, ..p.1 }) }
+fn hm_keeper() -> (Body, Wear) { let p = workman(4, COBALT, COBALT, NAVY); (Body { girth: 1.25, ..p.0 }, Wear { under: CREAM, arms: 1, beard: .Lip, hair: SILVER, ..p.1 }) }
+fn hm_swimmer() -> (Body, Wear) { let p = hm_bathing(haired(gentleman(5, CORAL, 0, CORAL), .Bald, CHESTNUT), CORAL); (Body { girth: 0.86, tall: 1.58, ..p.0 }, Wear { beard: .Lip, hat: .No, glasses: false, ..p.1 }) }
+fn hm_early() -> (Body, Wear) { let p = hm_bare(haired(gentleman(1, WINE, 0, CREAM), .Swept, CHESTNUT)); (p.0, Wear { main: WINE, under: SKYBLUE, band: CREAM, gilt: false, long: 4.0, flare: 0.07, hose: 0, legs: SKYBLUE, shoes: BUTTER, boots: false, collar: 5, arms: 5, vest: 0, buttons: 0, belt: 0, ..p.1 }) }
+fn hm_paddler() -> (Body, Wear) { let p = hatted(grandpa(1, MOSS, CHESTNUT), .Cap, UMBER, UMBER); (p.0, Wear { hose: p.1.skin, shoes: p.1.skin, boots: false, collar: 4, band: CORAL, ..p.1 }) }
+fn hm_soaked(p: (Body, Wear)) -> (Body, Wear) { (p.0, Wear { arms: 1, vest: 0, ..p.1 }) }
+
+fn hm_moves(mut r: Room) {
+    let c = HM_FEAST
+    r.moves.push(Moving { name: "wish", frames: 18, hold: 3, at: hm_at(-1.0, HM_ONE, c.x, c.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "guests on the left", frames: 12, hold: 2, at: hm_at(-1.0, HM_ONE, c.x - 0.6, c.z - 0.5), ppm: 270.0 })
+    r.moves.push(Moving { name: "guests on the right", frames: 12, hold: 2, at: hm_at(-1.0, HM_ONE, c.x + 0.6, c.z - 0.5), ppm: 270.0 })
+    r.moves.push(Moving { name: "guest at the end", frames: 12, hold: 2, at: hm_at(-1.0, HM_ONE, c.x + 1.36, c.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "guest who cannot wait", frames: 14, hold: 2, at: hm_at(-1.0, HM_ONE, 0.60, -0.66), ppm: 270.0 })
+    r.moves.push(Moving { name: "birdie", frames: 12, hold: 3, at: hm_at(-1.0, HM_ONE, -1.40, -0.60), ppm: 270.0 })
+    r.moves.push(Moving { name: "the smallest", frames: 12, hold: 3, at: hm_at(-1.0, HM_ONE, c.x - 0.3, c.z + 0.1), ppm: 270.0 })
+    r.moves.push(Moving { name: "old lady", frames: 16, hold: 4, at: hm_at(1.0, HM_ONE, HM_CHAIR.x, HM_CHAIR.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "cats along the wall", frames: 16, hold: 3, at: hm_at(1.0, HM_ONE, 0.0, -3.0), ppm: 270.0 })
+    r.moves.push(Moving { name: "cats on the floor", frames: 16, hold: 2, at: hm_at(1.0, HM_ONE, 0.0, -0.5), ppm: 270.0 })
+    r.moves.push(Moving { name: "bath time", frames: 24, hold: 2, at: hm_at(-1.0, HM_TWO, HM_TUB.x + 0.5, HM_TUB.z + 0.3), ppm: 270.0 })
+    r.moves.push(Moving { name: "flying supper", frames: 28, hold: 2, at: hm_at(1.0, HM_TWO, HM_SUPPER.x + 0.5, HM_SUPPER.z + 0.3), ppm: 270.0 })
+    r.moves.push(Moving { name: "the paper war", frames: 22, hold: 2, at: hm_at(-1.0, HM_THREE, HM_STUCK.x, HM_STUCK.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "the sofa war", frames: 20, hold: 3, at: hm_at(-1.0, HM_THREE, HM_SOFA.x, HM_SOFA.z + 0.1), ppm: 270.0 })
+    r.moves.push(Moving { name: "scales", frames: 20, hold: 2, at: hm_at(1.0, HM_THREE, -0.9, -1.8), ppm: 270.0 })
+    r.moves.push(Moving { name: "deep sleep", frames: 18, hold: 3, at: hm_at(-1.0, HM_LOFT, HM_DESK.x, HM_DESK.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "a ghost story", frames: 20, hold: 3, at: hm_at(1.0, HM_LOFT, 0.0, -1.7), ppm: 270.0 })
+    r.moves.push(Moving { name: "up with a bicycle", frames: 12, hold: 3, at: v3(0.0, 2.0, -0.70), ppm: 270.0 })
+    r.moves.push(Moving { name: "feeding time", frames: 20, hold: 2, at: v3((HM_BOIL_L + HM_BOIL_R) * 0.5, HM_CELLAR, -1.40), ppm: 270.0 })
+    r.moves.push(Moving { name: "next for the beach", frames: 12, hold: 3, at: v3((HM_BOIL_L + HM_BOIL_R) * 0.5 + 1.5, HM_CELLAR, -1.0), ppm: 270.0 })
+    r.moves.push(Moving { name: "in the sun", frames: 14, hold: 3, at: hm_shore_at(HM_LIE.x, HM_LIE.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "feet in the pool", frames: 12, hold: 4, at: hm_shore_at(HM_POND.x, HM_POND.z - 0.5), ppm: 270.0 })
+    r.moves.push(Moving { name: "the castle", frames: 14, hold: 2, at: hm_shore_at(HM_FORT.x - 0.6, HM_FORT.z), ppm: 270.0 })
+    r.moves.push(Moving { name: "two on the roof", frames: 12, hold: 5, at: v3(0.0, HM_CREST.y, HM_SEAT_Z + 0.3), ppm: 270.0 })
+    r.moves.push(Moving { name: "washing and bubbles", frames: 16, hold: 3, at: v3(0.0, HM_SILL, 0.25), ppm: 270.0 })
+    r.moves.push(Moving { name: "water for everybody", frames: 12, hold: 3, at: v3(5.10, HM_TWO, 0.20), ppm: 270.0 })
+    r.moves.push(Moving { name: "the cat and the fish", frames: 16, hold: 3, at: hm_at(1.0, HM_ONE, HM_BOWL.x, HM_BOWL.z), ppm: 270.0 })
+}
+
+pub fn homes_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    k.hm_stuffs()
+    match i {
+        0 => k.hm_wish(t, stage)
+        1 => k.hm_guests_left(t, stage)
+        2 => k.hm_guests_right(t, stage)
+        3 => k.hm_guest_end(t, stage)
+        4 => k.hm_shaker(t, stage)
+        5 => k.hm_birdie(t, stage)
+        6 => k.hm_nibble(t, stage)
+        7 => k.hm_old_lady(t, stage)
+        8 => k.hm_wall_cats(t)
+        9 => k.hm_floor_cats(t)
+        10 => k.hm_splash_hour(t, stage)
+        11 => k.hm_flying_supper(t, stage)
+        12 => k.hm_paper_war(t, stage)
+        13 => k.hm_sofa_war(t, stage)
+        14 => k.hm_scales(t, stage)
+        15 => k.hm_deep_sleep(t, stage)
+        16 => k.hm_ghost_story(t, stage)
+        17 => k.hm_lug(t, stage)
+        18 => k.hm_feeding(t, stage)
+        19 => k.hm_waiting(t, stage)
+        20 => k.hm_sunbather(t, stage)
+        21 => k.hm_wader(t, stage)
+        22 => k.hm_builder(t, stage)
+        23 => k.hm_two_of_them(t, stage)
+        24 => k.hm_bubble_hour(t, stage)
+        25 => k.hm_watering(t, stage)
+        26 => k.hm_bowl_cat(t)
+        102 => k.hm_basket(t)
+        103 => k.hm_trade(t, stage)
+        101 => k.hm_crab(t)
+        100 => k.hm_slide(t, stage)
+        _ => {}
+    }
+    k.hm_calm(true)
+}
+
+pub fn homes_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(134)
+    for p in hm_cast() { let _ = s.dress(p) }
+    s.rest(Doing { act: .Duck, gait: 0.0, dye: WHITE, side: 0.0, high: 1.05 }, hm_at(-1.0, HM_TWO, -1.36, -0.66).add(v3(0.0, 0.125, 0.0)), 0.7, 12, 4)
+    hm_supper_folk(mut s)
+    let dancer = s.dress(girl(2, CORAL, WHITE))
+    s.stay(dancer, hm_at(1.0, HM_THREE, 0.58, -1.20), -0.4, doing(.Twirl), 14, 2)
+    hm_race(mut s)
+    hm_crab_walk(mut s)
+    hm_exchange(mut s)
+    s.rest(Doing { act: .Dog, gait: 0.0, far: 1.0, dye: APRICOT, side: -1.0 }, v3((HM_BOIL_L + HM_BOIL_R) * 0.5 - 1.46, HM_CELLAR + 0.078, -0.70), 0.42, 10, 4)
+    s.rest(Doing { act: .Cat, gait: 0.0, far: 1.0, dye: AMBER, side: -1.0 }, v3(3.24, 14.425, -2.62), 0.50, 8, 6)
+    s.rest(Doing { act: .Cat, gait: 0.0, far: 0.0, dye: RAVEN, side: -1.0 }, v3(1.36, 0.0, 0.52), 0.30, 8, 4)
+    s
+}

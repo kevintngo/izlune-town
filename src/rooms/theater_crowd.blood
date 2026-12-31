@@ -1,0 +1,166 @@
+namespace town
+
+fn th_seat(who: Who, t: f32, high: f32) -> Pose { seated(t, high * TALL / who.body.tall) }
+
+fn Kit.th_tears(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[TH_WEEPER.to_u64()]
+    let seat = TH_STALLS[2]
+    let place = shift(seat.0, TH_ROW_Y[seat.1], TH_SEAT_Z[seat.1]).then(turn_y(seat.2))
+    let p0 = th_seat(who, t, 0.285)
+    let o = p0.hips.y
+    let look_ = between_(t, 0.56, 0.90, 0.10)
+    let sob = sin(t * TAU * 6.0) * (1.0 - look_)
+    let y = mix(1.045, 0.835, look_) + o + 0.010 * sob
+    let z: f32 = mix(0.250, 0.235, look_)
+    let p = Pose { chest: v3(0.0, mix(0.16, 0.0, look_) + 0.03 * sob, 0.0), head: v3(0.0, mix(0.16, -0.12, look_) + 0.03 * sob, mix(0.05, -0.10, look_)), face: if look_ > 0.4 { .Wow } else { .Down }, ..p0 }.arms(
+        arm_so(0.105, y, z, v3(-0.55, 0.65, 0.3), v3(0.0, 0.2, -1.0), 1), arm_so(-0.105, y, z, v3(0.55, 0.65, 0.3), v3(0.0, 0.2, -1.0), 1))
+    let q = k.th_pose(who, p, place)
+    let big = who.body.tall / TALL
+    let b = k.put(place.then(scale(big, big, big)))
+    let l = grip_at(q, 0)
+    let r = grip_at(q, 1)
+    let m = l.lerp(r, 0.5)
+    k.cloth(20, 18, 0.0, 0, { u, v => if u < 0.07 || u > 0.93 || v > 0.92 { (FABRIC, SKYBLUE) } else { (FABRIC, WHITE) } }, { u, v =>
+        let w = (u - 0.5) * 2.0
+        let half = mix(0.150, 0.235, v)
+        v3(m.x + w * half, m.y + 0.030 - 0.025 * (1.0 - w * w) * (1.0 - v) - 0.46 * v + 0.012 * sob * v, m.z + 0.040 + 0.028 * sin(u * TAU * 2.5) * (0.4 + 0.6 * v) + 0.03 * v)
+    })
+    k.look = PAINTED
+    k.dye = SKYBLUE
+    for i in 0..3 {
+        let u = t * 3.0 + f(i) / 3.0
+        u = u - std.f32.floor(u)
+        let y1 = m.y - 0.45 - 0.42 * u * u
+        if y1 > 0.02 && look_ < 0.5 { k.ball(v3(m.x - 0.12 + 0.12 * f(i), y1, m.z + 0.075), v3(0.013, 0.021, 0.013), 7) }
+    }
+    if look_ > 0.5 {
+        let h = who.body.head_size()
+        for s in [1.0f32, -1.0] { let e = q.head.point(v3(0.165 * h * s, -0.215 * h - 0.05 * h * sin(t * TAU * 6.0), 0.400 * h)); k.ball(e, v3(0.012, 0.019, 0.010), 7) }
+    }
+    k.dye = 0
+    k.at = b
+}
+
+fn Kit.th_big_hat(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[TH_SMALL_MAN.to_u64()]
+    let s1 = TH_STALLS[8]
+    let back = shift(s1.0, TH_ROW_Y[s1.1], TH_SEAT_Z[s1.1]).then(turn_y(s1.2))
+    let a = between_(t, 0.02, 0.46, 0.12) - between_(t, 0.52, 0.96, 0.12)
+    let q0 = th_seat(who, t, 0.285)
+    let o = q0.hips.y
+    let p = Pose { hips: q0.hips.add(v3(0.05 * a, 0.0, 0.0)), hip_turn: v3(0.0, 0.05, -0.16 * a), chest: v3(0.0, 0.05, -0.34 * a), head: v3(-0.10 * a, -0.08, -0.16 * a), face: if abs(a) > 0.7 { .Wow } else { .Calm }, ..q0 }.arms(
+        arm_so(0.150, 0.640 + o, 0.170, v3(-0.3, 0.1, 0.9), v3(0.0, -1.0, 0.0), 0), arm_so(-0.150, 0.640 + o, 0.170, v3(0.3, 0.1, 0.9), v3(0.0, -1.0, 0.0), 0))
+    let _ = k.th_pose(who, p, back)
+    let her = stage.folk[TH_HATTED.to_u64()]
+    let s2 = TH_STALLS[4]
+    let place = shift(s2.0, TH_ROW_Y[s2.1], TH_SEAT_Z[s2.1]).then(turn_y(s2.2))
+    let q1 = th_seat(her, t, 0.285)
+    let h1 = Pose { head: v3(-0.12 + 0.10 * sin(t * TAU), -0.05, 0.10 * sin(t * TAU + 0.7)), face: .Glad, ..q1 }
+    let q = k.th_pose(her, h1, place)
+    let big = her.body.tall / TALL
+    let h = her.body.head_size()
+    let b = k.put(place.then(scale(big, big, big)))
+    let e = k.put(q.head.then(scale(h, h, h)))
+    let c = k.put(shift(0.0, 0.245, -0.03).then(turn_x(-0.12)).then(turn_z(0.10)))
+    k.look = FABRIC
+    k.dye = VIOLET
+    k.sheet(48, 5, { u, v => let g = u * TAU; let r = mix(0.40, 1.04, v); v3(r * sin(g), 0.02 + v * v * (0.075 * sin(g * 2.0 + 0.6) - 0.03), r * cos(g)) })
+    k.sheet(48, 5, { u, v => let g = -u * TAU; let r = mix(0.40, 1.04, v); v3(r * sin(g), 0.008 + v * v * (0.075 * sin(g * 2.0 + 0.6) - 0.03), r * cos(g)) })
+    k.turned(0.0, 0.0, 0.0, [v2(0.480, -0.03), v2(0.470, 0.12), v2(0.425, 0.235), v2(0.28, 0.290), v2(0.0, 0.300)], 28)
+    k.dye = CREAM
+    k.turned(0.0, 0.0, 0.0, [v2(0.500, 0.0), v2(0.492, 0.090)], 28)
+    k.tube([v3(1.04 * sin(f(i) / 40.0 * TAU), 0.02 + 0.075 * sin(f(i) / 20.0 * TAU + 0.6) - 0.03, 1.04 * cos(f(i) / 40.0 * TAU)) for i in 0..41], [0.022], 6)
+    for i in 0..5 { let g = 0.15 + 0.62 * f(i); k.posy(0.66 * sin(g), 0.10, 0.66 * cos(g), 0.150, [ROSE, WHITE, CORAL, WHITE, ROSE][i], YELLOW) }
+    let nod = 0.10 * sin(t * TAU + 0.9)
+    k.look = PLUME
+    for i in 0..2 {
+        let line = curve([v3(-0.30, 0.18, 0.22 - 0.16 * f(i)), v3(-0.42 - nod * 0.3, 0.62 + 0.10 * f(i), 0.02), v3(-0.12 - nod, 0.92 + 0.08 * f(i), -0.24), v3(0.30 - nod * 1.4, 0.80 + 0.10 * f(i), -0.42), v3(0.42 - nod * 1.6, 0.58 + 0.10 * f(i), -0.48)], 6)
+        let n = line.len()
+        k.dye = [WHITE, LILAC][i]
+        for q in 1..n { let d = line[q].sub(line[q - 1]).norm(); let r: f32 = 0.20 * sin(PI * min(0.12 + 0.88 * f(q) / f(n), 0.95)) + 0.05; for w in [1.0f32, -1.0] { let sd = v3(-d.y, d.x, 0.0).mul(w); k.leaf(line[q], d.mul(0.65).add(sd).norm(), v3(0.0, 0.0, 1.0), r * 1.35, r * 0.42) } }
+    }
+    k.dye = 0
+    k.at = c
+    k.at = e
+    k.at = b
+}
+
+fn Kit.th_bonbon(mut k: Kit, t: f32, stage: Stage) {
+    let y = TH_TIER[1]
+    let who = stage.folk[TH_SWEET.to_u64()]
+    let s1 = TH_BOXES[3]
+    let place = shift(s1.0, y, s1.1).then(turn_y(s1.3 + 0.35))
+    let twist = between_(t, 0.10, 0.60, 0.05)
+    let w = sin(t * TAU * 8.0) * twist
+    let q0 = th_seat(who, t, 0.285)
+    let o = q0.hips.y
+    let p = Pose { chest: v3(0.0, 0.10, 0.0), head: v3(0.0, 0.10, 0.06), face: if t > 0.62 { .Glad } else { .Down }, ..q0 }.arms(
+        arm_so(0.125 + 0.012 * w, 0.750 + o + 0.010 * w, 0.230, v3(-0.75, 0.35, 0.3), v3(0.0, 0.2, -1.0), 1), arm_so(-0.020 - 0.012 * w, 0.750 + o - 0.010 * w, 0.230, v3(0.75, 0.35, 0.3), v3(0.0, 0.2, -1.0), 1))
+    let q = k.th_pose(who, p, place)
+    let big = who.body.tall / TALL
+    let b = k.put(place.then(scale(big, big, big)))
+    let m = grip_at(q, 0).lerp(grip_at(q, 1), 0.5).add(v3(0.0, 0.030, 0.045))
+    k.look = PETAL
+    k.dye = TEAL
+    k.ball(m, v3(0.040, 0.034, 0.034), 10)
+    for s in [1.0f32, -1.0] { for i in 0..3 { k.leaf(m.add(v3(0.034 * s, 0.0, 0.0)), v3(s, (f(i) - 1.0) * 0.7 + 0.3 * w, 0.2).norm(), v3(0.0, 0.0, 1.0), 0.070, 0.045) } }
+    if twist > 0.5 {
+        let from: u64 = if (t * 24.0).to_u64() % 2 == 0 { 0 } else { 1 }
+        for i in 0..5 { let g = (0.55 + 0.115 * f(i) + 0.05 * f(from)) * TAU; let d = v3(cos(g), sin(g), 0.5); k.touch([m.go(d, 0.095), m.go(d, 0.135 + 0.02 * f((i + from) % 2))], 2.4, 7, 0, 1.0) }
+    }
+    k.dye = 0
+    k.at = b
+    let her = stage.folk[TH_CROSS.to_u64()]
+    let s2 = TH_BOXES[4]
+    let there = shift(s2.0, y, s2.1).then(turn_y(s2.3 + 0.10))
+    let glare = between_(t, 0.20, 0.80, 0.08)
+    let q1 = th_seat(her, t, 0.285)
+    let r1 = Pose { chest: v3(0.16 * glare, -0.02, 0.0), head: v3(0.75 * glare, 0.02, 0.0), face: .Calm, ..q1 }.arms(
+        arm_so(0.045, 0.690 + q1.hips.y, 0.165, v3(-0.8, -0.1, 0.3), v3(0.0, 0.3, -1.0), 0), arm_so(-0.045, 0.670 + q1.hips.y, 0.175, v3(0.8, -0.1, 0.3), v3(0.0, 0.3, -1.0), 0))
+    let r = k.th_pose(her, r1, there)
+    if glare > 0.5 {
+        let big2 = her.body.tall / TALL
+        let c = k.put(there.then(scale(big2, big2, big2)))
+        let h = her.body.head_size()
+        for s in [1.0f32, -1.0] { k.touch([r.head.point(v3(0.075 * h * s, -0.020 * h, 0.470 * h)), r.head.point(v3(0.255 * h * s, 0.065 * h, 0.425 * h))], 4.2, 7, 0, 1.0) }
+        k.at = c
+    }
+}
+
+fn Kit.th_opera_glass(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[TH_CAPTAIN.to_u64()]
+    let s1 = TH_BOXES[0]
+    let place = shift(s1.0, TH_TIER[0], s1.1).then(turn_y(s1.3))
+    let p0 = th_seat(who, t, 0.285)
+    let o = p0.hips.y
+    let up = between_(t, 0.02, 0.74, 0.07)
+    let w = sin(t * TAU * 2.0)
+    let p1 = Pose { chest: v3(0.0, 0.10 * up, 0.0), head: v3(0.12 * w * up, -0.03, -0.04), face: if up > 0.5 { .Glad } else { .Wow }, ..p0 }
+    let h = who.body.head_size()
+    let q1 = stand_up(who.body, settle(who, p1))
+    let c = v3(0.105, 0.880 + o, 0.275).lerp(q1.head.point(v3(0.0, EYE_Y * h, 0.505 * h)), up)
+    let p = p1.arms(arm_so(0.105, 0.645 + o, 0.190, v3(-0.5, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0), arm_so(c.x - 0.150, c.y - 0.205, c.z - 0.025, v3(0.1, 0.95, 0.2), v3(0.7, 0.0, 0.5), 1))
+    let q = k.th_pose(who, p, place)
+    let big = who.body.tall / TALL
+    let b = k.put(place.then(scale(big, big, big)))
+    let own = if up > 0.5 { Xf { o: c, ..q.head } } else { shift(c.x, c.y, c.z).then(turn_x(0.45)) }
+    let e = k.put(own)
+    for s in [1.0f32, -1.0] {
+        let x = EYE_X * h * s
+        k.look = PAINTED
+        k.dye = WHITE
+        k.tube([v3(x, 0.0, 0.0), v3(x, 0.0, 0.034), v3(x, 0.0, 0.044), v3(x, 0.0, 0.098)], [0.034, 0.036, 0.046, 0.054], 14)
+        k.dye = SKYBLUE
+        k.ball(v3(x, 0.0, 0.100), v3(0.050, 0.050, 0.010), 12)
+        k.look = GOLD
+        k.dye = 0
+        k.tube([v3(x + 0.054 * cos(f(i) / 14.0 * TAU), 0.054 * sin(f(i) / 14.0 * TAU), 0.102) for i in 0..15], [0.0095], 6)
+        k.tube([v3(x + 0.036 * cos(f(i) / 12.0 * TAU), 0.036 * sin(f(i) / 12.0 * TAU), 0.004) for i in 0..13], [0.0080], 6)
+    }
+    k.tube([v3(-0.045, 0.0, 0.040), v3(0.045, 0.0, 0.040)], [0.0130], 7)
+    k.at = e
+    let g = grip_at(q, 1)
+    let a = own.point(v3(-EYE_X * h - 0.046, -0.010, 0.050))
+    k.tube(curve([a, a.lerp(g, 0.4).add(v3(-0.018, 0.0, 0.0)), g, g.go(g.sub(a).norm(), 0.060)], 4), [0.0125], 7)
+    k.at = b
+}

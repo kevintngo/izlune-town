@@ -1,0 +1,339 @@
+namespace town
+
+const ST_HE: u64 = 0
+const ST_SHE: u64 = 1
+const ST_LATE: u64 = 2
+const ST_TIPTOE: u64 = 3
+const ST_OLD: u32 = 4
+const ST_HUNGRY: u32 = 5
+const ST_MOTHER: u32 = 6
+const ST_DAUGHTER: u32 = 7
+const ST_FAREWELL: u64 = 8
+const ST_DRIVER: u64 = 9
+const ST_WAITER_: u64 = 10
+const ST_CAPTAIN: u64 = 11
+const ST_AUNT: u64 = 12
+const ST_HOPPER: u64 = 13
+const ST_GLASS_LADY: u32 = 14
+const ST_WAVER: u32 = 15
+const ST_PIPE: u32 = 16
+const ST_PURSE: u64 = 17
+const ST_SHINED: u32 = 18
+const ST_SHINER: u64 = 19
+const ST_SNORER: u32 = 20
+const ST_NAP: u32 = 21
+const ST_MINDER: u64 = 22
+const ST_BARISTA: u64 = 23
+const ST_WAITER: u64 = 24
+const ST_THINKER: u32 = 25
+const ST_WINNER: u32 = 26
+const ST_FINDER: u64 = 27
+const ST_FINDING: u64 = 28
+const ST_CHIEF: u64 = 29
+const ST_PLAYER: u64 = 30
+const ST_LEAVER: u64 = 31
+fn st_tall(p: (Body, Wear), tall: f32) -> (Body, Wear) { (Body { tall, ..p.0 }, p.1) }
+
+fn Stage.st_dress_all(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(haired(st_tall(gentleman(0, COBALT, CREAM, NUT), 1.50), .Tousled, CHESTNUT))
+    let _ = s.dress(haired(st_tall(lady(3, CORAL, CREAM), 1.42), .Long, BLOND))
+    let _ = s.dress(haired(st_tall(boy(1, WHITE, COBALT), 1.10), .Tousled, RUST))
+    let _ = s.dress(hatted(st_tall(girl(4, MUSTARD, CREAM), 1.06), .Ribbon, CRIMSON, CRIMSON))
+    let _ = s.dress(skinned(haired(hatted(st_tall(gentleman(1, PLUM, BUTTER, GRAPHITE), 1.26), .Top, PLUM, BUTTER), .Swept, SILVER), FAIR))
+    let _ = s.dress(haired(st_tall(boy(3, CORAL, TEAL), 0.98), .Curls, RAVEN))
+    let _ = s.dress(haired(st_tall(lady(2, LAVENDER, WHITE), 1.24), .Bun, AUBURN))
+    let _ = s.dress(st_tall(girl(1, MUSTARD, WHITE), 0.96))
+    let _ = s.dress(hatted(st_tall(girl(3, WHITE, CRIMSON), 1.04), .Straw, SAND, CRIMSON))
+    let _ = s.dress(collared((Body { tall: 1.22, girth: 1.25 }, Wear { garb: .Shirt, under: WHITE, vest: UMBER, legs: GRAPHITE, hat: .No, hair: SILVER, beard: .Lip, style: .Tousled, arms: 1, skin: HONEY }), 1, CRIMSON))
+    let _ = s.dress(hatted(grandpa(2, DEEP_GREEN, NUT), .Straw, SAND, CORAL))
+    let _ = s.dress(collared(haired(st_tall(gentleman(1, NUT, BUTTER, GRAPHITE), 1.50), .Curls, UMBER), 4, CORAL))
+    let _ = s.dress(hatted(st_tall(granny(1, PLUM, CREAM), 1.32), .Bonnet, PLUM, CREAM))
+    let _ = s.dress(hatted(st_tall(boy(2, YELLOW, TEAL), 1.08), .No, 0, UMBER))
+    let _ = s.dress(hatted(st_tall(lady(4, ROSE, WHITE), 1.42), .Flower, ROSE, WHITE))
+    let _ = s.dress(st_tall(girl(2, SKYBLUE, WHITE), 1.04))
+    let _ = s.dress(hatted(st_tall(gentleman(2, OLIVE, CREAM, NUT), 1.48), .Straw, SAND, OLIVE))
+    let _ = s.dress(haired(gentleman(7, COBALT, BUTTER, GRAPHITE), .Swept, CHESTNUT))
+    let _ = s.dress(hatted(st_tall(gentleman(3, LAVENDER, WHITE, LAVENDER), 1.46), .Straw, CREAM, PLUM))
+    let _ = s.dress(hatted(st_tall(boy(4, WHITE, CRIMSON), 1.16), .Cap, TEAL, TEAL))
+    let _ = s.dress(hatted((Body { tall: 1.48, girth: 1.35 }, Wear { garb: .Coat, main: RUST, vest: MUSTARD, under: WHITE, legs: UMBER, hose: WHITE, long: 2.8, flare: 0.09, buttons: GOLD, skin: PEACH, hair: SILVER, style: .Short, beard: .Full, collar: 1, band: CREAM }), .Top, UMBER, MUSTARD))
+    let _ = s.dress(skinned(haired(st_tall(girl(6, SKYBLUE, WHITE), 1.04), .Tousled, RAVEN), FAIR))
+    let _ = s.dress(hatted(workman(5, WINE, GRAPHITE, NUT), .No, 0, WINE))
+    let _ = s.dress(hatted(maid(4, COBALT, COBALT, WHITE), .Ribbon, WHITE, WHITE))
+    let _ = s.dress(aproned((Body { tall: 1.52, girth: 0.94 }, Wear { garb: .Shirt, under: WHITE, vest: WINE, legs: GRAPHITE, hair: RAVEN, style: .Swept, beard: .Lip, collar: 1, band: CORAL, arms: 1, skin: FAIR }), WHITE))
+    let _ = s.dress(st_tall(grandpa(3, COBALT, NUT), 1.40))
+    let _ = s.dress(st_tall(girl(8, CRIMSON, WHITE), 1.02))
+    let _ = s.dress(aproned((Body { tall: 1.52, girth: 1.0 }, Wear { garb: .Shirt, under: WHITE, vest: TEAL, legs: UMBER, hair: SILVER, style: .Tousled, glasses: true, collar: 1, band: CRIMSON, arms: 1, skin: PEACH }), CREAM))
+    let _ = s.dress(hatted(st_tall(boy(5, WHITE, COBALT), 1.06), .No, 0, UMBER))
+    let _ = s.dress((Body { woman: true, tall: 1.44, girth: 1.05 }, Wear { garb: .Shirt, under: WHITE, vest: TEAL, legs: UMBER, boots: true, shoes: UMBER, hair: AUBURN, style: .Bun, collar: 1, band: MUSTARD, arms: 1, belt: UMBER, skin: HONEY }))
+    let _ = s.dress((Body { tall: 1.46, girth: 1.15 }, Wear { garb: .Shirt, under: CREAM, vest: MUSTARD, legs: COBALT, hose: 0, hair: CHESTNUT, style: .Curls, beard: .Full, arms: 1, skin: FAIR }))
+    let _ = s.dress(haired(collared(youth(2, MUSTARD, NUT, COBALT), 4, COBALT), .Short, UMBER))
+}
+
+fn Kit.st_pose(mut k: Kit, stage: Stage, who: u64, p: Pose, place: Xf) -> (Bones, Xf) {
+    k.folk = true
+    let big = stage.folk[who].body.tall / TALL
+    let q = k.person(stage.folk[who], p, place)
+    k.folk = false
+    (q, place.then(scale(big, big, big)))
+}
+
+fn Kit.st_burst(mut k: Kit, hand: V3, t: f32, fly: f32) {
+    let w = sin(t * TAU)
+    let w2 = sin(t * TAU * 2.0 + 0.8)
+    let b = k.put(shift(hand.x, hand.y, hand.z).then(turn_z(-0.25 * fly + 0.06 * w)))
+    k.look = ST_PAINT
+    k.dye = CHERRY
+    k.box(-0.20, -0.29, -0.050, 0.18, -0.045, -0.020)
+    for q in [(-0.20f32, -0.29f32, 0.18f32, -0.265f32), (-0.20, -0.07, 0.18, -0.045), (-0.20, -0.29, -0.175, -0.045), (0.155, -0.29, 0.18, -0.045)] { k.box(q.0, q.1, -0.050, q.2, q.3, 0.045) }
+    k.dye = SAND
+    k.box(-0.175, -0.265, -0.021, 0.155, -0.070, -0.012)
+    k.tube(curve([v3(-0.055, -0.05, 0.0), v3(-0.045, -0.005, 0.0), v3(0.045, -0.005, 0.0), v3(0.055, -0.05, 0.0)], 4), [0.0135], 6)
+    let lid = k.put(shift(-0.01, -0.29, 0.02).then(turn_x(PI * 0.62 + 0.20 * w)))
+    k.dye = CHERRY
+    k.box(-0.19, 0.0, -0.022, 0.17, 0.245, 0.022)
+    k.look = ST_BRASS
+    k.dye = 0
+    for x in [-0.12f32, 0.10] { k.box(x - 0.02, 0.205, 0.022, x + 0.02, 0.255, 0.030) }
+    k.at = lid
+    k.look = FABRIC
+    k.dye = DUCK
+    k.pillow(-0.06, -0.20, -0.01, 0.20, 0.10, 0.045, FABRIC, DUCK)
+    k.pillow(0.07, -0.13, -0.01, 0.15, 0.09, 0.040, FABRIC, MUSTARD)
+    k.at = b
+    let base = hand.add(v3(-0.10, -0.12, 0.03))
+    let shirt: [V2] = [v2(0.02, 0.05), v2(-0.10, 0.09), v2(-0.14, 0.16), v2(-0.36, 0.17), v2(-0.42, 0.27), v2(-0.50, 0.24), v2(-0.46, 0.13), v2(-0.45, -0.02), v2(-0.18, -0.03), v2(-0.12, 0.02), v2(0.0, -0.02)]
+    k.look = FABRIC
+    k.dye = CORAL
+    k.st_flag(shirt, base, fly, w, 1.0)
+    k.dye = CREAM
+    for i in 0..3 { let u = -0.20 - 0.09 * f(i); k.touch([st_blown(base, v2(u, 0.155), fly, w).add(v3(0.0, 0.0, 0.012)), st_blown(base, v2(u, -0.015), fly, w).add(v3(0.0, 0.0, 0.012))], 3.0, 1, 1, 0.9) }
+    let sock: [V2] = [v2(0.0, 0.03), v2(-0.13, 0.04), v2(-0.20, 0.09), v2(-0.25, 0.06), v2(-0.20, -0.01), v2(-0.13, -0.025), v2(0.0, -0.025)]
+    k.look = FABRIC
+    k.dye = TEAL
+    k.st_flag(sock, base.add(v3(-0.06, -0.10, 0.02)), fly * 0.8, w2, 1.0)
+    if fly > 0.51 {
+        k.dye = MUSTARD
+        k.st_flag(sock, base.add(v3(-0.52, 0.42 + 0.03 * w2, 0.0)), 1.2, -w2, 1.1)
+        k.dye = WHITE
+        k.st_flag([v2(0.0, 0.0), v2(-0.10, 0.03), v2(-0.13, -0.11), v2(-0.03, -0.14)], base.add(v3(-0.74, 0.12 - 0.03 * w, 0.0)), 1.0, w, 1.0)
+    }
+}
+
+fn st_blown(from: V3, p: V2, fly: f32, w: f32) -> V3 {
+    let far = -p.x
+    let a = (1.0 - fly) * 1.35 - 0.10 * fly
+    let wave = 0.030 * sin(far * 9.0 - w * 2.6) * min(far * 4.0, 1.0)
+    let x = -far * cos(a) + p.y * sin(a) * 0.6
+    let y = -far * sin(a) + p.y * cos(a) + wave
+    from.add(v3(x, y, 0.02 * sin(far * 7.0 + w)))
+}
+
+fn Kit.st_flag(mut k: Kit, line: [V2], from: V3, fly: f32, w: f32, s: f32) {
+    let front = [st_blown(from, p.mul(s), fly, w).add(v3(0.0, 0.0, 0.006)) for p in line]
+    k.flat(front)
+}
+
+fn Kit.st_embrace(mut k: Kit, stage: Stage, t: f32) {
+    let w = sin(t * TAU)
+    let b = heave(t)
+    let at = shift(1.80, ST_PLAT, -2.36).then(turn_y(0.05 * w))
+    let he = Pose {
+        hips: v3(0.006 * w, -0.006, 0.030), hip_turn: v3(0.0, 0.06, 0.0), chest: v3(-0.16, 0.10, 0.05 + 0.02 * w), head: v3(-0.22, 0.12 + 0.03 * b, 0.22), face: .Glad,
+        foot_l: v3(0.075, ANKLE, 0.070), foot_r: v3(-0.075, ANKLE, -0.060), beat: t * TAU,
+        ..stand(t, 1.0).arms(arm_so(0.040, 0.770, 0.300, v3(-0.7, 0.15, 0.4), v3(-0.3, 0.0, -0.9), 2), arm_so(-0.115, 0.660, 0.290, v3(0.35, 0.05, 0.9), v3(0.8, 0.0, -0.4), 2)) }
+    let _ = k.st_pose(stage, ST_HE, he, at.then(shift(-0.185, 0.0, -0.075)).then(turn_y(1.16)))
+    let she = Pose {
+        hips: v3(-0.006 * w, 0.034, 0.020), hip_turn: v3(0.0, 0.05, 0.0), chest: v3(0.10, 0.10, -0.04), head: v3(0.16, -0.04 - 0.03 * b, -0.20), face: .Laugh,
+        foot_l: v3(0.050, ANKLE + 0.044, 0.050), foot_r: v3(-0.050, ANKLE + 0.170 + 0.02 * b, -0.150), tip: v2(-0.55, -1.25), beat: t * TAU, wind: v3(0.03 * w, 0.0, -0.02),
+        ..stand(t, 1.0).arms(arm_so(0.120, 0.930, 0.275, v3(-0.3, 0.2, 0.9), v3(-0.8, 0.0, -0.3), 2), arm_so(-0.060, 0.955, 0.285, v3(0.6, 0.1, 0.7), v3(0.3, -0.2, -0.9), 2)) }
+    let _ = k.st_pose(stage, ST_SHE, she, at.then(shift(0.180, 0.0, 0.075)).then(turn_y(-1.10)))
+}
+
+fn Kit.st_look_out(mut k: Kit, stage: Stage, t: f32) {
+    let g = cos(t * TAU)
+    let b = heave(t * 2.0)
+    let p = Pose {
+        hips: v3(0.010 * g, 0.034 + 0.010 * b, 0.0), chest: v3(0.12 * g, -0.03, 0.02 * g), head: v3(0.42 * g, -0.12, 0.05 * g), face: .Glad,
+        foot_l: v3(0.050, ANKLE + 0.036 + 0.008 * b, 0.0), foot_r: v3(-0.050, ANKLE + 0.036 + 0.008 * b, 0.0), tip: v2(-0.55, -0.55), out_: v2(0.12, 0.12), beat: t * TAU,
+        ..stand(t, 1.0).arms(hang(0.10, 0.35, 0.50), arm_so(-0.225 + 0.05 * g, 1.150, 0.130, v3(0.70, 0.55, 0.40), v3(0.1, -0.9, -0.3), 2)) }
+    let _ = k.st_pose(stage, ST_TIPTOE, p, shift(3.42, ST_PLAT, -1.84).then(turn_y(-0.10)))
+}
+
+fn Kit.st_flowers(mut k: Kit, stage: Stage, t: f32) {
+    let w = sin(t * TAU)
+    let up = between_(t, 0.35, 0.75, 0.12)
+    let p = Pose {
+        hips: v3(0.004 * w, 0.012 * up, 0.0), chest: v3(0.05 * w, -0.03 * up, 0.0), head: v3(0.30 * w, -0.06 * up, 0.05), face: if up > 0.5 { .Laugh } else { .Glad }, beat: t * TAU,
+        ..stand(t, -1.0).arms(arm_so(0.075, 0.560, 0.215, v3(-0.7, 0.3, 0.4), v3(0.0, 0.2, -0.9), 1), arm_so(-0.055, 0.640, 0.225, v3(0.7, 0.3, 0.4), v3(0.0, 0.2, -0.9), 1)) }
+    let q = k.st_pose(stage, ST_WAITER_, p, shift(4.16, ST_PLAT, -2.40).then(turn_y(-0.22)))
+    let b = k.put(q.1.then(shift(0.012 * w, 0.610, 0.265)).then(turn_x(0.12)))
+    k.posy_of(2.05, 12, CRIMSON, BUTTER)
+    k.look = ST_PAINT
+    k.dye = WHITE
+    k.tube([v3(0.0, -0.100, 0.0), v3(0.0, 0.000, 0.0), v3(0.0, 0.165, 0.0)], [0.026, 0.045, 0.135], 14)
+    k.look = FABRIC
+    k.dye = CORAL
+    k.tube([v3(0.0, -0.045, 0.0), v3(0.0, -0.015, 0.0)], [0.046, 0.050], 12)
+    k.at = b
+}
+
+fn Kit.st_riding(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let w = sin(t * TAU)
+    match i {
+        30 => {
+            let u = dash(t)
+            let p = Pose { left: hang(-0.95 * cos((t - 0.02) * TAU) - 0.05, 0.26, 1.35), right: arm_so(-0.190, 0.640 + 0.02 * w, -0.215, v3(-0.1, -0.7, -0.6), v3(0.8, 0.0, 0.0), 1), ..u }
+            let q = k.st_pose(stage, ST_LATE, p, turn_y(1.42))
+            k.st_burst(q.1.point(q.0.hand[1].point(v3(0.0, 0.05, 0.02))), t, 1.0)
+        }
+        31 => {
+            let turn = mix(1.42, 0.0, step(0.0, 0.75, t))
+            let u = dash(t * 0.75 + 0.1)
+            let p = Pose { right: arm_so(-0.250, 0.600, mix(-0.120, 0.060, t), v3(-0.1, -0.8, -0.2), v3(0.8, 0.0, 0.0), 1), ..u }
+            let q = k.st_pose(stage, ST_LATE, p, turn_y(turn))
+            k.st_burst(q.1.point(q.0.hand[1].point(v3(0.0, 0.05, 0.02))), t, 1.0 - 0.45 * t)
+        }
+        32 => {
+            let q0 = stand(t, 1.0)
+            let g = heave(t * 2.0)
+            let p = Pose { face: .Laugh, hips: v3(0.0, -0.010 * g, 0.0), chest: v3(0.0, 0.07 - 0.05 * g, 0.0), head: v3(0.05 * w, -0.05 - 0.04 * g, 0.06), beat: t * TAU, ..q0.arms(arm_so(0.030, 0.780 + 0.012 * g, 0.150, v3(-0.9, 0.3, 0.1), v3(0.0, 0.0, -1.0), 2), arm_so(-0.225, 0.560, 0.080, v3(-0.1, -0.9, 0.1), v3(0.8, 0.0, 0.0), 1)) }
+            let q = k.st_pose(stage, ST_LATE, p, shift(0.05, 0.0, 0.0))
+            k.st_burst(q.1.point(q.0.hand[1].point(v3(0.0, 0.05, 0.02))), t, 0.5)
+        }
+        33 => {
+            k.somebody(stage, ST_OLD, sitting(.Doze, 0.28, 0.0, 0), t, shift(-0.83, 0.385, 0.02).then(turn_y(1.02)))
+            k.somebody(stage, ST_HUNGRY, Doing { act: .Eat, high: 0.28, far: 0.31, hold: .Bread }, t, shift(-0.17, 0.385, 0.06).then(turn_y(-0.95)))
+            k.folk = false
+        }
+        34 => {
+            k.somebody(stage, ST_MOTHER, sitting(.Read, 0.28, 0.0, CRIMSON), t, shift(-0.41, 0.385, 0.02).then(turn_y(0.98)))
+            k.somebody(stage, ST_DAUGHTER, Doing { act: .Cheer, high: 0.28 }, t, shift(0.27, 0.385, 0.06).then(turn_y(-0.98)))
+            k.folk = false
+        }
+        35 => {
+            k.st_goodbye(stage, t, false)
+            k.st_rail()
+        }
+        36 => {
+            k.st_goodbye(stage, t, true)
+            k.st_rail()
+        }
+        37 => k.st_driver(stage, t, 0.0)
+        38 => k.st_driver(stage, t, [0.45f32, 1.0, 0.94, 0.40][(t * 4.0 + 0.5).to_u64() % 4])
+        40 => k.st_embrace(stage, t)
+        41 => k.st_look_out(stage, t)
+        42 => k.st_flowers(stage, t)
+        _ => {}
+    }
+}
+
+fn Kit.st_goodbye(mut k: Kit, stage: Stage, t: f32, fly: bool) {
+    let g = sin(t * TAU)
+    let g2 = cos(t * TAU)
+    let p = Pose {
+        hips: v3(-0.012, -0.004, 0.0), hip_turn: v3(0.0, 0.0, 0.04), chest: v3(0.02, 0.02, 0.13 + 0.02 * g), head: v3(-0.40, -0.05 + 0.02 * g, 0.08), face: .Laugh, beat: t * TAU, wind: if fly { v3(-0.07 + 0.015 * g, 0.0, 0.0) } else { v3(0.0, 0.0, 0.0) },
+        ..stand(t, 1.0).arms(arm_so(0.190, 0.672, 0.320, v3(0.1, -0.3, 0.9), v3(0.0, -1.0, 0.1), 1), reach(v3(-0.500 + 0.010 * g, 0.900 + 0.085 * g, 0.080), v3(0.5, -0.9, -0.1), v3(-0.85 + 0.20 * g, 0.50 + 0.40 * g, 0.10), v3(0.0, 0.0, 1.0), 1)) }
+    let q = k.st_pose(stage, ST_FAREWELL, p, shift(-0.99, 0.385, 0.15).then(turn_y(0.02)))
+    let h = q.1.point(q.0.hand[1].point(v3(0.0, 0.050, 0.015)))
+    k.look = FABRIC
+    k.cloth(14, 8, 1.0, 0, { u, v => (FABRIC, if abs(v - 0.5) > 0.36 || u > 0.92 { CREAM } else { CRIMSON }) }, { u, v =>
+        let wide = (0.012 + 0.150 * (1.0 - abs(2.0 * u - 0.92))) * (v - 0.5) * 1.5
+        let wave = sin(u * 7.0 - t * TAU * 2.0)
+        if fly { h.add(v3(-0.360 * u, -0.030 * u - 0.060 * u * u + 0.050 * wave * u + wide, 0.02 + 0.035 * u * cos(u * 6.0 - t * TAU * 2.0))) } else { h.add(v3(-0.055 * u * g2 + wide, -0.310 * u + 0.012 * wave * u, 0.02 + 0.020 * wave * u)) }
+    })
+    k.dye = 0
+}
+
+fn Kit.st_driver(mut k: Kit, stage: Stage, t: f32, pull: f32) {
+    let g = sin(t * TAU)
+    let idle = 1.0 - min(pull * 3.0, 1.0)
+    let p = Pose {
+        hips: v3(0.006 * g * idle, -0.006 - 0.018 * pull, 0.0), chest: v3(0.03 * g * idle, 0.03 + 0.05 * pull, 0.0), head: v3((-0.06 + 0.30 * g) * idle + 0.12 * pull, -0.05 - 0.06 * pull, 0.03 * g * idle - 0.05 * pull), face: if pull > 0.3 { .Laugh } else { .Glad }, beat: t * TAU,
+        ..stand(t, -1.0).arms(reach(v3(0.226, 1.120 - 0.120 * pull, 0.232), v3(0.9, -0.6, 0.1), v3(0.05, 1.0, 0.05), v3(-0.3, 0.0, 0.9), 1), arm_so(-0.300, 0.728, 0.268, v3(-0.35, -0.10, 0.9), v3(0.0, -1.0, 0.1), 0)) }
+    let q = k.st_pose(stage, ST_DRIVER, p, shift(-0.76, 0.26, 0.10).then(turn_y(0.30)))
+    let h = q.1.point(q.0.hand[0].point(v3(0.0, 0.050, 0.010)))
+    k.look = ST_PAINT
+    k.dye = NUT
+    k.rod(h, v3(h.x + 0.01, 1.545, h.z), 0.0135, 5)
+    k.dye = CRIMSON
+    k.ball(v3(h.x, h.y - 0.045, h.z), v3(0.026, 0.026, 0.026), 10)
+    k.dye = 0
+    if pull > 0.3 {
+        k.look = ST_STEAM
+        for i in 0..8 {
+            let u = f(i) / 7.0
+            let a = f(i) * 2.4 + t * TAU
+            let r = (0.026 + 0.066 * u) * (0.6 + 0.4 * pull) * (1.0 + 0.16 * sin(a))
+            let p = v3(ST_WHISTLE_X + 0.03 - 0.36 * u * u * pull + 0.020 * u * cos(a), ST_WHISTLE_Y + 0.08 + 0.62 * u * pull, 0.05)
+            k.ball(p, v3(r * 1.2, r * 0.92, r), 12)
+            if i > 2 {
+                k.ball(p.add(v3(r * 0.80, -r * 0.25, r * 0.12)), v3(r * 0.70, r * 0.62, r * 0.6), 10)
+                k.ball(p.add(v3(-r * 0.85, r * 0.10, r * 0.10)), v3(r * 0.66, r * 0.60, r * 0.6), 10)
+            }
+        }
+        k.dye = 0
+    }
+    k.st_cab_side()
+}
+
+fn Stage.st_riders(mut s: Stage) {
+    s.st_ride([Shot { who: 33, part: 1, t: f(c) / 16.0 } for c in 0..16], 3, ST_COACH_A, V3 {}, 0.03)
+    s.st_ride([Shot { who: 34, part: 1, t: f(c) / 16.0 } for c in 0..16], 3, ST_COACH_B, V3 {}, 0.03)
+    let shots: Vec<Shot> = []
+    for c in 0..8 { shots.push(Shot { who: 35, part: 1, t: f(c) / 8.0 }) }
+    for c in 0..8 { shots.push(Shot { who: 36, part: 1, t: f(c) / 8.0 }) }
+    let track: Vec<Beat> = []
+    for i in 0..ST_BEATS {
+        let b = st_moment(i)
+        let quick = st_run(b + 0.5) - st_run(b - 0.5) > 0.045
+        track.push(Beat { cel: (i / 2 % 8 + if quick { 8 } else { 0 }).to_u32(), at: v3(min(max(st_run(b) - ST_COACH_B, -ST_HID), ST_HID + 0.55), ST_RAIL, ST_WAY) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: AFOOT, near: 0.035, airy: true })
+    let shots: Vec<Shot> = []
+    for c in 0..8 { shots.push(Shot { who: 37, part: 1, t: f(c) / 8.0 }) }
+    for c in 0..4 { shots.push(Shot { who: 38, part: 1, t: f(c) / 4.0 }) }
+    let track: Vec<Beat> = []
+    for i in 0..ST_BEATS {
+        let b = st_moment(i)
+        let cel = i / 4 % 8
+        for from in [34.0f32, 221.0] {
+            let u = b - from
+            if u >= 0.0 && u < 2.0 { cel = 8 }
+            if u >= 2.0 && u < 14.0 { cel = 9 + (u / 2.0).to_u64() % 2 }
+            if u >= 14.0 && u < 16.0 { cel = 11 }
+        }
+        track.push(Beat { cel: cel.to_u32(), at: v3(st_place(i, 0.0), ST_RAIL, ST_WAY) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: AFOOT, near: 0.015, airy: true })
+    s.st_ride([Shot { who: 0, doing: Doing { act: .Cat, gait: 0.0, high: 0.9, dye: WHITE }, t: f(c) / 6.0, turn: 1.0 } for c in 0..6], 8, ST_TENDER, v3(-0.04, 1.045, 0.05), 0.02)
+    let shots: Vec<Shot> = []
+    for c in 0..8 { shots.push(Shot { who: 30, part: 1, t: f(c) / 8.0 }) }
+    for c in 0..4 { shots.push(Shot { who: 31, part: 1, t: (f(c) + 0.5) / 4.0 }) }
+    for c in 0..10 { shots.push(Shot { who: 32, part: 1, t: f(c) / 10.0 }) }
+    let track: Vec<Beat> = []
+    let floor_ = ST_RAIL + 0.385
+    let door = ST_STOP - ST_COACH_A + 0.845
+    let from: f32 = -5.90
+    let pace: f32 = 0.100
+    let set: f32 = 156.0
+    let corner = door - 0.26
+    let there = set + (corner - from) / pace
+    for i in 0..ST_BEATS {
+        let b = st_moment(i)
+        if b < set { track.push(Beat { cel: 0, at: v3(from, ST_PLAT, -2.10) }); continue }
+        if b < there { let x = from + pace * (b - set); track.push(Beat { cel: ((b - set).to_u64() % 8).to_u32(), at: v3(x, ST_PLAT, mix(-2.10, -1.84, step(corner - 2.4, corner, x))) }); continue }
+        let u = (b - there) / 9.0
+        if u < 1.0 { track.push(Beat { cel: 8 + min(u * 4.0, 3.0).to_u32(), at: v3(mix(corner, door, step(0.0, 0.7, u)), mix(ST_PLAT, floor_, step(0.45, 0.95, u)), mix(-1.84, ST_WAY - 0.03, u)) }); continue }
+        track.push(Beat { cel: 12 + (i / 2 % 10).to_u32(), at: v3(min(st_place(i, ST_COACH_A) + 0.845, 7.1), floor_, ST_WAY - 0.03) })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: AFOOT, near: 0.45, airy: true })
+}
+
+fn Stage.st_platform(mut s: Stage) needs { std.tasks.Tasks } {
+    s.part(40, v3(1.80, ST_PLAT, -2.36), 12, 4, FINER)
+    s.part(41, v3(3.42, ST_PLAT, -1.84), 16, 3, FINER)
+    s.part(42, v3(4.16, ST_PLAT, -2.40), 16, 3, FINER)
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 0.85, dye: SAND }, v3(0.94, ST_PLAT + 0.36, -1.96), 0.90, 12, 3)
+    let seller = s.dress(haired(collared(maid(1, TEAL, CORAL, CREAM), 5, CREAM), .Bob, RAVEN))
+    s.stay(seller, v3(-1.86, ST_PLAT, -2.95), -0.20, doing(.Chat), 16, 3)
+}

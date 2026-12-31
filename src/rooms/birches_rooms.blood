@@ -1,0 +1,109 @@
+namespace town
+
+fn bi_low_fronts() -> Vec<Front> {
+    let d = bi_dens()
+    let mood: Vec<V3> = [
+        v3(0.70, 0.60, 0.80), v3(0.55, 0.80, 0.80), v3(0.40, 0.55, 0.95), v3(0.74, 0.72, 0.84), v3(0.62, 0.80, 0.50), v3(0.44, 0.60, 0.95),
+        v3(0.80, 0.72, 0.50), v3(0.50, 0.85, 0.90), v3(0.72, 0.72, 0.42), v3(0.90, 0.58, 0.58), v3(0.62, 0.50, 0.90)]
+    let out: Vec<Front> = []
+    for i in [0u64, 1, 2, 3, 4, 5, 7, 8, 9, 10, 6] {
+        let q = d[i]
+        let far = q.deep * 2.62
+        out.push(Front { x0: q.at.x - q.half - 0.06, y0: q.at.y - 0.055, x1: q.at.x + q.half + 0.06, y1: q.at.y + q.tall + q.peak + 0.06, eye: v3(q.at.x, q.at.y + min(0.60 + 0.16 * (q.tall - 0.8), 0.80), far), mood: mood[i] })
+    }
+    out
+}
+
+fn Kit.bi_town(mut k: Kit) {
+    let look = k.look
+    k.dye = 0
+    let clay = k.stuff(Look { pale: 1.0, rough: 0.06, wash: bi_ink(240.0, 214.0, 178.0), pitch: 10.5, ink: 7, edge: 7, line: 0.7, most: 0.09 })
+    k.bi_earth(-5.93, 5.93, bi_dug())
+    k.bi_ways(clay)
+    let d = bi_dens()
+    k.bi_ballroom(d[BI_BALL])
+    k.bi_kitchen(d[BI_KITCHEN], 1)
+    k.bi_nursery(d[BI_NURSERY])
+    k.bi_watch_room(d[BI_WATCH])
+    k.bi_school(d[BI_SCHOOL])
+    k.bi_store(d[BI_STORE], 5)
+    k.bi_bakery(d[BI_BAKERY])
+    k.bi_reading_room(d[BI_READING])
+    k.bi_bedroom(d[BI_BEDROOM])
+    k.bi_bath(d[BI_BATH])
+    k.bi_workshop(d[BI_WORKSHOP])
+    k.bi_in_passages()
+    k.bi_balcony(d[BI_BALL])
+    k.bi_roots()
+    k.bi_between()
+    let seed: u32 = 300
+    for i in 0..d.len() {
+        k.bi_rim(d[i], seed)
+        seed += 20
+    }
+    for p in bi_passes() { let x = (p.floor[0].x + p.floor[p.floor.len() - 1].x) * 0.5; k.lamp(v3(x, p.at(x) + 0.36, -0.12), 0.30, 0.04, 0.9, v3(1.0, 0.90, 0.72)) }
+    k.lamp(v3(-0.40, -2.60, 2.6), 26.0, 0.9, 12.0, v3(1.0, 0.90, 0.74))
+    k.look = look
+    k.dye = 0
+}
+
+fn bi_mouse_home(i: u64) -> V3 {
+    if i == 26 { return bi_drifter_at() }
+    let d = bi_dens()
+    let q = match i {
+        13 => (BI_KITCHEN, v3(0.385, 0.0, -0.560))
+        14 => (BI_NURSERY, v3(-0.090, 0.10, -0.620))
+        15 => (BI_NURSERY, v3(0.510, 0.0, -0.480))
+        16 => (BI_WATCH, v3(-0.050, 0.0, -0.085))
+        17 => (BI_SCHOOL, v3(-0.690, 0.0, -0.500))
+        18 => (BI_SCHOOL, v3(0.235, 0.0, -0.600))
+        19 => (BI_STORE, v3(-0.600, 0.0, -0.400))
+        20 => (BI_BAKERY, v3(-0.200, 0.10, -0.420))
+        21 => (BI_BALL, v3(0.0, 0.0, -0.300))
+        22 => (BI_BALL, v3(-0.800, 0.0, -0.420))
+        23 => (BI_BALL, v3(0.800, 0.0, -0.420))
+        24 => (BI_BALL, v3(-0.200, 0.28, -0.880))
+        25 => (BI_READING, v3(0.060, 0.0, -0.490))
+        27 => (BI_BEDROOM, v3(0.545, 0.0, -0.300))
+        28 => (BI_BATH, v3(-0.020, 0.0, -0.520))
+        29 => (BI_WORKSHOP, v3(-0.110, 0.0, -0.480))
+        _ => (BI_WORKSHOP, v3(0.900, 0.0, -0.395))
+    }
+    let a = d[q.0].at
+    v3(a.x + q.1.x, a.y + q.1.y, q.1.z)
+}
+
+fn bi_mice_move(mut s: Stage) {
+    let list: Vec<(u32, u64, u64)> = [(13, 12, 3), (14, 16, 3), (15, 14, 3), (16, 12, 4), (17, 12, 4), (18, 10, 2), (19, 16, 3), (20, 12, 2), (21, 18, 2), (22, 18, 2), (23, 16, 2), (24, 12, 2), (25, 18, 4), (26, 14, 4), (27, 12, 3), (28, 10, 2), (29, 18, 2), (30, 14, 2)]
+    for q in list { s.part(q.0, bi_home(q.0.to_u64()), q.1, q.2, FINER) }
+}
+
+fn Kit.bi_mouse_part(mut k: Kit, i: u64, t: f32) {
+    if i == 26 { let p = bi_drifter_at(); let c = k.put(shift(p.x, p.y, p.z)); k.bi_drifter(t); k.at = c; return }
+    let d = bi_dens()
+    let room = match i { 13 => BI_KITCHEN, 14 | 15 => BI_NURSERY, 16 => BI_WATCH, 17 | 18 => BI_SCHOOL, 19 => BI_STORE, 20 => BI_BAKERY, 21 | 22 | 23 | 24 => BI_BALL, 25 => BI_READING, 27 => BI_BEDROOM, 28 => BI_BATH, _ => BI_WORKSHOP }
+    let a = d[room].at
+    let b = k.put(shift(a.x, a.y, 0.0))
+    match i {
+        13 => k.bi_cook(t)
+        14 => {
+            let c = k.put(shift(-0.17, 0.0, -0.54))
+            k.bi_sleepy_head(3, max(step(0.10, 0.26, t) * step(0.86, 0.72, t), 0.02))
+            k.at = c
+        }
+        15 => { let c = k.put(shift(0.550, 0.0, -0.500).then(turn_y(-0.55))); k.bi_mother(t); k.at = c }
+        16 => k.bi_lookout(t)
+        17 => k.bi_teacher(t)
+        18 => k.bi_eager(t)
+        19 => k.bi_winch(t)
+        20 => k.bi_sawyers(t)
+        21 | 22 | 23 => { let c = k.put(shift([0.0f32, -0.80, 0.80][i - 21], 0.0, [-0.30f32, -0.42, -0.42][i - 21])); k.bi_dancers(i - 21, t); k.at = c }
+        24 => k.bi_players(t)
+        25 => { let c = k.put(shift(0.060, 0.0, -0.490).then(turn_y(-0.16))); k.bi_reader(t); k.at = c }
+        27 => { let c = k.put(shift(0.545, 0.0, -0.300).then(turn_y(-0.50))); k.bi_night_walker(t); k.at = c }
+        28 => { let c = k.put(shift(-0.020, 0.0, -0.520)); k.bi_bather(t); k.at = c }
+        29 => { let c = k.put(shift(-0.110, 0.0, -0.480).then(turn_y(0.12))); k.bi_flyer(t); k.at = c }
+        _ => k.bi_smith(t)
+    }
+    k.at = b
+}

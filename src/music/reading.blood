@@ -1,0 +1,85 @@
+namespace town.music
+
+pub struct Part { text: str, bar: u64, push: Vec<(f32, f32)>, sings: bool = false }
+pub struct Word { keys: Vec<u64>, at: f32, long: f32, rolled: bool, fresh: bool, lift: f32 }
+
+fn key_of(t: str) -> u64 {
+    let b: [u8] = t
+    let base: u64 = 12 + match b[0] {
+        'C' => 0
+        'D' => 2
+        'E' => 4
+        'F' => 5
+        'G' => 7
+        'A' => 9
+        _ => 11
+    }
+    let i: u64 = 1
+    if b[i] == '#' {
+        base += 1
+        i += 1
+    } else if b[i] == 'b' {
+        base -= 1
+        i += 1
+    }
+    base + (b[i] - '0').to_u64() * 12
+}
+
+fn eighths(t: str) -> f32 {
+    let b: [u8] = t
+    let whole: f32 = 0.0
+    let part: f32 = 0.0
+    for c in b {
+        if c == '.' {
+            part = 0.1
+        } else if c >= '0' && c <= '9' {
+            let q = town.f((c - '0').to_u64())
+            if part > 0.0 {
+                whole += q * part
+                part *= 0.1
+            } else { whole = whole * 10.0 + q }
+        }
+    }
+    whole
+}
+
+fn read_part(p: Part) -> Vec<Word> {
+    let out: Vec<Word> = []
+    let at: f32 = 0.0
+    for t in p.text.split(" ") {
+        if t == "|" || t == "" { continue }
+        let half = t.split(":")
+        let tail = half[1].clone()
+        let w = Word { keys: [], at: town.f(p.bar) + at / 6.0, long: 0.0, rolled: tail.contains("~"), fresh: tail.contains("*"), lift: (if tail.contains("^") { 9.0 } else { 0.0 }) - (if tail.contains("_") { 9.0 } else { 0.0 }) }
+        w.long = eighths(tail)
+        if half[0] != "r" { for k in half[0].split("+") { w.keys.push(key_of(k)) } }
+        at += w.long
+        if w.keys.len() > 0 { out.push(w) }
+    }
+    out
+}
+
+pub fn along_curve(c: [(f32, f32)], x: f32) -> f32 {
+    if x <= c[0].0 { return c[0].1 }
+    for i in 1..c.len() { if x <= c[i].0 { return town.mix(c[i - 1].1, c[i].1, (x - c[i - 1].0) / town.max(c[i].0 - c[i - 1].0, 0.001)) } }
+    c[c.len() - 1].1
+}
+
+fn rippled(voicing: str, order: [u64], each: str) -> str {
+    let v = voicing.split(" ")
+    let out: str = ""
+    for i in 0..order.len() { out.push("${v[order[i]]}:${each}${if i == 0 { "^" } else { "" }} ") }
+    out
+}
+
+fn flowing(voicings: [str], order: [u64]) -> str {
+    let out: str = ""
+    for v in voicings { out.push("${rippled(v, order, "1")}| ") }
+    out
+}
+
+fn swept(chords: [str]) -> str {
+    let out: str = ""
+    for v in chords { out.push("${rippled(v, [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1], "0.5")}| ") }
+    out
+}

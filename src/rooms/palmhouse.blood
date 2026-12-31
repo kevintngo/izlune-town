@@ -1,0 +1,81 @@
+namespace town
+
+const PH_FLOOR: f32 = 0.20
+const PH_OUT: f32 = 5.46
+const PH_IN: f32 = 2.95
+const PH_EAVE: f32 = 2.45
+const PH_NECK: f32 = 5.00
+const PH_UP: f32 = 6.00
+const PH_SPRING: f32 = 7.20
+const PH_RISE: f32 = 3.30
+fn ph_ring(a: f32, r: f32, y: f32) -> V3 { v3(-r * cos(PI * a), y, -r * sin(PI * a)) }
+
+pub fn palmhouse() -> Room {
+    let k = Kit.new(140)
+    k.east = stands("palmhouse")
+    k.ph_iron()
+    k.ph_floor()
+    k.ph_pool()
+    k.ph_stair()
+    let greens = k.ph_greens()
+    k.ph_veil(greens)
+    k.ph_palms()
+    k.ph_fig()
+    k.ph_beds(greens)
+    k.ph_hanging()
+    k.ph_blush()
+    k.ph_morning()
+    k.ph_lilies(greens)
+    k.ph_high_up()
+    k.ph_easel()
+    k.ph_swing_ring()
+    k.ph_tea_corner()
+    k.ph_nursery(greens)
+    let barrow = k.put(shift(3.98, PH_FLOOR, -0.60).then(turn_y(-PI * 0.5 + 0.22)))
+    k.ph_barrow()
+    k.at = barrow
+    k.ph_frame(greens)
+    k.ph_bath()
+    k.cut_ground(-5.8, 5.8, -5.0, FLAGS, 0, [ph_bath_hole()], 50)
+    let fronts: Vec<Front> = [
+        Front { x0: -12.0, y0: PH_FLOOR - 0.01, x1: 12.0, y1: 14.0, eye: v3(0.0, 3.30, 9.0), mood: v3(0.72, 0.62, 0.86), half: 4.6 },
+        ph_bath_front()]
+    k.as_room(morning(), 5.8, 5.8, 13.0, 5.6, fronts)
+}
+
+pub fn palmhouse_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i < 10 { k.ph_bathers(i, t, stage) }
+    if i == 10 { k.ph_raft(stage, 5, t) }
+    if i == 11 { k.ph_father(stage.folk[6], t) }
+    if i == 12 { k.ph_fountain(t) }
+    if i == 13 { k.ph_gardener(stage.folk[7], t) }
+    if i == 14 { k.ph_thread(t) }
+    if i == 15 { k.ph_sloth(t) }
+    if i == 16 { k.ph_lady_up(stage.folk[8], t) }
+    if i == 17 { k.ph_toucan(t) }
+    if i == 18 { k.ph_feeder(stage.folk[9], t) }
+    if i == 19 { k.ph_hunter(stage.folk[10], t) }
+    if i >= 40 && i < 43 { k.ph_bubble_at(i - 40, t) }
+    if i == 20 { k.ph_thief(t) }
+    if i == 21 { k.ph_botanist(stage.folk[14], t) }
+    if i == 22 { k.ph_chameleon(t, step(0.30, 0.50, t) * step(0.98, 0.80, t)) }
+    if i == 23 { k.ph_juggler(stage.folk[15], t) }
+    if i == 24 { k.ph_painter(stage.folk[16], t) }
+    if i == 30 || i == 31 { k.ph_airing(i - 30, t) }
+    if i == 44 { k.ph_leaper((t * 9.0 + 0.5).to_u64()) }
+    if i >= 50 && i < 66 { k.ph_goldfish(i - 50, t) }
+    if i >= 80 && i < 83 { k.ph_roost((i - 80).to_u32(), t) }
+    if i == 90 { k.ph_drop((t * 6.0 + 0.5).to_u64()) }
+    if i >= 100 && i < 196 { k.ph_on_wing(i - 100) }
+    if i >= 200 { k.ph_on_air(i - 200) }
+}
+
+pub fn palmhouse_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(140)
+    s.ph_bath_folk()
+    s.ph_pool_folk()
+    s.ph_high_folk()
+    s.ph_wing_folk()
+    s.ph_wild()
+    s
+}

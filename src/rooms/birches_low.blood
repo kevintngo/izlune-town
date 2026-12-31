@@ -1,0 +1,367 @@
+namespace town
+
+@derive(Copy)
+struct BiDen {
+    at: V2, half: f32, tall: f32, deep: f32 = 0.86,
+    belly: f32 = 0.28,
+    foot: f32 = 0.94,
+    round: f32 = 2.6, peak: f32 = 0.0,
+    left: f32 = 0.0, right: f32 = 0.0,
+    loft: f32 = 0.0,
+    hatch: V2 = V2 { x: 0.0, y: 0.0 }, well: V2 = V2 { x: 0.0, y: 0.0 }
+}
+const BI_KITCHEN: u64 = 0
+const BI_NURSERY: u64 = 1
+const BI_WATCH: u64 = 2
+const BI_SCHOOL: u64 = 3
+const BI_STORE: u64 = 4
+const BI_BAKERY: u64 = 5
+const BI_BALL: u64 = 6
+const BI_READING: u64 = 7
+const BI_BEDROOM: u64 = 8
+const BI_BATH: u64 = 9
+const BI_WORKSHOP: u64 = 10
+const BI_PASS: f32 = 0.47
+const BI_NICHE: f32 = -0.34
+const BI_EARTH: (f32, f32) = (-4.70, -1.38)
+
+fn bi_dens() -> Vec<BiDen> {
+    [
+        BiDen { at: v2(-4.74, -2.50), half: 0.98, tall: 0.86, belly: 0.28, foot: 0.94, round: 2.8, right: BI_PASS, well: v2(-5.13, -4.89) },
+        BiDen { at: v2(-2.46, -2.34), half: 0.75, tall: 0.70, belly: 0.30, foot: 0.84, round: 2.1, left: BI_PASS, right: BI_PASS },
+        BiDen { at: v2(-0.62, -2.40), half: 0.41, tall: 0.76, belly: 0.37, foot: 0.66, round: 2.0, left: BI_PASS, right: BI_PASS },
+        BiDen { at: v2(1.36, -2.46), half: 1.02, tall: 0.82, belly: 0.34, foot: 1.0, round: 3.6, left: BI_PASS, right: BI_PASS },
+        BiDen { at: v2(4.30, -2.50), half: 1.27, tall: 0.86, belly: 0.34, foot: 0.86, round: 2.2, left: BI_PASS, well: v2(4.16, 4.40) },
+        BiDen { at: v2(-4.16, -3.56), half: 1.00, tall: 0.80, belly: 0.24, foot: 0.97, round: 2.5, hatch: v2(-5.13, -4.89), well: v2(-3.92, -3.68) },
+        BiDen { at: v2(0.0, -4.50), half: 1.80, tall: 1.74, belly: 0.56, foot: 0.90, round: 2.15, peak: 0.05, deep: 1.24, left: BI_PASS, right: BI_PASS, loft: 0.80, hatch: v2(-1.38, -1.10) },
+        BiDen { at: v2(3.62, -3.54), half: 0.97, tall: 0.78, belly: 0.28, foot: 0.93, round: 2.2, peak: 0.05, left: BI_PASS, hatch: v2(4.16, 4.40), well: v2(2.98, 3.22) },
+        BiDen { at: v2(-4.64, -4.58), half: 1.00, tall: 0.80, belly: 0.20, foot: 0.98, round: 2.1, right: BI_PASS, hatch: v2(-3.92, -3.68) },
+        BiDen { at: v2(-2.70, -4.56), half: 0.62, tall: 0.78, belly: 0.32, foot: 0.84, round: 1.9, peak: 0.10, left: BI_PASS, right: BI_PASS },
+        BiDen { at: v2(4.10, -4.58), half: 1.13, tall: 0.80, belly: 0.30, foot: 1.0, round: 4.2, left: BI_PASS, hatch: v2(2.98, 3.22) },
+    ]
+}
+
+fn BiDen.line(d: BiDen) -> Vec<V2> {
+    let out: Vec<V2> = []
+    let n: u64 = 9
+    let m: u64 = 64
+    for i in 0..n { let q = 1.0 - f(i) / f(n); out.push(v2(d.at.x + d.half * (1.0 - (1.0 - d.foot) * power(q, 2.1)), d.at.y + d.belly * (1.0 - q))) }
+    for i in 0..m + 1 {
+        let a = f(i) / f(m) * PI
+        let c = cos(a)
+        let s = max(sin(a), 0.0)
+        let e = 2.0 / d.round
+        let x = d.half * power(abs(c), e) * (if c < 0.0 { -1.0 } else { 1.0 })
+        let q = x / (d.half * 0.30)
+        out.push(v2(d.at.x + x, d.at.y + d.belly + (d.tall - d.belly) * power(s, e) + d.peak * std.f32.exp(-abs(q) * 1.6)))
+    }
+    for i in 1..n + 1 { let q = f(i) / f(n); out.push(v2(d.at.x - d.half * (1.0 - (1.0 - d.foot) * power(q, 2.1)), d.at.y + d.belly * (1.0 - q))) }
+    out
+}
+
+fn BiDen.wall_at(d: BiDen, y: f32, right: bool) -> f32 {
+    let line = d.line()
+    let x = if right { d.at.x + d.half * d.foot } else { d.at.x - d.half * d.foot }
+    for i in 0..line.len() - 1 {
+        let a = line[i]
+        let b = line[i + 1]
+        if (a.x + b.x > 2.0 * d.at.x) != right { continue }
+        if (a.y - y) * (b.y - y) <= 0.0 && abs(a.y - b.y) > 0.00001 { x = mix(a.x, b.x, (y - a.y) / (b.y - a.y)) }
+    }
+    x
+}
+
+fn BiDen.roof_at(d: BiDen, x: f32) -> f32 {
+    let line = d.line()
+    let y = d.at.y
+    for i in 0..line.len() - 1 {
+        let a = line[i]
+        let b = line[i + 1]
+        if a.y < d.at.y + d.belly * 0.9 { continue }
+        if (a.x - x) * (b.x - x) <= 0.0 && abs(a.x - b.x) > 0.00001 { y = max(y, mix(a.y, b.y, (x - a.x) / (b.x - a.x))) }
+    }
+    y
+}
+
+fn BiDen.opens(d: BiDen, p: V2) -> bool {
+    let x = p.x - d.at.x
+    let y = p.y - d.at.y
+    (x > d.half * 0.4 && (y < d.right || (d.loft > 0.0 && y > d.loft && y < d.loft + BI_PASS))) || (x < -d.half * 0.4 && y < d.left) || (p.x > d.hatch.x && p.x < d.hatch.y && y > d.belly)
+}
+struct BiRun { line: Vec<V2>, open: bool, from: f32 }
+
+fn BiDen.runs(d: BiDen) -> Vec<BiRun> {
+    let line = d.line()
+    let out: Vec<BiRun> = []
+    let now: Vec<V2> = [line[0]]
+    let state = d.opens(line[0].add(v2(0.0, 0.002)))
+    let from: f32 = 0.0
+    let run: f32 = 0.0
+    for i in 0..line.len() - 1 {
+        let a = line[i]
+        let b = line[i + 1]
+        let l = b.sub(a).len()
+        let n = umax((l / 0.010).to_u64(), 1)
+        for j in 0..n {
+            let s = d.opens(a.lerp(b, (f(j) + 0.5) / f(n)))
+            if s == state { continue }
+            let p = a.lerp(b, f(j) / f(n))
+            if j > 0 { now.push(p) }
+            if now.len() > 1 { out.push(BiRun { line: now.clone(), open: state, from }) }
+            now = [p]
+            state = s
+            from = run + l * f(j) / f(n)
+        }
+        now.push(b)
+        run += l
+    }
+    out.push(BiRun { line: now.clone(), open: state, from })
+    out
+}
+
+fn Kit.bi_bent(mut k: Kit, line: [V2], z0: f32, z1: f32, from: f32, look: u32, dye: u32) {
+    let n = line.len()
+    if n < 2 { return }
+    let run: Vec<f32> = [from]
+    for i in 1..n { run.push(run[i - 1] + line[i].sub(line[i - 1]).len()) }
+    let deep = umax((abs(z1 - z0) / 0.3).to_u64(), 1)
+    k.skin(n - 1, deep, { _, _ => (look, dye) }, { u, v => v2(mix(z0, z1, v), run[(u * f(n - 1) + 0.5).to_u64()]) }, { u, v => let p = line[(u * f(n - 1) + 0.5).to_u64()]; v3(p.x, p.y, mix(z0, z1, v)) })
+}
+
+@derive(Copy)
+struct BiLining { back: u32, back_dye: u32 = 0, side: u32, side_dye: u32 = 0, floor: u32, floor_dye: u32 = 0 }
+
+fn Kit.bi_shell(mut k: Kit, d: BiDen, w: BiLining) {
+    let line = d.line()
+    k.look = w.back
+    k.dye = w.back_dye
+    k.prism(line, -d.deep - 0.03, -d.deep)
+    for r in d.runs() { k.bi_bent(r.line, if r.open { BI_NICHE } else { 0.0 }, -d.deep, r.from, w.side, w.side_dye) }
+    let l = d.at.x - d.half * d.foot
+    let r = d.at.x + d.half * d.foot
+    let y = d.at.y
+    k.look = w.floor
+    k.dye = w.floor_dye
+    if d.well.y > d.well.x {
+        k.flat([v3(l, y, 0.0), v3(d.well.x, y, 0.0), v3(d.well.x, y, BI_NICHE), v3(l, y, BI_NICHE)])
+        k.flat([v3(d.well.y, y, 0.0), v3(r, y, 0.0), v3(r, y, BI_NICHE), v3(d.well.y, y, BI_NICHE)])
+        k.flat([v3(l, y, BI_NICHE), v3(r, y, BI_NICHE), v3(r, y, -d.deep), v3(l, y, -d.deep)])
+    } else { k.flat([v3(l, y, 0.0), v3(r, y, 0.0), v3(r, y, -d.deep), v3(l, y, -d.deep)]) }
+    k.dye = 0
+}
+
+fn Kit.bi_band(mut k: Kit, line: [V2], wide: f32, marks: bool, seed: u32) {
+    if line.len() < 2 { return }
+    let path: Vec<V3> = [v3(line[0].x, line[0].y, 0.0)]
+    for i in 1..line.len() { let p = v3(line[i].x, line[i].y, 0.0); if p.sub(path[path.len() - 1]).len() > 0.004 { path.push(p) } }
+    if path.len() < 2 { return }
+    k.sweep(path, [v2(0.007, -0.03), v2(0.007, 0.012), v2(-wide * 0.18, 0.028), v2(-wide * 0.72, 0.028), v2(-wide, 0.010), v2(-wide, -0.01)], v3(0.0, 0.0, 1.0), false)
+    if marks {
+        k.look = BI_ROOT
+        k.sweep(path, [v2(-wide + 0.002, 0.012), v2(-wide - 0.014, 0.008), v2(-wide - 0.016, -0.01)], v3(0.0, 0.0, 1.0), false)
+        k.look = BI_RIM
+    }
+    if !marks { return }
+    let d = dice(seed)
+    let next = d.span(0.03, 0.10)
+    let run: f32 = 0.0
+    for i in 0..path.len() - 1 {
+        let e = path[i + 1].sub(path[i])
+        let l = e.len()
+        let t = e.mul(1.0 / l)
+        let out_ = v3(t.y, -t.x, 0.0)
+        while next < run + l {
+            let p = path[i].go(t, next - run)
+            let kind = d.roll()
+            let a = d.span(-0.004, wide * 0.42)
+            let b = if kind < 0.28 { wide } else { min(a + wide * d.span(0.30, 0.65), wide) }
+            let bend = d.sway(0.004)
+            k.touch([p.go(out_, a).add(v3(0.0, 0.0, 0.0300)), p.go(out_, (a + b) * 0.5).go(t, bend).add(v3(0.0, 0.0, 0.0315)), p.go(out_, b).add(v3(0.0, 0.0, 0.0300))], if kind > 0.86 { 3.6 } else { d.span(1.2, 2.2) }, 25, 1, 0.92)
+            next += d.span(0.045, 0.150) * (if kind > 0.86 { 0.5 } else { 1.0 })
+        }
+        run += l
+    }
+}
+
+fn Kit.bi_rim(mut k: Kit, d: BiDen, seed: u32) {
+    k.look = BI_RIM
+    k.dye = 0
+    let i: u32 = 0
+    for r in d.runs() { i += 1; if !r.open { k.bi_band(r.line, 0.052, true, seed + i) } }
+    let l = v2(d.at.x - d.half * d.foot - 0.02, d.at.y)
+    let r = v2(d.at.x + d.half * d.foot + 0.02, d.at.y)
+    if d.well.y > d.well.x { k.bi_band([l, v2(d.well.x, d.at.y)], 0.050, true, seed + 11); k.bi_band([v2(d.well.y, d.at.y), r], 0.050, true, seed + 12) } else { k.bi_band([l, v2(d.at.x, d.at.y), r], 0.050, true, seed + 11) }
+}
+struct BiPass { floor: Vec<V2>, a: BiDen, b: BiDen, tall: f32 }
+
+fn BiPass.at(p: BiPass, x: f32) -> f32 {
+    let y = p.floor[0].y
+    for i in 0..p.floor.len() - 1 { let a = p.floor[i]; let b = p.floor[i + 1]; if x >= a.x && b.x > a.x { y = mix(a.y, b.y, sat((x - a.x) / (b.x - a.x))) } }
+    y
+}
+
+fn BiPass.roof(p: BiPass, x: f32) -> f32 {
+    let l = p.floor[0]
+    let r = p.floor[p.floor.len() - 1]
+    let u = sat((x - l.x) / (r.x - l.x))
+    mix(l.y, r.y, step(0.15, 0.85, u)) + p.tall - 0.012 + 0.030 * sin(u * PI) + 0.010 * noise2(x * 7.0, 3.0, 71)
+}
+
+fn BiPass.hole(p: BiPass) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for q in p.floor { out.push(q) }
+    let l = p.floor[0].x
+    let r = p.floor[p.floor.len() - 1].x
+    for i in 0..25 { let x = mix(r, l, f(i) / 24.0); out.push(v2(x, p.roof(x))) }
+    out
+}
+
+fn bi_passes() -> Vec<BiPass> {
+    let d = bi_dens()
+    [
+        BiPass { floor: [v2(-3.86, -2.50), v2(-3.58, -2.50), v2(-3.578, -2.445), v2(-3.46, -2.445), v2(-3.458, -2.39), v2(-3.34, -2.39), v2(-3.338, -2.34), v2(-3.02, -2.34)], a: d[BI_KITCHEN], b: d[BI_NURSERY], tall: BI_PASS },
+        BiPass { floor: [v2(-1.86, -2.34), v2(-1.52, -2.34), v2(-1.00, -2.40), v2(-0.86, -2.40)], a: d[BI_NURSERY], b: d[BI_WATCH], tall: BI_PASS },
+        BiPass { floor: [v2(-0.38, -2.40), v2(0.02, -2.40), v2(0.022, -2.46), v2(0.40, -2.46)], a: d[BI_WATCH], b: d[BI_SCHOOL], tall: BI_PASS },
+        BiPass { floor: [v2(2.32, -2.46), v2(2.72, -2.46), v2(3.0, -2.50), v2(3.24, -2.50)], a: d[BI_SCHOOL], b: d[BI_STORE], tall: BI_PASS },
+        BiPass { floor: [v2(-3.70, -4.58), v2(-3.44, -4.58), v2(-3.438, -4.56), v2(-3.20, -4.56)], a: d[BI_BEDROOM], b: d[BI_BATH], tall: BI_PASS },
+        BiPass { floor: [v2(-2.20, -4.56), v2(-1.98, -4.56), v2(-1.978, -4.50), v2(-1.58, -4.50)], a: d[BI_BATH], b: d[BI_BALL], tall: BI_PASS },
+        BiPass { floor: [v2(1.58, -4.50), v2(2.00, -4.50), v2(2.70, -4.58), v2(3.02, -4.58)], a: d[BI_BALL], b: d[BI_WORKSHOP], tall: BI_PASS },
+        BiPass { floor: [v2(1.60, -3.70), v2(2.28, -3.70), v2(2.282, -3.646), v2(2.42, -3.646), v2(2.422, -3.592), v2(2.56, -3.592), v2(2.562, -3.54), v2(2.86, -3.54)], a: d[BI_BALL], b: d[BI_READING], tall: BI_PASS },
+    ]
+}
+
+@derive(Copy)
+struct BiShaft { l: f32, r: f32, low_l: f32, low_r: f32, high: f32 }
+
+fn bi_shafts() -> Vec<BiShaft> {
+    let d = bi_dens()
+    [
+        BiShaft { l: -5.13, r: -4.89, low_l: d[BI_BAKERY].roof_at(-5.13), low_r: d[BI_BAKERY].roof_at(-4.89), high: -2.50 },
+        BiShaft { l: -3.92, r: -3.68, low_l: d[BI_BEDROOM].roof_at(-3.92), low_r: d[BI_BEDROOM].roof_at(-3.68), high: -3.56 },
+        BiShaft { l: 4.16, r: 4.40, low_l: d[BI_READING].roof_at(4.16), low_r: d[BI_READING].roof_at(4.40), high: -2.50 },
+        BiShaft { l: 2.98, r: 3.22, low_l: d[BI_WORKSHOP].roof_at(2.98), low_r: d[BI_WORKSHOP].roof_at(3.22), high: -3.54 },
+        BiShaft { l: -1.38, r: -1.10, low_l: d[BI_BALL].roof_at(-1.38), low_r: d[BI_BALL].roof_at(-1.10), high: -2.36 },
+    ]
+}
+
+fn bi_span(p: [V2], x: f32) -> V2 {
+    let lo: f32 = 99.0
+    let hi: f32 = -99.0
+    for i in 0..p.len() {
+        let a = p[i]
+        let b = p[(i + 1) % p.len()]
+        if (a.x <= x && b.x > x) || (b.x <= x && a.x > x) { let y = mix(a.y, b.y, (x - a.x) / (b.x - a.x)); lo = min(lo, y); hi = max(hi, y) }
+    }
+    v2(lo, hi)
+}
+fn bi_edge(p: [V2], x: f32, top: bool, or: f32) -> f32 { let s = bi_span(p, x); if s.y > s.x { if top { s.y } else { s.x } } else { or } }
+
+fn Kit.bi_earth(mut k: Kit, x0: f32, x1: f32, holes: [Vec<V2>]) {
+    let cuts: Vec<f32> = [x0, x1]
+    let n = ((x1 - x0) / 0.024).to_u64()
+    for i in 1..n { cuts.push(mix(x0, x1, f(i) / f(n))) }
+    for h in holes {
+        let l: f32 = 99.0
+        let r: f32 = -99.0
+        for q in h { l = min(l, q.x); r = max(r, q.x) }
+        cuts.push(l)
+        cuts.push(r)
+    }
+    cuts.sort_by { a, b => (a * 100000.0).to_i64().cmp((b * 100000.0).to_i64()) }
+    let first = k.tris.len()
+    k.look = STRATA
+    k.dye = 0
+    let _ = k.fresh()
+    for i in 0..cuts.len() - 1 {
+        let a = cuts[i]
+        let b = cuts[i + 1]
+        if b - a < 0.0004 { continue }
+        let m = (a + b) * 0.5
+        let list: Vec<(V2, u64)> = []
+        for j in 0..holes.len() { let s = bi_span(holes[j], m); if s.y > s.x { list.push((s, j)) } }
+        list.sort_by { p, q => (p.0.x * 100000.0).to_i64().cmp((q.0.x * 100000.0).to_i64()) }
+        let ya = BI_EARTH.0
+        let yb = BI_EARTH.0
+        let y = BI_EARTH.0
+        for e in list {
+            if e.0.x > y + 0.0005 {
+                let ta = bi_edge(holes[e.1], a + 0.00005, false, e.0.x)
+                let tb = bi_edge(holes[e.1], b - 0.00005, false, e.0.x)
+                k.flat3(v3(a, ya, 0.0), v3(b, yb, 0.0), v3(b, tb, 0.0))
+                k.flat3(v3(a, ya, 0.0), v3(b, tb, 0.0), v3(a, ta, 0.0))
+            }
+            if e.0.y > y {
+                y = e.0.y
+                ya = bi_edge(holes[e.1], a + 0.00005, true, y)
+                yb = bi_edge(holes[e.1], b - 0.00005, true, y)
+            }
+        }
+        k.flat3(v3(a, ya, 0.0), v3(b, yb, 0.0), v3(b, BI_EARTH.1, 0.0))
+        k.flat3(v3(a, ya, 0.0), v3(b, BI_EARTH.1, 0.0), v3(a, BI_EARTH.1, 0.0))
+    }
+    for q in [(x0 - 0.02, BI_EARTH.0 - 0.02, x1 + 0.02, BI_EARTH.0 + 0.02), (x0 - 0.02, BI_EARTH.1 - 0.02, x1 + 0.02, BI_EARTH.1 + 0.02), (x0 - 0.02, BI_EARTH.0, x0 + 0.02, BI_EARTH.1), (x1 - 0.02, BI_EARTH.0, x1 + 0.02, BI_EARTH.1)] {
+        k.flat3(v3(q.0, q.1, -0.002), v3(q.2, q.1, -0.002), v3(q.2, q.3, -0.002))
+        k.flat3(v3(q.0, q.1, -0.002), v3(q.2, q.3, -0.002), v3(q.0, q.3, -0.002))
+    }
+    for i in first..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { ua: v2(t.ua.x + k.east, t.ua.y), ub: v2(t.ub.x + k.east, t.ub.y), uc: v2(t.uc.x + k.east, t.uc.y), ..t } }
+}
+
+fn bi_dug() -> Vec<Vec<V2>> {
+    let out: Vec<Vec<V2>> = []
+    for d in bi_dens() { out.push(d.line()) }
+    for p in bi_passes() { out.push(p.hole()) }
+    for s in bi_shafts() { out.push([v2(s.l, s.low_l - 0.02), v2(s.r, s.low_r - 0.02), v2(s.r, s.high + 0.002), v2(s.l, s.high + 0.002)]) }
+    out
+}
+
+fn Kit.bi_ladder(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, w: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = OAK
+    k.dye = HONEY
+    for s in [-0.5f32, 0.5] { k.tube([v3(x + w * s, y0, z), v3(x + w * s * 0.96, y1, z - 0.02)], [0.0125, 0.0110], 8) }
+    let n = ((y1 - y0 - 0.06) / 0.092).to_u64()
+    for i in 0..n { let y = y0 + 0.07 + 0.092 * f(i); k.tube([v3(x - w * 0.5, y, z + 0.004), v3(x + w * 0.5, y, z + 0.004)], [0.0088, 0.0088], 7) }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.bi_ways(mut k: Kit, clay: u32) {
+    let seed: u32 = 700
+    for p in bi_passes() {
+        let l = p.floor[0].x
+        let r = p.floor[p.floor.len() - 1].x
+        k.look = clay
+        k.dye = 0
+        k.sheet(24, 36, { u, v =>
+            let up = max(mix(-0.07, p.tall, v), 0.001)
+            let xl = p.a.wall_at(p.floor[0].y + up, true)
+            let xr = p.b.wall_at(p.floor[p.floor.len() - 1].y + up, false)
+            let x = mix(xl, xr, u)
+            v3(x, mix(p.at(x) - 0.07, p.roof(x), v), BI_NICHE)
+        })
+        let xa = p.a.wall_at(p.floor[0].y + p.tall, true)
+        let xb = p.b.wall_at(p.floor[p.floor.len() - 1].y + p.tall, false)
+        let top: Vec<V2> = []
+        for i in 0..21 { let x = mix(max(r - 0.05, xb), min(l + 0.05, xa), f(i) / 20.0); top.push(v2(x, p.roof(x))) }
+        k.bi_bent(top, 0.0, BI_NICHE, 0.0, clay, 0)
+        let low: Vec<V2> = []
+        let xl = p.a.wall_at(p.floor[0].y + 0.01, true) - 0.01
+        let xr = p.b.wall_at(p.floor[p.floor.len() - 1].y + 0.01, false) + 0.01
+        for q in p.floor { low.push(v2(min(max(q.x, xl), xr), q.y)) }
+        k.bi_bent(low, 0.0, BI_NICHE, 0.0, BI_CLAYEY, 0)
+        k.look = BI_RIM
+        seed += 7
+        let over: Vec<V2> = []
+        for i in 0..17 { let x = mix(xb + 0.02, xa - 0.02, f(i) / 16.0); over.push(v2(x, p.roof(x))) }
+        k.bi_band(over, 0.030, true, seed)
+        k.bi_band(low, 0.030, false, seed + 1)
+    }
+    for s in bi_shafts() {
+        k.look = clay
+        k.dye = 0
+        k.flat([v3(s.l, s.low_l, BI_NICHE), v3(s.r, s.low_r, BI_NICHE), v3(s.r, s.high, BI_NICHE), v3(s.l, s.high, BI_NICHE)])
+        k.flat([v3(s.l, s.low_l, 0.0), v3(s.l, s.low_l, BI_NICHE), v3(s.l, s.high, BI_NICHE), v3(s.l, s.high, 0.0)])
+        k.flat([v3(s.r, s.low_r, BI_NICHE), v3(s.r, s.low_r, 0.0), v3(s.r, s.high, 0.0), v3(s.r, s.high, BI_NICHE)])
+    }
+}

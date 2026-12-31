@@ -1,0 +1,125 @@
+namespace town
+
+const CT_WAIST: f32 = 10.06
+fn Kit.ct_courses(mut k: Kit, half: f32, steps: [(f32, f32, f32, f32)]) { for q in steps { k.box(-half - q.3, q.0, 0.0, half + q.3, q.1, q.2) } }
+
+fn Kit.ct_shoulders(mut k: Kit, half: f32, top: f32, r: f32, h: f32, z0: f32, z1: f32) {
+    for m in [-1.0f32, 1.0] {
+        let p: Vec<V2> = [v2(m * (half + 0.01), top + 0.01), v2(m * (half + 0.01), top - h)]
+        for i in 0..13 { let a = PI * 0.5 * f(i) / 12.0; p.push(v2(m * (half - r + r * cos(a)), top - h + h * sin(a))) }
+        p.push(v2(m * (half - r), top + 0.01))
+        k.prism(ct_wound(p), z0, z1)
+    }
+}
+
+fn ct_edge(half: f32, y0: f32, top: f32, r: f32, h: f32) -> Vec<V3> {
+    let out: Vec<V3> = [v3(half, y0, 0.0)]
+    for i in 0..13 { let a = PI * 0.5 * f(i) / 12.0; out.push(v3(half - r + r * cos(a), top - h + h * sin(a), 0.0)) }
+    for i in 0..13 { let a = PI * 0.5 * (1.0 - f(i) / 12.0); out.push(v3(-half + r - r * cos(a), top - h + h * sin(a), 0.0)) }
+    out.push(v3(-half, y0, 0.0))
+    out
+}
+
+fn Kit.ct_facade(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    k.look = CT_GOLDEN
+    k.dye = 0
+    let rooms: [(f32, f32, f32, f32, f32, f32); 4] = [(CT_IN, CT_OUT, CT_POST, CT_POST_TOP, 0.36, 0.36), (CT_IN, CT_OUT, CT_MAP, CT_MAP_TOP, 0.36, 0.36), (CT_IN, CT_OUT, CT_WORKS, CT_WORKS_TOP, 1.10, 0.62), (CT_IN2, CT_OUT2, CT_BELLS, CT_BELLS_TOP, 2.30, 1.40)]
+    for m in [-1.0f32, 1.0] {
+        k.box(min(m * CT_IN, m * CT_OUT), 0.0, -0.006, max(m * CT_IN, m * CT_OUT), CT_WAIST, 0.090)
+        k.box(min(m * CT_IN2, m * CT_OUT2), CT_WAIST, -0.006, max(m * CT_IN2, m * CT_OUT2), CT_BELLS_TOP + 0.30, 0.090)
+    }
+    for q in rooms { k.ct_shoulders(q.0, q.3, q.4, q.5, -0.006, 0.086) }
+    k.box(-CT_IN - 0.01, CT_POST_TOP, -0.006, CT_IN + 0.01, CT_MAP, 0.088)
+    k.box(-CT_IN - 0.01, CT_MAP_TOP, -0.006, CT_IN + 0.01, CT_WORKS, 0.088)
+    k.box(-CT_IN - 0.01, CT_WORKS_TOP, -0.006, CT_IN + 0.01, CT_BELLS, 0.088)
+    k.box(-CT_IN2 - 0.01, CT_BELLS_TOP, -0.006, CT_IN2 + 0.01, CT_BELLS_TOP + 0.30, 0.088)
+    k.box(-CT_IN - 0.01, 0.0, -0.006, CT_IN + 0.01, CT_POST - 0.004, 0.088)
+    for m in [-1.0f32, 1.0] {
+        let i: u64 = 0
+        let y: f32 = 0.62
+        while y < CT_BELLS_TOP - 0.1 {
+            let out = if y < CT_WAIST { CT_OUT } else { CT_OUT2 }
+            let clear = true
+            for b in [(CT_POST_TOP - 0.02, CT_MAP + 0.02), (CT_MAP_TOP - 0.02, CT_WORKS + 0.02), (CT_WORKS_TOP - 0.02, CT_BELLS + 0.02)] { if y + 0.23 > b.0 && y < b.1 { clear = false; y = b.1 + 0.03 } }
+            if !clear { continue }
+            let w = if i % 2 == 0 { 0.255 } else { 0.150 }
+            k.look = if i % 2 == 0 { CT_ROSY } else { CT_CREAMY }
+            k.box(min(m * (out + 0.014), m * (out - w)), y, 0.0, max(m * (out + 0.014), m * (out - w)), y + 0.222, 0.108)
+            i += 1
+            y += 0.236
+        }
+    }
+    for q in rooms {
+        let spring = q.3 - q.5
+        k.look = CT_CREAMY
+        for m in [-1.0f32, 1.0] {
+            let h = spring - q.2
+            k.turned(m * (q.0 + 0.040), q.2, 0.092, [v2(0.0, 0.0), v2(0.066, 0.0), v2(0.066, 0.060), v2(0.048, 0.085), v2(0.034, 0.105), v2(0.031, h - 0.13), v2(0.042, h - 0.10), v2(0.062, h - 0.05), v2(0.066, h), v2(0.0, h)], 14)
+        }
+        let edge: Vec<V3> = []
+        for p in ct_edge(q.0 + 0.040, spring, q.3 + 0.040, q.4 + 0.040, q.5 + 0.040) { edge.push(v3(p.x, p.y, 0.090)) }
+        let last = edge.len() - 1
+        k.tube([edge[i] for i in 1..last], [0.028], 8)
+    }
+    for q in [(CT_POST_TOP, CT_MAP), (CT_MAP_TOP, CT_WORKS), (CT_WORKS_TOP, CT_BELLS)] {
+        k.look = CT_CREAMY
+        k.ct_courses(CT_OUT, [(q.0 + 0.045, q.0 + 0.085, 0.140, 0.030), (q.1 - 0.105, q.1 - 0.066, 0.165, 0.050), (q.1 - 0.066, q.1 - 0.004, 0.240, 0.110)])
+    }
+    k.look = CT_CREAMY
+    k.ct_courses(CT_OUT, [(CT_POST - 0.070, CT_POST - 0.004, 0.200, 0.070), (0.0, 0.075, 0.230, 0.110)])
+    k.look = CT_GOLDEN
+    k.box(-CT_OUT - 0.04, 0.075, 0.0, CT_OUT + 0.04, CT_POST - 0.070, 0.160)
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.ct_eight(mut k: Kit, prof: [V2], z: f32, flat_: f32, tiles: u32, rib: f32) {
+    let b = k.put(shift(0.0, 0.0, z).then(scale(1.0, 1.0, flat_)))
+    k.look = tiles
+    k.dye = 0
+    k.lathe(prof, 8)
+    k.look = CT_RIB
+    for i in 0..4 {
+        let a = PI * (0.125 + 0.25 * f(i))
+        k.tube([v3(q.x * cos(a), q.y, q.x * sin(a)) for q in prof], [rib], 7)
+    }
+    k.at = b
+}
+fn Kit.ct_round(mut k: Kit, prof: [V2], z: f32, flat_: f32, sides: u64) { let b = k.put(shift(0.0, 0.0, z).then(scale(1.0, 1.0, flat_))); k.lathe(prof, sides); k.at = b }
+const CT_EAVE: f32 = CT_BELLS_TOP + 0.40
+const CT_SPIRE: f32 = CT_LOFT_TOP + 0.02
+fn ct_lower_roof() -> Vec<V2> { let y = CT_EAVE - 0.01; [v2(3.12, y), v2(3.08, y + 0.08), v2(2.92, y + 0.18), v2(2.80, y + 0.36), v2(2.70, y + 0.57), v2(2.50, y + 0.77), v2(2.18, y + 0.94), v2(1.76, y + 1.05), v2(1.44, y + 1.09)] }
+fn ct_upper_roof() -> Vec<V2> { let t = CT_SPIRE; [v2(1.76, t), v2(1.72, t + 0.07), v2(1.52, t + 0.17), v2(1.36, t + 0.33), v2(1.24, t + 0.54), v2(1.06, t + 0.82), v2(0.84, t + 1.20), v2(0.61, t + 1.62), v2(0.38, t + 2.05), v2(0.17, t + 2.42), v2(0.075, t + 2.58)] }
+
+fn Kit.ct_roofs(mut k: Kit) {
+    let look = k.look
+    let dye = k.dye
+    k.dye = 0
+    k.look = CT_CREAMY
+    k.ct_courses(CT_OUT2, [(CT_BELLS_TOP + 0.07, CT_BELLS_TOP + 0.12, 0.15, 0.035), (CT_BELLS_TOP + 0.24, CT_BELLS_TOP + 0.31, 0.27, 0.13), (CT_BELLS_TOP + 0.31, CT_EAVE, 0.36, 0.22)])
+    k.look = CT_ROSY
+    for i in 0..22 { let x = mix(-CT_OUT2 + 0.06, CT_OUT2 - 0.06, f(i) / 21.0); k.box(x - 0.055, CT_BELLS_TOP + 0.13, 0.05, x + 0.055, CT_BELLS_TOP + 0.24, 0.205) }
+    for m in [-1.0f32, 1.0] {
+        let b = k.put(shift(m * 2.72, CT_EAVE, 0.12))
+        k.look = CT_CREAMY
+        k.box(-0.115, 0.0, -0.115, 0.115, 0.20, 0.115)
+        k.box(-0.140, 0.20, -0.140, 0.140, 0.245, 0.140)
+        k.look = CT_GOLDEN
+        k.taper(0.0, 0.245, 0.0, 0.180, 0.180, 0.62, 0.070, 0.070)
+        k.look = CT_BRASS
+        k.ball(v3(0.0, 0.915, 0.0), v3(0.066, 0.066, 0.066), 14)
+        k.at = b
+    }
+    k.ct_eight(ct_lower_roof(), -0.86, 0.34, CT_GREEN, 0.028)
+    k.look = CT_CREAMY
+    k.ct_round([v2(1.44, CT_LOFT - 0.15), v2(1.58, CT_LOFT - 0.12), v2(1.70, CT_LOFT - 0.07), v2(1.70, CT_LOFT - 0.012), v2(0.0, CT_LOFT - 0.012)], -0.60, 0.42, 44)
+    let t = CT_SPIRE
+    k.ct_eight(ct_upper_roof(), -0.60, 0.34, CT_GREEN, 0.022)
+    k.look = CT_BRASS
+    k.ball(v3(0.0, t + 2.655, -0.60), v3(0.100, 0.100, 0.100), 16)
+    k.turned(0.0, t + 2.56, -0.60, [v2(0.085, -0.03), v2(0.110, 0.0), v2(0.085, 0.03)], 14)
+    k.look = look
+    k.dye = dye
+}

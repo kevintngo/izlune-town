@@ -1,0 +1,100 @@
+namespace town
+
+const SW_HALF: f32 = 4.30
+const SW_DEEP: f32 = 3.4
+const SW_SHOP: f32 = 0.45
+const SW_SHOP_TOP: f32 = 3.14
+const SW_UP: f32 = 3.48
+const SW_UP_TOP: f32 = 6.08
+const SW_TOYS: f32 = 6.42
+const SW_TOYS_TOP: f32 = 9.30
+const SW_EAVE: f32 = 8.62
+const SW_PEAK: f32 = 12.60
+const SW_ICE: f32 = -4.55
+const SW_ICE_DEEP: f32 = 4.8
+const SW_SPRING: f32 = 1.75
+const SW_RISE: f32 = 1.15
+fn sw_half_at(y: f32) -> f32 { SW_HALF * (SW_PEAK - y) / (SW_PEAK - SW_EAVE) }
+fn sw_roof_at(x: f32) -> f32 { SW_PEAK - abs(x) / SW_HALF * (SW_PEAK - SW_EAVE) }
+fn sw_frac(x: f32) -> f32 { x - std.f32.floor(x) }
+
+pub fn sweets() -> Room {
+    let k = Kit.new(143)
+    k.east = stands("sweets")
+    k.sw_cellar()
+    k.sw_shop()
+    k.sw_kitchen()
+    k.sw_parlor()
+    k.sw_workshop()
+    k.cut_ground(-5.0, 5.0, -5.0, FLAGS, 0, [bay_hole(0.0, SW_ICE - 0.03, SW_HALF * 2.0, SW_SPRING + 0.03, SW_RISE)], 53)
+    k.sw_front()
+    k.sw_top()
+    k.sw_roof()
+    k.sw_attic()
+    k.sw_pavement()
+    let fronts: Vec<Front> = [
+        Front { x0: -SW_HALF, y0: SW_TOYS, x1: SW_HALF, y1: SW_TOYS_TOP, eye: v3(0.0, SW_TOYS + 1.95, 8.0), eave: SW_EAVE, top: sw_half_at(SW_TOYS_TOP), mood: v3(1.10, 0.78, 0.70) },
+        Front { x0: -SW_HALF, y0: SW_UP, x1: -0.14, y1: SW_UP_TOP, eye: v3(-2.22, SW_UP + 1.95, 8.0), mood: v3(0.66, 0.80, 0.92) },
+        Front { x0: 0.14, y0: SW_UP, x1: SW_HALF, y1: SW_UP_TOP, eye: v3(2.22, SW_UP + 1.95, 8.0), mood: v3(0.40, 0.48, 0.94) },
+        Front { x0: -SW_HALF, y0: SW_SHOP, x1: SW_HALF, y1: SW_SHOP_TOP, eye: v3(0.0, SW_SHOP + 2.05, 8.0), mood: v3(0.46, 0.92, 0.72) },
+        Front { x0: -SW_HALF, y0: SW_ICE, x1: SW_HALF, y1: SW_ICE + SW_SPRING + SW_RISE, eye: v3(0.0, SW_ICE + 3.4, 6.2), mood: v3(0.96, 0.58, 0.40) }]
+    k.as_room(morning(), 5.0, 5.0, 14.5, 5.6, fronts)
+}
+
+pub fn sweets_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i >= 100 && i < 110 { k.sw_ice_part(i, t, stage) }
+    if i >= 110 && i < 120 { k.sw_shop_part(i, t, stage) }
+    if i >= 120 && i < 130 { k.sw_choc_part(i, t, stage) }
+    if i >= 130 && i < 140 { k.sw_parlor_part(i, t, stage) }
+    if i >= 140 && i < 150 { k.sw_toy_part(i, t, stage) }
+    if i >= 150 && i < 160 { k.sw_roof_part(i, t) }
+}
+const SWF_LICK: u64 = 0
+const SWF_COIN: u64 = 1
+const SWF_AUNT: u64 = 2
+const SWF_TOP: u64 = 3
+const SWF_EAR: u64 = 4
+const SWF_COOK: u64 = 5
+const SWF_NUTS: u64 = 6
+const SWF_NIBBLE: u64 = 7
+const SWF_BERRY: u64 = 8
+const SWF_WAITER: u64 = 9
+const SWF_SIP_L: u64 = 11
+const SWF_SIP_R: u64 = 10
+const SWF_BEARD: u64 = 12
+const SWF_WAVE: u64 = 13
+
+fn sw_first(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(sw_small(haired(girl(21, LEMON, WHITE), .Twins, AUBURN), 1.06))
+    let _ = s.dress(sw_small(collared(hatted(boy(22, SKYBLUE, UMBER), .Cap, NAVY, 0), 1, WHITE), 1.08))
+    let _ = s.dress(hatted(collared(haired(lady(9, VIOLET, LILAC), .Wavy, CHESTNUT), 3, CREAM), .Straw, CREAM, CRIMSON))
+    let tester = sw_small(collared(hatted(haired(boy(36, MUSTARD, NAVY), .Swept, RAVEN), .No, 0, 0), 1, SCARLET), 1.10)
+    let _ = s.dress((tester.0, Wear { glasses: true, ..tester.1 }))
+    let _ = s.dress(haired(maid(37, CRIMSON, MUSTARD, WHITE), .Bob, CHESTNUT))
+    let cook = aproned(hatted(collared(workman(41, WHITE, UMBER, 0), 1, CORAL), .Cook, WHITE, 0), WHITE)
+    let _ = s.dress((cook.0, Wear { gloves: UMBER, arms: 1, beard: .Lip, ..cook.1 }))
+    let _ = s.dress(hatted(haired(maid(43, CORAL, WINE, WHITE), .Bun, RAVEN), .Kerchief, CREAM, 0))
+    let _ = s.dress(aproned(hatted(haired(workman(45, CRIMSON, UMBER, 0), .Tousled, RUST), .No, 0, 0), CREAM))
+    let _ = s.dress(sw_small(haired(girl(47, BUTTER, CORAL), .Curls, UMBER), 1.00))
+    let _ = s.dress(aproned(hatted(haired(collared(workman(55, TEAL, NAVY, 0), 1, CRIMSON), .Swept, AUBURN), .No, 0, 0), WHITE))
+    let friend = hatted(haired(collared(workman(57, SEA, NAVY, 0), 1, CORAL), .Tousled, CHESTNUT), .No, 0, 0)
+    let _ = s.dress((friend.0, Wear { beard: .No, ..friend.1 }))
+    let her = haired(youth(59, ROSE, WINE, WHITE), .Tail, RAVEN)
+    let _ = s.dress((her.0, Wear { long: 0.7, flare: 0.03, boots: false, hose: WHITE, shoes: CRIMSON, belt: WINE, ..her.1 }))
+    let old = grandpa(60, VIOLET, UMBER)
+    let _ = s.dress((old.0, Wear { long: 0.7, ..old.1 }))
+    let _ = s.dress(sw_small(haired(girl(33, PINK, WHITE), .Tail, RAVEN), 1.04))
+}
+fn sw_small(p: (Body, Wear), tall: f32) -> (Body, Wear) { (Body { tall, ..p.0 }, p.1) }
+
+pub fn sweets_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(143)
+    sw_first(mut s)
+    sw_shop_folk(mut s)
+    sw_choc_folk(mut s)
+    sw_parlor_folk(mut s)
+    sw_toy_folk(mut s)
+    sw_ice_folk(mut s)
+    sw_roof_folk(mut s)
+    s
+}

@@ -1,0 +1,165 @@
+namespace town
+
+fn wf_part_of(t: f32) -> f32 { t - std.f32.floor(t) }
+
+fn Kit.wf_tongues(mut k: Kit, q: WfLeap, n: u64, foot: f32, fat: f32, t: f32) {
+    let d = dice(q.seed + 400)
+    for i in 0..n {
+        let c = -0.92 + 1.84 * (f(i) + d.span(0.15, 0.85)) / f(n)
+        let own = d.roll()
+        let l = d.span(0.24, 0.44)
+        let wide = d.span(4.0, 10.5) * fat
+        let bend = d.sway(0.030)
+        let blue = d.roll() < 0.32
+        for j in 0..2 {
+            let g = wf_part_of(t + own + 0.5 * f(j))
+            let head = (0.50 * g + 0.50 * g * g) * (1.0 + l)
+            let a = max(head - l * (0.45 + 0.55 * g), 0.01)
+            let b = min(head, foot)
+            if b - a < 0.03 { continue }
+            k.touch([q.on(c + bend * sin(f(m) * 0.9 + own * 6.0), mix(a, b, f(m) / 8.0), 0.075) for m in 0..9], wide, if blue { 14 } else { 1 }, 3, if blue { 0.62 } else { 0.92 })
+        }
+    }
+}
+
+fn Kit.wf_burst(mut k: Kit, c: V3, rx: f32, high: f32, n: u64, seed: u32, t: f32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let x = (f(i) + d.roll()) / f(n) * 2.0 - 1.0
+        let own = d.roll()
+        let out = x * 0.22 + d.sway(0.09)
+        let up = high * d.span(0.45, 1.0) * (1.0 - 0.45 * x * x)
+        let r = d.span(6.0, 14.0)
+        let g = wf_part_of(t + own)
+        let p = c.add(v3(x * rx + out * g, up * 4.0 * g * (1.0 - g), 0.06 * g))
+        let s = r * (1.0 - 0.55 * g)
+        k.touch([p.add(v3(-0.012, 0.0, 0.0)), p.add(v3(0.012, 0.004, 0.0))], s, 1, 1, 0.95 * sat((1.0 - g) * 3.0))
+        if s > 7.0 { let e = s / 190.0; k.touch([p.add(v3(-e * 0.6, e * 0.8, 0.004)), p.add(v3(0.0, e * 1.08, 0.004)), p.add(v3(e * 0.8, e * 0.65, 0.004))], 1.2, 9, 0, 0.5 * sat((1.0 - g) * 3.0)) }
+    }
+}
+fn Kit.wf_soft(mut k: Kit, path: [V3], wide: f32, strong: f32) { for q in [1.0f32, 0.74, 0.48] { k.touch(path, wide * q, 1, 3, strong * 0.40) } }
+
+fn Kit.wf_mist(mut k: Kit, t: f32) {
+    let d = dice(77)
+    for i in 0..14 {
+        let x = mix(-3.1, 0.9, (f(i % 7) + d.span(0.1, 0.9)) / 7.0)
+        let h = f(i % 5)
+        let y = 0.66 + 0.22 * h + d.span(0.0, 0.16)
+        let long = d.span(1.0, 1.7) * (1.15 - 0.12 * h)
+        let g = wf_part_of(t + d.roll())
+        let wide = d.span(58.0, 88.0) * (1.0 - 0.08 * h)
+        let s = d.sway(1.0)
+        let fade = sin(PI * g)
+        let z = -2.16 + 0.004 * f(i)
+        k.wf_soft([wf_at(x + 0.60 * g + long * (f(j) / 7.0 - 0.5), y + 0.18 * g + 0.060 * sin(f(j) * 0.8 + s * 3.0) + 0.05 * s * f(j) / 7.0, z) for j in 0..8], wide * (0.7 + 0.3 * fade), 0.42 * fade)
+    }
+}
+
+fn Kit.wf_bow(mut k: Kit, c: V2, r: f32, z: f32, a: f32, b: f32, strong: f32) {
+    for q in 0..3 { let m = 0.10 * f(q); k.touch([wf_at(c.x + cos(mix(a + m, b - m, f(j) / 25.0)) * (r - 0.13), c.y + sin(mix(a + m, b - m, f(j) / 25.0)) * (r - 0.13), z - 0.01) for j in 0..26], 104.0 - 12.0 * f(q), 1, 3, 0.12) }
+    for i in 0..5 {
+        let e = r - 0.066 * f(i)
+        for q in 0..2 { let m = 0.16 * f(q); k.touch([wf_at(c.x + cos(mix(a + m, b - m, f(j) / 25.0)) * e, c.y + sin(mix(a + m, b - m, f(j) / 25.0)) * e, z) for j in 0..26], 19.0, [13u32, 3, 5, 17, 12][i], 3, strong) }
+    }
+}
+
+fn wf_span(u: f32, w: f32, t: f32) -> V3 {
+    let a = wf_bridge(false)
+    let b = wf_bridge(true)
+    let s = sin(t * TAU)
+    let belly = 4.0 * u * (1.0 - u)
+    v3(mix(a.x + 0.02, b.x - 0.02, u), mix(a.y, b.y, u) - 0.50 * belly + 0.020 * s * belly + 0.013 * sin(u * 9.0 - t * TAU) * belly + 0.045 * (w - 0.5) * belly * cos(t * TAU), a.z + 0.075 - 0.40 * w + 0.030 * s * belly)
+}
+
+fn wf_rope(u: f32, w: f32, t: f32) -> V3 {
+    let p = wf_span(u, w, t)
+    p.add(v3(0.0, 0.82 - 0.17 * 4.0 * u * (1.0 - u), 0.0))
+}
+
+fn Kit.wf_rope_bridge(mut k: Kit, t: f32) {
+    let was = k.look
+    k.look = WF_PLANK
+    let n: u64 = 27
+    for i in 0..n {
+        let u = (f(i) + 0.5) / f(n)
+        let a = wf_span(u, 0.0, t)
+        let b = wf_span(u, 1.0, t)
+        let e = wf_span(u + 0.01, 0.0, t).sub(wf_span(u - 0.01, 0.0, t))
+        k.dye = [0u32, CLAY, 0, SAND, NUT][(i * 7) % 5]
+        let _ = k.fresh()
+        let at = k.put(shift(a.x, a.y, a.z).then(turn_z(std.f32.atan2(e.y, e.x))))
+        let h = b.y - a.y
+        let r = (i * 13) % 7
+        let more = 0.012 * f(r)
+        k.sweep([v3(0.0, 0.0, 0.03 + more), v3(0.0, h, b.z - a.z - 0.03)], [v2(-0.018, -0.052), v2(0.018, -0.052), v2(0.018, 0.052), v2(-0.018, 0.052), v2(-0.018, -0.052)], v3(1.0, 0.0, 0.0), false)
+        k.flat([v3(-0.052, -0.018, 0.03 + more), v3(0.052, -0.018, 0.03 + more), v3(0.052, 0.018, 0.03 + more), v3(-0.052, 0.018, 0.03 + more)])
+        k.at = at
+    }
+    k.look = WOOL
+    k.dye = SAND
+    for w in [1.0f32, 0.0] {
+        let low = [wf_span(f(i) / 24.0, w, t).add(v3(0.0, -0.030, 0.0)) for i in 0..25]
+        k.tube(low, [0.0165], 6)
+        let post = if w == 0.0 { 0.0f32 } else { 0.0 }
+        let high: Vec<V3> = [wf_rope(0.0, w, t).add(v3(-0.09, 0.02, post))]
+        for i in 0..25 { high.push(wf_rope(f(i) / 24.0, w, t)) }
+        high.push(wf_rope(1.0, w, t).add(v3(0.09, 0.02, post)))
+        k.tube(high, [0.0185], 7)
+        for i in 1..14 {
+            let u = f(i) / 14.0
+            if w == 0.0 && abs(u - WF_CROSS) < 0.05 { continue }
+            k.rod(wf_span(u, w, t).add(v3(0.0, -0.03, 0.0)), wf_rope(u, w, t), 0.0135, 5)
+        }
+    }
+    k.dye = 0
+    k.look = was
+}
+const WF_CROSS: f32 = 0.50
+
+fn Kit.wf_flow(mut k: Kit, i: u64, t: f32) {
+    if i == 0 {
+        k.wf_tongues(wf_leap(0), 7, 0.97, 0.9, t)
+        k.wf_burst(wf_at(-1.82, 9.30, -3.90), 0.42, 0.24, 9, 61, t)
+        k.wf_tongues(wf_leap(1), 9, 0.97, 1.0, t)
+        k.wf_burst(wf_at(-1.02, 5.84, -3.52), 0.70, 0.26, 12, 62, t)
+    }
+    if i == 1 {
+        k.wf_tongues(wf_leap(2), 13, 0.965, 1.15, t)
+        k.wf_tongues(wf_leap(3), 6, 0.97, 0.9, t)
+        k.wf_burst(v3(-0.82, WF_LEVEL + 0.16, -2.70), 1.40, 0.46, 24, 63, t)
+        k.wf_burst(wf_at(0.86, 4.08, -3.32), 0.52, 0.15, 8, 64, t)
+        k.wf_tongues(wf_leap(6), 3, 0.97, 0.55, t)
+        k.wf_burst(wf_at(1.52, 1.10, -3.42), 0.20, 0.14, 5, 68, t)
+        k.wf_beads(t)
+    }
+    if i == 2 {
+        k.wf_tongues(wf_leap(4), 6, 1.0, 0.50, t)
+        for i in 0..5 { let c = -0.76 + 0.38 * f(i); for j in 0..2 { let g = wf_part_of(t + 0.5 * f(j) + 0.37 * f(i)) * 1.3; let a = max(g - 0.30, 0.0); let b = min(g, 1.0); if b - a > 0.05 { k.touch([wf_spill(c, mix(a, b, f(m) / 6.0), 0.030) for m in 0..7], 6.0, if i % 3 == 1 { 14 } else { 1 }, 3, if i % 3 == 1 { 0.62 } else { 0.9 }) } } }
+        k.wf_burst(v3(-3.30, 0.03, 0.62), 0.16, 0.12, 6, 67, t)
+        k.wf_tongues(wf_leap(5), 5, 0.96, 0.7, t)
+        k.wf_burst(v3(-3.30, -2.00, 0.004), 0.20, 0.13, 7, 65, t)
+        let d = dice(66)
+        for j in 0..7 { let g = wf_part_of(t + f(j) / 7.0); let x = mix(-3.45, -4.66, g); let y = mix(-2.045, -2.11, g) - 0.045 * f(j % 2); k.touch([v3(x + 0.09, y + 0.004, 0.012), v3(x, y + 0.012, 0.012), v3(x - 0.09, y - 0.006, 0.012)], 3.6 + d.span(0.0, 1.5), 1, 3, 0.9 * sin(PI * g)) }
+    }
+}
+
+fn Kit.wf_beads(mut k: Kit, t: f32) {
+    let d = dice(81)
+    for i in 0..9 {
+        let x = [0.20f32, 0.34, 0.49, 0.62, 0.86, 1.00, 1.16, 1.30, 1.41][i] + d.sway(0.02)
+        let g = wf_part_of(t + d.roll())
+        let y = mix(3.66, 2.10, g * g)
+        let l = 0.03 + 0.12 * g
+        k.touch([wf_at(x, y, -3.40), wf_at(x, y + l * 0.5, -3.40), wf_at(x, y + l, -3.40)], 3.4, 1, 3, 0.9)
+    }
+}
+
+fn Kit.wf_drifts(mut k: Kit) {
+    k.petals(v3(-0.6, WF_LEVEL, -2.3), 1.9, 5.2, 7, [PINK, ROSE, PINK, WHITE])
+    let a = wf_at(-1.3, 9.4, -3.9)
+    k.petals(a, 1.0, 5.0, 5, [PINK, ROSE])
+    let d = dice(91)
+    for i in 0..12 { let x = mix(-3.2, 1.7, (f(i) + d.roll()) / 12.0); let z = -0.95 - 0.75 * d.roll(); if wf_pond(x, z) < 0.90 { k.glint(v3(x, WF_LEVEL + 0.012, z), d.span(0.10, 0.26), 2.2, 1) } }
+    for q in [(-2.3f32, -0.35f32), (-1.5, -0.30), (-0.75, -0.55)] { k.glint(v3(q.0, WF_WARM + 0.010, q.1), 0.16, 2.0, 1) }
+    for q in [(1.2f32, -0.30f32), (2.0, -0.40), (2.7, -0.28), (3.4, -0.62)] { k.glint(v3(q.0, WF_WARMER + 0.010, q.1), 0.16, 2.0, 1) }
+}

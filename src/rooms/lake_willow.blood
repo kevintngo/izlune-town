@@ -1,0 +1,168 @@
+namespace town
+
+fn Kit.lk_strand(mut k: Kit, line: [V3], leaf_: f32, wide: f32, gap: f32, n: V3, one: u32, two: u32, mut d: Dice) {
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    let long: f32 = 0.0
+    let marks: Vec<f32> = [0.0]
+    for i in 1..line.len() { long += line[i].sub(line[i - 1]).len(); marks.push(long) }
+    k.look = one
+    for i in 1..line.len() {
+        let a = line[i - 1]
+        let b = line[i]
+        let q = f(i) / f(line.len())
+        if q > 0.55 { k.look = two }
+        let ax = v3(0.011 * (1.2 - q), 0.0, 0.0)
+        k.tri(a.sub(ax), b.sub(ax), b.add(ax), n, n, n, o, o, o)
+        k.tri(a.sub(ax), b.add(ax), a.add(ax), n, n, n, o, o, o)
+    }
+    let go = gap * d.span(0.3, 1.0)
+    let side: f32 = if d.roll() < 0.5 { 1.0 } else { -1.0 }
+    let turn_at = d.span(0.35, 0.75)
+    while go < long + 0.02 {
+        let p = along(line, marks, go)
+        let way = along(line, marks, go + 0.04).sub(along(line, marks, go - 0.04)).norm()
+        let t = go / long
+        k.look = if t > turn_at { two } else { one }
+        let s = leaf_ * d.span(0.78, 1.20) * mix(1.0, 0.62, t * t * t)
+        let dir = way.add(v3(side * d.span(0.24, 0.50), 0.0, 0.0)).norm()
+        let across = v3(-dir.y, dir.x, 0.0).norm()
+        let bow = side * s * 0.07
+        let mid = p.go(dir, s * 0.45).go(across, bow)
+        let a = mid.go(across, wide * 0.5)
+        let b = mid.go(across, -wide * 0.5)
+        let tip = p.go(dir, s)
+        k.tri(p, a, b, n, n, n, o, o, o)
+        k.tri(a, tip, b, n, n, n, o, o, o)
+        side = -side
+        go += gap * d.span(0.80, 1.20)
+    }
+}
+
+fn lk_fall(p: V3, out: V3, bend: f32, long: f32, swing: f32, phase: f32) -> Vec<V3> {
+    let line: Vec<V3> = []
+    let n: u64 = 14
+    for i in 0..n + 1 {
+        let s = long * f(i) / f(n)
+        let e = 1.0 - std.f32.exp(-s / bend)
+        let drop = s - bend * e
+        line.push(v3(p.x + out.x * bend * e + swing * sin(s * 0.95 + phase) * min(s / 2.0, 1.0), p.y + 0.42 * bend * e - drop, p.z + out.z * bend * e))
+    }
+    line
+}
+
+fn Kit.lk_lock(mut k: Kit, line: [V3], count: u64, spread: f32, n: V3, one: u32, two: u32, leaf_: f32, mut d: Dice) {
+    let m = line.len()
+    for q in 0..count {
+        let a = if count > 1 { f(q) / f(count - 1) * 2.0 - 1.0 } else { 0.0 }
+        let cut_ = 1.0 - 0.16 * a * a - 0.10 * d.roll()
+        let own: Vec<V3> = []
+        for i in 0..m {
+            let t = f(i) / f(m - 1)
+            let g = t * cut_ * f(m - 1)
+            let j = umin(g.to_u64(), m - 2)
+            let p = line[j].lerp(line[j + 1], g - f(j))
+            let w = spread * a * (0.25 + 0.75 * sin(PI * power(t, 0.75) * 0.92))
+            own.push(v3(p.x + w, p.y, p.z + 0.012 * f(q)))
+        }
+        k.lk_strand(own, leaf_, 0.050, 0.105, n, one, two, mut d)
+    }
+}
+
+fn lk_hem(x: f32, front: bool) -> f32 {
+    if front { through([v2(-7.2, 0.70), v2(-6.75, 0.78), v2(-6.45, 1.15), v2(-6.15, 2.35), v2(-5.7, 3.25), v2(-5.0, 3.75), v2(-4.3, 3.65), v2(-3.75, 3.0), v2(-3.35, 2.15), v2(-2.95, 1.55), v2(-2.45, 1.30), v2(-2.0, 1.55), v2(-1.6, 2.2), v2(-1.2, 3.1), v2(-0.8, 4.1)], x) }
+    else { through([v2(-7.2, 1.0), v2(-6.6, 1.25), v2(-6.1, 1.70), v2(-5.4, 2.20), v2(-4.6, 2.55), v2(-3.9, 2.35), v2(-3.2, 1.90), v2(-2.5, 1.65), v2(-1.9, 1.85), v2(-1.4, 2.6), v2(-0.8, 3.7)], x) }
+}
+
+fn Kit.lk_spray(mut k: Kit, a: V3, r: f32, front: bool, tone: f32, n: u64, soft: bool, seed: u32) {
+    let d = dice(seed)
+    let t = lk_size(a.z)
+    let c = lk_at(a.x, a.y, a.z)
+    let looks = if soft { LK_SOFT } else { LK_LEAF }
+    for i in 0..n {
+        let g = (f(i) + 0.5 + d.sway(0.35)) / f(n)
+        let phi = mix(-1.72, 1.72, g)
+        let sx = sin(phi)
+        let cz = cos(phi)
+        let reach = r / t * (0.55 + 0.52 * d.roll())
+        if sx < -0.05 { reach = min(reach, max((a.x + 6.66 - 0.10 * d.roll()) / (-sx * t), 0.12)) }
+        let bend = reach * 0.62
+        let out = v3(sx * reach / bend, 0.0, cz * 0.50 * reach / bend)
+        let x = a.x + sx * reach * t
+        let short = !soft && i % 3 == 1
+        let hem = lk_hem(x, front) + if short { d.span(0.9, 1.9) } else { d.span(-0.15, 0.55) }
+        let from = v3(c.x + sx * 0.12 + d.sway(0.10), c.y + d.sway(0.09) - 0.10 * abs(sx), c.z + if short { 0.10 } else { 0.0 })
+        let long = (a.y - hem) / t + bend * 0.7
+        if long < 0.8 { continue }
+        let shade = tone + 0.85 * sx + d.sway(0.55) + if short { -0.55 } else { 0.0 }
+        let one = min(max(shade, 0.0), 6.0).to_u32()
+        let two = min(max(shade + 0.75, 0.0), 6.0).to_u32()
+        let face = v3(sx * 0.85, 0.30, max(cz, 0.15)).norm()
+        let line = lk_fall(from, out, bend, long, 0.055, d.roll() * TAU)
+        k.lk_lock(line, if soft { 5 } else { 4 }, if soft { 0.20 } else { 0.15 }, face, looks + one, looks + two, if soft { 0.30 } else { 0.27 }, mut d)
+    }
+}
+const LK_FOOT: V3 = V3 { x: -4.98, y: 1.42, z: -2.95 }
+
+fn lk_stem(h: f32) -> V3 {
+    let x = through([v2(0.0, -5.02), v2(0.2, -5.00), v2(0.45, -4.90), v2(0.7, -4.76), v2(1.0, -4.66)], h)
+    lk_at(x, mix(1.30, 3.45, h), LK_FOOT.z)
+}
+
+fn Kit.lk_limb(mut k: Kit, path: [V3], r0: f32, r1: f32, sides: u64) {
+    let line = curve([lk_at(q.x, q.y, LK_FOOT.z + q.z) for q in path], 6)
+    let n = line.len()
+    let seed = k.dice.span(0.0, 90.0)
+    k.pk_wood(line, [mix(r0, r1, power(f(i) / f(n - 1), 0.62)) * (1.0 + 0.10 * noise2(f(i) * 0.55, seed, 15)) * (0.35 + 0.65 * step(0.0, 0.24, f(i) / f(n - 1))) for i in 0..n], sides)
+}
+
+fn Kit.lk_trunk(mut k: Kit) {
+    let from = k.tris.len()
+    k.look = LK_BARK
+    k.dye = 0
+    k.sheet(96, 60, { u, v =>
+        let a = u * TAU
+        let h = v * v * 0.4 + v * 0.6
+        let c = lk_stem(h)
+        let lobe = 0.5 + 0.5 * cos(a * 6.0 + 0.9 + 2.2 * h + 0.35 * sin(a * 2.0))
+        let ribs = 0.5 + 0.5 * cos(a * 11.0 + 4.0 * h + 0.8 * sin(h * 6.0))
+        let foot = std.f32.exp(-h * 9.0)
+        let knot = 0.11 * std.f32.exp(-power(abs(h - 0.42) / 0.07, 2.0)) * power(max(cos(a - 1.95), 0.0), 3.0) + 0.09 * std.f32.exp(-power(abs(h - 0.62) / 0.07, 2.0)) * power(max(cos(a - 0.80), 0.0), 3.0)
+        let r = 0.39 - 0.06 * step(0.05, 0.55, h) + 0.07 * step(0.60, 0.80, h) + 0.075 * lobe + 0.035 * ribs + knot + foot * (0.08 + 0.55 * lobe * lobe)
+        let r2 = r * sqrt(max(1.0 - power(step(0.74, 1.0, h), 2.0), 0.0))
+        v3(c.x + cos(a) * r2, c.y, c.z + sin(a) * r2 * 0.9)
+    })
+    for q in [(-0.62f32, -0.10f32, 1.2f32), (-0.30, -0.24, 1.0), (0.16, -0.26, 1.15), (0.52, -0.12, 1.4), (0.80, 0.02, 1.2)] {
+        let x0 = LK_FOOT.x + q.0 * 0.42
+        let x1 = LK_FOOT.x + q.0 * q.2 * 1.35
+        let y1 = 1.36 + q.1 * 1.25
+        let path = [lk_lawn(x0, 1.42 + q.1 * 0.25).add(v3(0.0, 0.16, 0.0)), lk_lawn(mix(x0, x1, 0.4), mix(1.40, y1, 0.42)).add(v3(0.0, 0.055, 0.0)), lk_lawn(mix(x0, x1, 0.75), mix(1.38, y1, 0.70)).add(v3(0.0, 0.015, 0.0)), lk_lawn(x1, y1).add(v3(0.0, -0.05, 0.0))]
+        let line = curve(path, 5)
+        let n = line.len()
+        k.pk_wood(line, [mix(0.150, 0.030, f(j) / f(n - 1)) for j in 0..n], 9)
+    }
+    k.lk_limb([v3(-4.92, 2.20, -0.10), v3(-4.93, 2.95, 0.06), v3(-5.12, 3.70, 0.16), v3(-5.48, 4.50, 0.20), v3(-5.80, 5.25, -0.1), v3(-5.95, 5.85, -0.4)], 0.36, 0.04, 15)
+    k.lk_limb([v3(-4.80, 2.25, -0.10), v3(-4.62, 3.02, 0.08), v3(-4.18, 3.80, 0.16), v3(-3.52, 4.62, 0.20), v3(-2.90, 5.40, -0.1), v3(-2.52, 6.10, -0.4)], 0.36, 0.04, 15)
+    k.lk_limb([v3(-4.80, 2.50, -0.12), v3(-4.80, 3.40, -0.06), v3(-4.92, 4.50, -0.16), v3(-5.02, 5.60, -0.3), v3(-5.02, 6.50, -0.5)], 0.33, 0.04, 13)
+    k.lk_limb([v3(-4.72, 2.50, -0.12), v3(-4.52, 3.40, -0.08), v3(-4.28, 4.50, -0.2), v3(-3.96, 5.65, -0.3), v3(-3.76, 6.60, -0.5)], 0.33, 0.04, 13)
+    k.lk_limb([v3(-3.78, 4.28, 0.10), v3(-3.25, 4.62, 0.10), v3(-2.65, 4.85, -0.1), v3(-2.15, 4.95, -0.3)], 0.15, 0.03, 9)
+    let one = k.tris[from].part
+    for i in from..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { part: one, ..t } }
+}
+
+fn Kit.lk_willow(mut k: Kit) {
+    k.dye = 0
+    for q in [(-5.75f32, 6.0f32, -4.3f32, 1.00f32, 5.4f32), (-4.40, 7.0, -4.5, 1.20, 5.6), (-3.00, 6.5, -4.3, 1.15, 5.7), (-1.95, 5.2, -4.1, 0.80, 5.8), (-3.70, 5.6, -4.2, 1.10, 5.2), (-5.00, 5.4, -4.2, 0.90, 5.3)] {
+        k.lk_spray(v3(q.0, q.1, q.2), q.3, false, q.4, 15, true, (100.0 - q.0 * 10.0).to_u32())
+        k.lk_spray(v3(q.0, q.1, q.2 + 0.12), q.3, false, q.4 - 1.3, 7, false, (200.0 - q.0 * 10.0).to_u32())
+    }
+    k.lk_trunk()
+    for q in [(-6.05f32, 6.40f32, -3.3f32, 0.78f32, 1.5f32), (-5.55, 7.20, -3.5, 0.80, 1.3), (-4.75, 7.85, -3.4, 0.95, 1.3), (-3.62, 8.10, -3.4, 1.05, 1.7), (-2.75, 7.55, -3.5, 0.85, 2.3), (-2.05, 6.65, -3.3, 0.85, 2.7), (-1.55, 5.55, -3.2, 0.66, 3.2)] {
+        k.lk_spray(v3(q.0, q.1 - 0.12, q.2), q.3 * 0.96, true, q.4 + 2.8, 13, true, (300.0 - q.0 * 10.0).to_u32())
+        k.lk_spray(v3(q.0, q.1, q.2 + 0.15), q.3, true, q.4, 11, false, (400.0 - q.0 * 10.0).to_u32())
+    }
+    for q in [(-6.24f32, 5.00f32, -2.5f32, 0.62f32, 0.9f32), (-5.62, 5.95, -2.5, 0.72, 0.9), (-4.62, 6.75, -2.4, 0.90, 1.0), (-3.55, 6.70, -2.3, 0.85, 1.5), (-2.72, 5.85, -2.2, 0.85, 2.0), (-2.05, 4.75, -2.2, 0.68, 2.6)] {
+        k.lk_spray(v3(q.0, q.1 - 0.10, q.2 - 0.1), q.3 * 0.9, true, q.4 + 3.0, 8, true, (600.0 - q.0 * 10.0).to_u32())
+        k.lk_spray(v3(q.0, q.1, q.2), q.3, true, q.4, 9, false, (500.0 - q.0 * 10.0).to_u32())
+    }
+}
